@@ -25,3 +25,11 @@ test('the teapot handle is part of the body surface, with no overlapping attachm
   assert.equal(nodes.some((node) => node.getName() === 'Handle' || node.getName() === 'HandleShadow'), false,
     'there is no separate shell or shadow mesh cutting across the glazed body');
 });
+
+test('the model stays light enough to hover-raycast and draw every frame', async () => {
+  await MeshoptDecoder.ready;
+  const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.decoder': MeshoptDecoder });
+  const document = await io.read('public/models/teapot.glb');
+  const triangles = document.getRoot().listMeshes().flatMap((mesh) => mesh.listPrimitives()).reduce((sum, primitive) => sum + primitive.getIndices()!.getCount() / 3, 0);
+  assert.ok(triangles <= 50_000, `${triangles} triangles`);
+});

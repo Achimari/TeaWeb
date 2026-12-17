@@ -8,20 +8,20 @@ web
 
 ## Users
 
-English-speaking visitors to a small, playful tea gathering. They come to look at and turn an object, time a cup of tea, and take a place in the day's line under a display name, without making an account. Most visits are short, on a phone or a laptop.
+English-speaking visitors to a small, playful tea gathering. They come to leaf through a graffiti book, look at and turn an object, time a cup of tea, and take a place in the day's line under a display name. None of that needs an account; publishing a drawing or putting a mark on the teapot does. Most visits are short, on a phone or a laptop.
 
 ## Product Purpose
 
-The Tea Party is one screen at `/`: an original, graffiti-painted 3D cobalt teapot and its cup on a light gallery floor, with loud, raw type around it. Three parts of the object do three things:
+The Tea Party is one page at `/`: an open graffiti book beside an original 3D cobalt teapot and its cup on a light gallery floor, with loud, raw type around them. The book holds every mark, starting with the twenty originals; the teapot starts bare and wears the marks people put on it. Three parts of the object do three more things:
 - the spout starts and shows the one tea timer everyone shares
 - the pot lets you join today's shared line (its lid lifts open as you do)
 - the cup shows yesterday's first five
 
-Success means a visitor remembers the teapot, finds all three parts without instructions, and can join or leave the line in seconds.
+Success means a visitor remembers the teapot, sees their own drawing land on it, finds all three parts without instructions, and can join or leave the line in seconds.
 
 ## Positioning
 
-The object is the interface. You turn the teapot by scrolling or dragging and choose its parts, rather than navigating an app. Joining asks for a name and nothing else.
+The book and the object are the interface. You turn pages, draw, and watch the ink cross onto the glaze; you turn the teapot by scrolling or dragging and choose its parts, rather than navigating an app. Joining the line asks for a name and nothing else.
 
 ## Operating Context
 
@@ -31,7 +31,16 @@ The object is the interface. You turn the teapot by scrolling or dragging and ch
 
 ## Capabilities and Constraints
 
-- **Anonymous identity:** a random token in an HttpOnly cookie, stored server-side only as a hash. There are no accounts, passwords or emails.
+- **The graffiti book:**
+  - Open and readable from the first frame: two pages where there is room, one on phones. Newest marks first, the twenty originals at the back.
+  - Anyone can browse and draw (mouse, finger or pen; three inks, three lines; Undo, Clear, a title). The draft stays on the device until it is published.
+  - Publishing needs an account and puts the drawing in the book. Signing in returns the visitor to the same drawing.
+- **Marks on the teapot:**
+  - Adding a mark is a separate, deliberate action on any mark in the book, by any member. Everyone sees the same pot, on every visit.
+  - Each original has the place it was composed for. There are eight more places for members' drawings; when they are taken, the drawing stays in the book and the page says the pot is full.
+  - Only an admin can take a mark off the pot, hide it from the book, or put it back in the book. Hiding also takes it off the pot.
+- **Members:** a username, a display name and a password; no email, so a lost password cannot be recovered. The first admin claims a one-time key set by whoever runs the site.
+- **Anonymous identity:** the line uses a random token in an HttpOnly cookie, stored server-side only as a hash. It is separate from any account: signing in or out never changes a place in line.
 - **Display names:** 2–24 characters, validated in the API and in the database.
 - **The line:**
   - One place per guest per business day, first come first served. Duplicate submits keep a single place.
@@ -64,17 +73,18 @@ Loud on the artwork, plain in the panels. The artwork talks in short, bold, huma
 
 ## Product Principles
 
-1. The object is the interface. The type is loud, but it lives in bands around the sculpture and never covers it, its parts or their callouts.
-2. Nothing moves unless the visitor moves it: no idle animation. The lid opens because the visitor chose the pot; a flicked turn coasts to a stop.
-3. Ask for as little as possible: a name, never an account.
+1. The book and the object are the interface. The type is loud, but it lives in bands around the sculpture and never covers it, its parts or their callouts.
+2. Nothing moves unless the visitor moves it: no idle animation. The lid opens because the visitor chose the pot; a flicked turn coasts to a stop; a page turns and ink crosses to the pot because the visitor asked.
+3. Ask for as little as possible, as late as possible: a name for the line, an account only at the moment of publishing or placing.
 4. Be honest: one shared line and one shared timer, a real archive, and a plain error when the server is away.
 5. Fit the screen through layout, not clipping: the camera has one steady frame that contains a full turn, so the set does not pulse or crop as it moves. Accessibility wins when they conflict.
 
 ## Accessibility & Inclusion
 
 - Every part of the object has an equivalent labelled button, usable by keyboard and screen reader. The turntable turns with the arrow keys and Home.
-- Visible focus, 44px hit areas, and a deliberately fat hit volume on the thin spout. Callouts sit on the bare floor beside their parts, never on the glaze or the artwork's type; they clear while the object turns and return at rest.
+- Visible focus, 44px hit areas, and a deliberately fat hit volume on the thin spout. Callouts sit on the bare floor beside their parts, never on the glaze or the artwork's type; they clear while the object turns and return at rest, except the one with the keyboard's focus, which stays visible.
 - The big type is real text in reading order (the mark is the page's heading); its tilts are decoration only.
 - Form errors are tied to their fields; joining, leaving and a ready timer are announced.
-- Reduced motion makes turns instant, removes coasting and panel animation, and shows the lid already open.
+- The book turns with labelled buttons and the arrow keys. Freehand drawing needs a pointer; browsing, choosing and placing any mark does not. Every preview is named by its title and author.
+- Reduced motion makes turns instant, removes coasting, panel animation, page turns and the ink's flight, and shows the lid already open.
 - At high zoom or on very short screens the page scrolls rather than hiding controls.

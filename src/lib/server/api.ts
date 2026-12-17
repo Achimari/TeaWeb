@@ -1,9 +1,12 @@
 // Server-only helpers shared by the API routes: JSON responses, the full state a page needs, and limits.
 import { NextResponse } from 'next/server';
 import { allowRequest } from '@/lib/guest';
+import { ORIGINAL_BOOK, type BookState, type Session, type Viewer } from '@/lib/graffiti';
+import { sameOrigin } from '@/lib/request-security';
 import type { TeaState } from '@/lib/tea';
 import { clientAddress, guestKey } from './guest';
-import { databaseUrl, store, timeZone } from './db';
+import { accounts, accountsOpen, adminKey, databaseUrl, graffiti, store, timeZone } from './db';
+import { GraffitiError } from './graffiti-store';
 
 export const json = (body: unknown, status = 200) => NextResponse.json(body, { status, headers: { 'Cache-Control': 'no-store' } });
 export const unavailable = () => json({ error: 'The line and the timer are unavailable right now. Try again in a little while.' }, 503);
@@ -40,3 +43,47 @@ export async function readJson(request: Request, limit = 4_096): Promise<unknown
   }
   try { return JSON.parse(new TextDecoder().decode(Buffer.concat(chunks))); } catch { return null; }
 }
+
+// ---- Members and the graffiti book ---------------------------------------------------------------------
+export const refused = () => json({ error: 'This request did not come from the page.' }, 403);
+export const accountsClosed = () => json({ error: 'Accounts aren’t available right now. You can still browse and draw.' }, 503);
+const signedOut = () => json({ error: 'Sign in first.', code: 'signed-out' }, 401);
+
+// The member a request is from, or null. Failing to look one up is an error, never a guest with rights.
+export const currentMember = async (headers: Headers) => (accountsOpen ? accounts().viewer(headers) : null);
+
+// Who is looking, as the page may know them: never an id, an address or anything of the session itself.
+const viewerOf = async (member: Awaited<ReturnType<typeof currentMember>>): Promise<Viewer | null> => {
+  if (!member) return null;
+  const admin = await graffiti().isAdmin(member.id);
+  return { username: member.username, name: member.name, admin, canClaim: !admin && await graffiti().claimable(adminKey) };
+};
+export const sessionState = async (headers: Headers): Promise<Session> => ({ accounts: accountsOpen, viewer: await viewerOf(await currentMember(headers)) });
+// The book from its newest page (or after a cursor), plus who is looking.
+export async function bookState(headers: Headers, page: { before?: number; limit: number }): Promise<BookState> {
+  const member = await currentMember(headers);
+  return { ...await graffiti().book(member?.id ?? null, page), accounts: accountsOpen, viewer: await viewerOf(member) };
+}
+export const BOOK_PAGE = 40;
+// The first frame's book. Without a database it is still a book: the originals, nothing placed.
+export async function firstBook(headers: Headers): Promise<BookState> {
+  if (configured()) try { return await bookState(headers, { limit: BOOK_PAGE }); } catch (error) { console.error('book', error); }
+  return { ...ORIGINAL_BOOK, viewer: null, accounts: false };
+}
+
+// Every change to the book goes through here: from this site's page, by a signed-in member, within their limits.
+export async function memberWrite(request: Request, name: string, run: (memberId: string) => Promise<Response>): Promise<Response> {
+  if (!sameOrigin(request)) return refused();
+  if (!configured()) return unavailableBook();
+  if (!accountsOpen) return accountsClosed();
+  try {
+    const member = await currentMember(request.headers);
+    if (!member) return signedOut();
+    if (!(await store().allow(`art:${member.id}`, { limit: 60, windowMs: 10 * 60_000 }))) return tooMany();
+    return await run(member.id);
+  } catch (error) {
+    if (error instanceof GraffitiError) return json({ error: error.message, code: error.code }, { forbidden: 403, missing: 404, full: 409, conflict: 409 }[error.code]);
+    console.error(name, error); return unavailableBook();
+  }
+}
+export const unavailableBook = () => json({ error: 'The book can’t be reached right now. Try again in a little while.' }, 503);

@@ -3,11 +3,10 @@
 // only the timer with that version, so a Stop pressed on an out-of-date screen can't end a newer pot.
 import { sameOrigin } from '@/lib/request-security';
 import { timerStartSchema, timerStopSchema } from '@/lib/validation';
-import { allowWrite, configured, readJson, currentGuest, json, teaState, tooMany, unavailable } from '@/lib/server/api';
+import { allowWrite, configured, readJson, refused, currentGuest, json, teaState, tooMany, unavailable } from '@/lib/server/api';
 import { store } from '@/lib/server/db';
 
 export const dynamic = 'force-dynamic';
-const refused = () => json({ error: 'This request did not come from the page.' }, 403);
 
 export async function POST(request: Request) {
   if (!sameOrigin(request)) return refused();

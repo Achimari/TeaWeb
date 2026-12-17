@@ -2,13 +2,12 @@
 // The guest is the HttpOnly cookie; the body only ever carries a display name, never an identity.
 import { sameOrigin } from '@/lib/request-security';
 import { displayNameSchema } from '@/lib/validation';
-import { allowWrite, configured, readJson, json, teaState, tooMany, unavailable } from '@/lib/server/api';
+import { allowWrite, configured, readJson, refused, json, teaState, tooMany, unavailable } from '@/lib/server/api';
 import { guestKey } from '@/lib/server/guest';
 import { LineFullError } from '@/lib/server/store';
 import { store } from '@/lib/server/db';
 
 export const dynamic = 'force-dynamic';
-const refused = () => json({ error: 'This request did not come from the page.' }, 403);
 
 export async function POST(request: Request) {
   if (!sameOrigin(request)) return refused();

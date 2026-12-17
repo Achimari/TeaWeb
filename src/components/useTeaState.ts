@@ -11,15 +11,18 @@ const NOTIFY_KEY = 'tea-notify';
 const SAFETY_NET_MS = 60_000; // a slow re-check in case a change notice was missed (sleep, network switch)
 const UNAVAILABLE = 'The line and the timer can’t be reached right now. Try again in a little while.';
 
-async function call(path: string, init?: RequestInit) {
+export async function call(path: string, init?: RequestInit, otherwise = UNAVAILABLE) {
   const sent = Date.now();
-  const response = await fetch(path, { cache: 'no-store', ...init, headers: { 'Content-Type': 'application/json', ...init?.headers } });
+  const response = await fetch(path, { cache: 'no-store', ...init, headers: { 'Content-Type': 'application/json', ...init?.headers } }).catch(() => { throw new Error(otherwise); });
   const data = await response.json().catch(() => ({}));
-  if (!response.ok) throw Object.assign(new Error(data.error || UNAVAILABLE), { status: response.status });
+  if (!response.ok) throw Object.assign(new Error(data.error || otherwise), { status: response.status, code: data.code, field: data.field });
   return { data, sent, received: Date.now() };
 }
 
-export function useTeaState() {
+// onArt is told when the graffiti book or the pot's marks may have changed: the same stream carries that news.
+export function useTeaState(onArt: () => void) {
+  const artChanged = useRef(onArt);
+  useEffect(() => { artChanged.current = onArt; });
   const [state, setState] = useState<TeaState | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [now, setNow] = useState(() => Date.now());
@@ -61,15 +64,15 @@ export function useTeaState() {
     let events: EventSource | null = null, retry = 0, delay = 3_000, stopped = false;
     const open = () => {
       events = new EventSource('/api/events');
-      events.addEventListener('change', () => refresh());
-      events.addEventListener('open', () => { delay = 3_000; refresh(); }); // catch up after a reconnect
+      events.addEventListener('change', ({ data }) => { if (data !== 'art') refresh(); if (data === 'art' || data === 'all') artChanged.current(); });
+      events.addEventListener('open', () => { delay = 3_000; refresh(); artChanged.current(); }); // catch up after a reconnect
       events.addEventListener('error', () => {
         if (events?.readyState !== EventSource.CLOSED || stopped) return;
         retry = window.setTimeout(open, delay); delay = Math.min(delay * 2, 60_000);
       });
     };
     open();
-    const onVisible = () => { if (document.visibilityState === 'visible') refresh(); };
+    const onVisible = () => { if (document.visibilityState === 'visible') { refresh(); artChanged.current(); } };
     document.addEventListener('visibilitychange', onVisible);
     const net = window.setInterval(() => { if (document.visibilityState === 'visible') refresh(); }, SAFETY_NET_MS);
     return () => { stopped = true; events?.close(); window.clearTimeout(retry); document.removeEventListener('visibilitychange', onVisible); window.clearInterval(net); };

@@ -61,3 +61,120 @@ model RateLimit {
   @@index([windowStart])
   @@map("rate_limits")
 }
+
+/// A member: someone who may publish drawings and put marks on the pot. Better Auth owns the rows of User, Session
+/// and Account (src/lib/server/accounts.ts). It requires an email, so one is made up from the username
+/// (<username>@members.invalid); it is never shown, used or asked for. role is ours and only the store writes it.
+model User {
+  id            String       @id @db.VarChar(36)
+  name          String       @db.VarChar(24)
+  username      String       @unique @db.VarChar(20)
+  email         String       @unique @db.VarChar(64)
+  emailVerified Boolean      @default(false) @map("email_verified")
+  image         String?
+  role          String       @default("member") @db.VarChar(8)
+  createdAt     DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime     @default(now()) @map("updated_at") @db.Timestamptz(3)
+  sessions      Session[]
+  accounts      Account[]
+  artworks      Artwork[]
+  placements    Placement[]
+  claims        AdminClaim[]
+
+  @@map("users")
+}
+
+/// A signed-in device. The cookie is this token plus a signature made with BETTER_AUTH_SECRET, so a row read from
+/// the database cannot be replayed. Deleting the row signs the device out.
+model Session {
+  id        String   @id @db.VarChar(36)
+  token     String   @unique @db.VarChar(64)
+  userId    String   @map("user_id") @db.VarChar(36)
+  expiresAt DateTime @map("expires_at") @db.Timestamptz(3)
+  ipAddress String?  @map("ip_address")
+  userAgent String?  @map("user_agent")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @default(now()) @map("updated_at") @db.Timestamptz(3)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+  @@map("sessions")
+}
+
+/// A member's password, as a slow scrypt hash. The token columns and the Verification table are unused: Better Auth
+/// checks that its whole schema exists before it starts.
+model Account {
+  id                    String    @id @db.VarChar(36)
+  accountId             String    @map("account_id") @db.VarChar(64)
+  providerId            String    @map("provider_id") @db.VarChar(32)
+  userId                String    @map("user_id") @db.VarChar(36)
+  password              String?
+  accessToken           String?   @map("access_token")
+  refreshToken          String?   @map("refresh_token")
+  idToken               String?   @map("id_token")
+  accessTokenExpiresAt  DateTime? @map("access_token_expires_at") @db.Timestamptz(3)
+  refreshTokenExpiresAt DateTime? @map("refresh_token_expires_at") @db.Timestamptz(3)
+  scope                 String?
+  createdAt             DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt             DateTime  @default(now()) @map("updated_at") @db.Timestamptz(3)
+  user                  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([providerId, accountId])
+  @@index([userId])
+  @@map("accounts")
+}
+
+model Verification {
+  id         String   @id @db.VarChar(36)
+  identifier String
+  value      String
+  expiresAt  DateTime @map("expires_at") @db.Timestamptz(3)
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt  DateTime @default(now()) @map("updated_at") @db.Timestamptz(3)
+
+  @@index([identifier])
+  @@map("verifications")
+}
+
+/// A page in the graffiti book. The twenty originals have fixed ids and no strokes (the browser paints them);
+/// a member's drawing keeps its strokes in art (src/lib/graffiti.ts). seq is the book's order and its cursor.
+/// submissionKey makes a retried publish a no-op. A hidden artwork is invisible to everyone but admins.
+model Artwork {
+  id            String     @id @db.VarChar(36)
+  seq           Int        @unique @default(autoincrement())
+  kind          String     @db.VarChar(9)
+  title         String     @db.VarChar(40)
+  authorId      String?    @map("author_id") @db.VarChar(36)
+  submissionKey String?    @map("submission_key") @db.VarChar(36)
+  art           Json?
+  hiddenAt      DateTime?  @map("hidden_at") @db.Timestamptz(3)
+  createdAt     DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  author        User?      @relation(fields: [authorId], references: [id], onDelete: Restrict)
+  placement     Placement?
+
+  @@unique([authorId, submissionKey])
+  @@map("artworks")
+}
+
+/// A mark on the pot: one place per artwork, one artwork per place. The places are fixed in src/lib/graffiti.ts.
+model Placement {
+  artworkId  String   @id @map("artwork_id") @db.VarChar(36)
+  slot       String   @unique @db.VarChar(36)
+  placedById String   @map("placed_by_id") @db.VarChar(36)
+  placedAt   DateTime @default(now()) @map("placed_at") @db.Timestamptz(3)
+  artwork    Artwork  @relation(fields: [artworkId], references: [id], onDelete: Cascade)
+  placedBy   User     @relation(fields: [placedById], references: [id], onDelete: Restrict)
+
+  @@map("placements")
+}
+
+/// Admin keys that have been used, by digest. The primary key is what makes each key work only once.
+model AdminClaim {
+  keyDigest String   @id @map("key_digest") @db.Char(64)
+  userId    String   @map("user_id") @db.VarChar(36)
+  claimedAt DateTime @default(now()) @map("claimed_at") @db.Timestamptz(3)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@map("admin_claims")
+}

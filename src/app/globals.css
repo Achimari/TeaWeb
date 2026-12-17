@@ -1,6 +1,6 @@
 @import 'tailwindcss';
 
-/* A gallery floor, one graffiti-painted cobalt teapot, and loud type that talks over it without touching it. */
+/* A gallery floor, an open graffiti book, the cobalt teapot its marks go onto, and loud type that never touches either. */
 :root {
   color-scheme: light;
   --canvas: #f3f0ea;
@@ -11,12 +11,21 @@
   --cobalt: #2140a0;
   --cobalt-deep: #172f78;
   --cobalt-wash: #e8ecf8;
+  --wash-edge: #c7d0ee;
+  --hover: #f1ece2;
+  --quiet-edge: #d3cdc1;
+  --cream: #f6edd7; /* the cream paint, for words on the glaze */
+  --glaze: #2a49ad; /* the pot's glaze as the scene lights it: what every mark in the book sits on */
   --field-edge: #8b8578;
   --error: #9a2a1d;
   --spray: #df6448; /* the teapot's vermilion paint: fills only (the sticker); ink on it is 5.1:1 */
   --spray-ink: #b33f27; /* vermilion for text on the canvas, 5.05:1 */
   --display: var(--font-display), 'Arial Narrow', Arial, sans-serif;
   --sans: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  /* The book is a made thing, not a card: its corners are cut, not rounded like the interface's (DESIGN.md, Shapes). */
+  --cut-page: 0.25rem;
+  --cut-glaze: 0.375rem;
+  --cut-cover: 0.5rem;
   --tap: 2.75rem;
   --edge: clamp(1rem, 2.4vw, 2rem);
 }
@@ -28,19 +37,19 @@ button:disabled { cursor: default; }
 :focus-visible { outline: 2px solid var(--cobalt); outline-offset: 3px; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
-/* One screen. min-height (not height) lets large text grow the page and scroll instead of clipping. */
+/* Stacked (phones, tablets): the type, the book, then the pot on a screen of its own. min-height (not height) lets
+   large text grow the page instead of clipping. Wide screens put the book and the pot side by side on one screen. */
 .tea {
   position: relative; isolation: isolate; min-height: 100dvh;
-  display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: auto minmax(16rem, 1fr) auto; /* the object keeps a real share; cramped screens scroll */
-  grid-template-areas: 'top top' '. .' 'bottom bottom';
+  display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto auto; grid-template-areas: 'top' 'book' 'pot'; row-gap: 1rem;
   padding: max(var(--edge), env(safe-area-inset-top)) max(var(--edge), env(safe-area-inset-right)) max(var(--edge), env(safe-area-inset-bottom)) max(var(--edge), env(safe-area-inset-left));
 }
 
-/* The object, full bleed behind everything. */
-.stage { position: absolute; inset: 0; z-index: 0; }
+/* The object, edge to edge behind everything. svh: a phone's collapsing address bar must not resize the scene. */
+.stage { grid-area: pot; position: relative; z-index: 0; height: min(100svh, 120vw + 15rem); min-height: 30rem; margin: 0 calc(-1 * var(--edge)) calc(-1 * var(--edge)); }
 .turntable { position: absolute; inset: 0; }
 .turntable:focus-visible { outline-offset: -0.75rem; border-radius: 0.75rem; }
-.scene { display: block; width: 100%; height: 100%; touch-action: none; user-select: none; -webkit-user-select: none; }
+.scene { display: block; width: 100%; height: 100%; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
 .scene { cursor: grab; }
 .scene:active { cursor: grabbing; }
 .scene[data-hover='true'] { cursor: pointer; }
@@ -49,8 +58,6 @@ button:disabled { cursor: default; }
    button (44px tall); it is placed clear of the pot and cup, so it needs no backing and the sculpture stays whole. */
 .hotspots { list-style: none; margin: 0; padding: 0; }
 .hotspots[data-floating='true'] li { position: absolute; left: 0; top: 0; }
-.stage:is([data-turning], [data-moving]) .hotspots[data-floating='true'] { opacity: 0; pointer-events: none; transition: none; }
-.stage:not([data-turning], [data-moving]) .hotspots[data-floating='true'] { transition: opacity 180ms ease-out; }
 .hotspots[data-floating='true'] .hotspot, .hotspot-pin { position: absolute; left: 0; top: 0; will-change: transform; }
 .hotspots[data-floating='false'] { position: absolute; z-index: 2; left: 50%; top: 50%; transform: translate(-50%, -50%); display: flex; flex-wrap: wrap; justify-content: center; gap: 0.5rem; width: min(30rem, calc(100% - 2rem)); }
 .hotspots[data-floating='false'] .hotspot-pin { display: none; }
@@ -62,6 +69,10 @@ button:disabled { cursor: default; }
 }
 .hotspot[data-active='true'], .hotspot:hover, .hotspot:focus-visible { color: var(--cobalt-deep); text-decoration-color: currentColor; }
 .hotspot[data-hidden='true'], .hotspot-pin[data-hidden='true'] { opacity: 0.4; }
+/* They step aside while the pot turns or reframes, then fade back in their new places. The one with the keyboard's
+   focus stays, on a scrap of the floor's own colour in case the glaze passes under it. */
+.stage:is([data-turning], [data-moving]) .hotspots[data-floating='true'] :is(.hotspot, .hotspot-pin) { opacity: 0; pointer-events: none; transition: none; }
+.stage:is([data-turning], [data-moving]) .hotspots[data-floating='true'] .hotspot:focus-visible { opacity: 1; background: var(--canvas); }
 .hotspot[data-compact='true'] { flex-direction: column; justify-content: center; gap: 0.15rem; padding: 0.25rem 0.5rem; line-height: 1.1; } /* tight spots: the badge sits under the name */
 .hotspot-badge { padding: 0.1rem 0.45rem; border-radius: 999px; background: var(--cobalt); color: var(--paper); font-variant-numeric: tabular-nums; letter-spacing: 0.04em; }
 .hotspot-pin { width: 0; height: 0; pointer-events: none; transition: opacity 160ms ease-out; }
@@ -82,8 +93,12 @@ button:disabled { cursor: default; }
 .band p, .band h1 { margin: 0; }
 .say { font-family: var(--display); text-transform: uppercase; font-optical-sizing: auto; }
 .band-top { grid-area: top; align-items: flex-start; flex-wrap: wrap; column-gap: 0.4em; }
-.band-bottom { grid-area: bottom; align-items: flex-end; justify-content: space-between; flex-wrap: wrap; gap: 0.5rem 2rem; }
-.mark { order: 3; margin-left: auto !important; font-size: 0.875rem; font-weight: 700; font-stretch: 75%; letter-spacing: 0.14em; line-height: 1; padding-top: 0.35rem; }
+.band-bottom { grid-area: pot; align-self: end; align-items: flex-end; justify-content: space-between; flex-wrap: wrap; gap: 0.5rem 2rem; }
+.corner { margin-left: auto; display: flex; align-items: center; gap: 0.35rem; margin-top: -0.85rem; }
+.account, .to-pot { pointer-events: auto; min-height: var(--tap); padding: 0 0.625rem; margin-right: -0.625rem; border: 0; background: none; border-radius: 0.625rem; color: var(--cobalt); font-size: 0.9375rem; font-weight: 750; font-stretch: 75%; letter-spacing: 0.06em; text-transform: uppercase; max-width: 12rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-decoration: underline transparent 1px; text-underline-offset: 0.3em; }
+.to-pot { flex: none; margin-right: 0; }
+.account:hover, .account:focus-visible, .to-pot:hover, .to-pot:focus-visible { color: var(--cobalt-deep); text-decoration-color: currentColor; }
+.mark { font-size: 0.875rem; font-weight: 700; font-stretch: 75%; letter-spacing: 0.14em; line-height: 1; }
 .shout {
   font-size: clamp(2.75rem, 1.2rem + 5.6vw, 7.25rem); font-weight: 800; font-stretch: 78%; line-height: 0.8; letter-spacing: -0.015em;
   transform: rotate(-2.5deg); transform-origin: 0 100%; text-wrap: balance;
@@ -102,10 +117,76 @@ button:disabled { cursor: default; }
 }
 .hint { flex-basis: 100%; order: 3; text-wrap: balance; font-size: 0.8125rem; font-weight: 650; font-stretch: 75%; letter-spacing: 0.12em; color: var(--muted); }
 
+/* The way down to the pot where it sits under the book. */
+.to-pot { display: inline-flex; align-items: center; }
+
+/* The book: two warm paper pages over a dark cover edge, a spine between them. Marks are samples of glaze pasted in. */
+.book { grid-area: book; position: relative; z-index: 1; min-width: 0; display: flex; flex-direction: column; gap: 0.75rem; container: book / inline-size; }
+.book-head { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem; }
+.book-title { flex: 1 1 10rem; margin: 0; font: 800 1.75rem/1 var(--display); font-stretch: 80%; text-transform: uppercase; letter-spacing: -0.005em; }
+.spread { position: relative; flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); border-radius: var(--cut-cover); background: var(--cobalt-deep); padding: 0.375rem; box-shadow: 0 24px 40px -22px rgb(22 24 31 / 0.5), 0 3px 8px -2px rgb(22 24 31 / 0.2); }
+.page { list-style: none; margin: 0; padding: 1.125rem; min-width: 0; min-height: 0; display: grid; grid-template-rows: repeat(2, minmax(11rem, 1fr)); gap: 1rem; background: var(--paper); }
+.page-left { border-radius: var(--cut-page) 0 0 var(--cut-page); background: linear-gradient(to left, rgb(22 24 31 / 0.16), rgb(22 24 31 / 0.04) 1.25rem, transparent 3.5rem), var(--paper); }
+.page-right { border-radius: 0 var(--cut-page) var(--cut-page) 0; background: linear-gradient(to right, rgb(22 24 31 / 0.16), rgb(22 24 31 / 0.04) 1.25rem, transparent 3.5rem), var(--paper); }
+.piece { min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 0.5rem; }
+.glaze { background: var(--glaze); border-radius: var(--cut-glaze); box-shadow: inset 0 0 0 1px rgb(22 24 31 / 0.12), inset 0 1px 0 rgb(255 255 255 / 0.22); }
+.tile { position: relative; flex: 1 1 auto; min-height: 5rem; }
+.tile canvas { position: absolute; inset: 0; margin: auto; max-width: 100%; max-height: 100%; }
+.tile-note { position: absolute; inset: 0; margin: 0; padding: 0.25rem 0.5rem; display: flex; flex-wrap: wrap; align-items: center; align-content: center; justify-content: center; gap: 0 0.75rem; text-align: center; color: var(--cream); font-size: 0.8125rem; line-height: 1.35; }
+.tile-note p { margin: 0; }
+.tile-note .button { background: var(--paper); color: var(--ink); }
+.tile-note :focus-visible, .tile-note .button:focus-visible { outline-color: var(--cream); }
+.piece[data-hidden] .tile { opacity: 0.35; }
+.piece[data-fresh] .tile { animation: pressed 420ms cubic-bezier(0.22, 1, 0.36, 1); }
+@keyframes pressed { from { transform: scale(0.94); filter: brightness(1.5); } }
+/* The title has the whole width; who made it and what you can do with it share the line below. Nothing is cut short. */
+.piece-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; column-gap: 0.5rem; font-size: 0.8125rem; line-height: 1.35; color: var(--muted); }
+.piece-name { display: contents; }
+.piece-name > * { overflow-wrap: anywhere; }
+.piece-name strong { flex: 0 0 100%; font-size: 0.9375rem; font-weight: 600; color: var(--ink); }
+.piece-name span { flex: 1 1 5rem; min-height: var(--tap); display: flex; align-items: center; }
+.piece-foot .button { max-width: 100%; white-space: normal; }
+.piece-admin { display: flex; flex-wrap: wrap; gap: 0 1rem; margin-top: -0.5rem; }
+.button.small { padding: 0 0.875rem; font-size: 0.8125rem; }
+.button[aria-disabled='true'] { opacity: 0.6; cursor: default; }
+.placed { color: var(--ink); font-size: 0.8125rem; text-decoration-color: var(--cobalt); text-underline-offset: 0.2em; }
+.book-nav { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }
+.book-place { margin: 0; font-size: 0.875rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+.book-note { margin: 0; text-align: center; }
+/* Too narrow for one line (a small phone, large text): the page number takes the line above its buttons. */
+@container book (max-width: 21rem) { .book-nav { flex-wrap: wrap; } .book-place { order: -1; flex-basis: 100%; text-align: center; } }
+
+/* Drawing: the spread becomes one sheet of glaze with the pen's things beside it. */
+.spread[data-drawing] { display: block; }
+.pad { box-sizing: border-box; height: 100%; display: grid; grid-template-columns: minmax(0, 1fr) 14rem; gap: 1.125rem; padding: 1.125rem; border-radius: var(--cut-page); background: var(--paper); align-content: center; }
+.pad-sheet .note { margin-top: 0.625rem; }
+.pad-sheet { position: relative; align-self: start; }
+.pad-sheet canvas { display: block; width: 100%; aspect-ratio: 4 / 3; touch-action: none; cursor: crosshair; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.pad-empty { position: absolute; inset: 0 0 auto; aspect-ratio: 4 / 3; display: grid; place-items: center; margin: 0; pointer-events: none; color: var(--cream); font: 800 2rem/1 var(--display); font-stretch: 78%; text-transform: uppercase; transform: rotate(-4deg); }
+.pad-tools { display: flex; flex-direction: column; gap: 0.75rem; }
+.swatches { border: 0; margin: 0; padding: 0; display: flex; gap: 0.25rem; }
+.swatches legend { font-size: 0.875rem; font-weight: 600; }
+.swatches label { position: relative; width: var(--tap); height: var(--tap); display: grid; place-items: center; cursor: pointer; }
+.swatches input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
+.dab { width: 1.875rem; height: 1.875rem; border-radius: 50%; display: grid; place-items: center; box-shadow: inset 0 0 0 1px rgb(22 24 31 / 0.28); transition: box-shadow 120ms ease-out; }
+.dab-nib { background: var(--glaze); }
+.dab-nib span { border-radius: 50%; background: var(--cream); }
+.swatches input:checked + .dab { box-shadow: 0 0 0 3px var(--paper), 0 0 0 5px var(--cobalt); }
+.swatches input:focus-visible + .dab { outline: 2px solid var(--cobalt); outline-offset: 7px; }
+
+/* The turning leaf and the flying ink: pictures laid over the page, never in the way of it. */
+.leaf-layer { position: absolute; inset: 0; pointer-events: none; perspective: 1800px; }
+.leaf-cover, .leaf { position: absolute; transform-style: preserve-3d; }
+.leaf-piece { position: absolute; top: 0; height: 100%; transform-origin: 0 50%; transform-style: preserve-3d; }
+.leaf-cover { background-color: var(--paper); }
+.leaf-face, .leaf-shade { position: absolute; inset: 0; width: 100%; height: 100%; backface-visibility: hidden; -webkit-backface-visibility: hidden; background-color: var(--paper); }
+.leaf-back { transform: rotateY(180deg); }
+.leaf-shade { background: var(--ink); backface-visibility: visible; -webkit-backface-visibility: visible; transform: translateZ(0.1px); }
+.flight { position: fixed; inset: 0; z-index: 5; width: 100%; height: 100%; pointer-events: none; }
+
 /* The panel: one quiet card at a time, opened from a part of the object. */
 .panel {
-  position: absolute; z-index: 3; top: calc(max(var(--edge), env(safe-area-inset-top)) + 2.5rem); right: max(var(--edge), env(safe-area-inset-right));
-  width: min(24rem, calc(100vw - 2rem)); height: min(32rem, calc(100dvh - 6rem)); display: flex; flex-direction: column; gap: 0.75rem;
+  position: fixed; z-index: 3; bottom: max(0.75rem, env(safe-area-inset-bottom)); left: 0.75rem; right: 0.75rem; max-width: 36rem; margin: 0 auto; box-sizing: border-box; height: min(25rem, 55dvh); /* a bottom sheet, one steady height, so the pot above it stays put */ display: flex; flex-direction: column; gap: 0.75rem;
   padding: 1.25rem 1.25rem 1.25rem; color: var(--ink); border: 1px solid var(--line); border-radius: 1rem;
   /* Scroll shadows: when a panel holds more than it shows (a short phone, large text), a soft shade at the top or
      bottom edge says there is more; the paper covers keep it invisible when there is nothing to scroll. */
@@ -115,10 +196,12 @@ button:disabled { cursor: default; }
     radial-gradient(farthest-side at 50% 0, rgb(22 24 31 / 0.18), rgb(22 24 31 / 0)) center top / 100% 0.9rem no-repeat scroll,
     radial-gradient(farthest-side at 50% 100%, rgb(22 24 31 / 0.18), rgb(22 24 31 / 0)) center bottom / 100% 0.9rem no-repeat scroll,
     var(--paper);
-  box-shadow: 0 30px 60px -24px rgb(22 24 31 / 0.35); transform-origin: top right; animation: panel-in 180ms ease-out;
+  box-shadow: 0 30px 60px -24px rgb(22 24 31 / 0.35); transform-origin: bottom center; animation: panel-in 180ms ease-out;
   overflow-y: auto; overscroll-behavior: contain; /* one fixed size for every panel, so loading or switching never shrinks it; scrolls only when it must */
 }
 .panel:focus { outline: none; }
+/* Signing in is the one modal card: the floor's light comes up over everything behind it. */
+.panel[aria-modal='true'] { box-shadow: 0 30px 60px -24px rgb(22 24 31 / 0.35), 0 0 0 200vmax rgb(243 240 234 / 0.55); }
 .panel-body { display: flex; flex-direction: column; gap: 0.75rem; flex: 1 1 auto; }
 /* The last block of every panel rests at its foot, so short content reads as composed, not abandoned half way. */
 .panel-body > .panel-foot { margin-top: auto; }
@@ -128,7 +211,7 @@ div.panel-foot:not(.line-foot) { display: flex; flex-direction: column; gap: 0.5
 .panel-line { flex: 1 1 auto; }
 @keyframes panel-in { from { opacity: 0; transform: scale(0.97) translateY(-4px); } }
 .close { position: absolute; top: 0.5rem; right: 0.5rem; width: var(--tap); height: var(--tap); display: grid; place-items: center; border: 0; background: none; border-radius: 50%; color: var(--muted); }
-.close:hover { background: #f1ece2; }
+.close:hover { background: var(--hover); }
 .panel-title { margin: 0; padding-right: 2.5rem; font: 800 1.75rem/1 var(--display); font-stretch: 80%; text-transform: uppercase; letter-spacing: -0.005em; text-wrap: balance; }
 .panel-lede { margin: 0; color: var(--muted); font-size: 0.9375rem; }
 .clock { margin: 0; font: 800 clamp(3.5rem, 2.5rem + 4vw, 5.25rem)/0.9 var(--display); font-stretch: 85%; font-variant-numeric: tabular-nums; letter-spacing: -0.02em; color: var(--cobalt); }
@@ -138,7 +221,7 @@ div.panel-foot:not(.line-foot) { display: flex; flex-direction: column; gap: 0.5
 
 .presets { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; }
 .preset { min-height: 3.25rem; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; padding: 0.4rem 0.85rem; border: 1px solid var(--line); border-radius: 0.75rem; background: var(--paper); text-align: left; font-weight: 600; transition: background-color 120ms ease-out, transform 100ms ease-out; }
-.preset:hover { background: var(--cobalt-wash); border-color: #c7d0ee; }
+.preset:hover { background: var(--cobalt-wash); border-color: var(--wash-edge); }
 .preset:active { transform: scale(0.98); }
 .preset-time { font-weight: 400; font-size: 0.8125rem; color: var(--muted); }
 .custom { display: grid; grid-template-columns: 1fr 1fr auto; gap: 0.5rem; align-items: end; }
@@ -151,14 +234,14 @@ div.panel-foot:not(.line-foot) { display: flex; flex-direction: column; gap: 0.5
 .button:active:not(:disabled) { transform: scale(0.97); }
 .primary { background: var(--cobalt); color: var(--paper); }
 .primary:hover:not(:disabled) { background: var(--cobalt-deep); }
-.quiet { background: transparent; border-color: #d3cdc1; }
-.quiet:hover:not(:disabled) { background: #f1ece2; }
+.quiet { background: transparent; border-color: var(--quiet-edge); }
+.quiet:hover:not(:disabled) { background: var(--hover); }
 .button:disabled { opacity: 0.6; }
 .icon-button { width: var(--tap); height: var(--tap); display: inline-grid; place-items: center; border: 0; border-radius: 50%; background: transparent; }
-.icon-button:hover:not(:disabled) { background: #f1ece2; }
+.icon-button:hover:not(:disabled) { background: var(--hover); }
 .icon-button:disabled { opacity: 0.35; }
-.link.inline { min-height: 0; padding: 0; display: inline; }
 .link { align-self: flex-start; border: 0; background: none; padding: 0.6rem 0; min-height: var(--tap); text-decoration: underline; font-weight: 600; font-size: 0.875rem; color: var(--cobalt); }
+.link.inline { display: inline-flex; align-items: center; min-width: var(--tap); padding: 0 0.25rem; font-size: inherit; } /* in a sentence, but as easy to hit as any button */
 .actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 .spin { animation: spin 0.9s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
@@ -166,6 +249,7 @@ div.panel-foot:not(.line-foot) { display: flex; flex-direction: column; gap: 0.5
 .join { display: flex; flex-direction: column; gap: 0.75rem; }
 .field { display: flex; flex-direction: column; gap: 0.25rem; min-width: 0; }
 .field label, .field > span { font-size: 0.875rem; font-weight: 600; }
+.field > .note { font-size: 0.8125rem; font-weight: 400; }
 .field input { height: var(--tap); width: 100%; padding: 0 0.875rem; border: 1px solid var(--field-edge); border-radius: 0.625rem; background: #fffefb; color: var(--ink); }
 .field input:focus-visible { outline-offset: 0; border-color: var(--cobalt); }
 .field input[aria-invalid='true'] { border-color: var(--error); }
@@ -185,18 +269,48 @@ div.panel-foot:not(.line-foot) { display: flex; flex-direction: column; gap: 0.5
 .line-foot { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }
 .pager { display: flex; gap: 0.25rem; }
 
-/* Phones: the mark moves above the shout, the tag drops under the chaos, and panels open as a bottom sheet. */
+/* The sheet is the task; its close button and Escape bring the callouts back. */
+@media (max-width: 1099px) { .tea:has(.panel) .hotspots { visibility: hidden; } }
+
+/* Wide: the book and the pot share one screen. The pot's floor runs under everything; the voice moves to its side,
+   so the book has the full height. A tea panel opens over the book and the pot stays where it is. */
+@media (min-width: 1100px) {
+  .tea { grid-template-columns: minmax(0, 11fr) minmax(0, 10fr); grid-template-rows: auto minmax(0, 1fr) auto; grid-template-areas: 'top top' 'book .' 'book bottom'; column-gap: 2rem; }
+  .stage { position: absolute; inset: 0; height: auto; min-height: 0; margin: 0; }
+  .hotspots[data-floating='false'], .stage-note { left: 75%; max-width: 40vw; } /* without the 3D scene: in the pot's column, clear of the book */
+  .band-bottom { grid-area: bottom; align-self: auto; }
+  .book { min-height: 30rem; }
+  .to-pot { display: none !important; }
+  .book { margin-top: 0.75rem; }
+  .panel { position: absolute; top: calc(max(var(--edge), env(safe-area-inset-top)) + 9.5rem); bottom: auto; left: calc(max(var(--edge), env(safe-area-inset-left)) + 1.5rem); right: auto; width: 24rem; height: min(32rem, calc(100dvh - 13rem)); margin: 0; transform-origin: 80% 30%; }
+  .book[inert] { opacity: 0.45; }
+  .book { transition: opacity 180ms ease-out; }
+}
+
+/* Registration is a longer form than any tea panel: its card grows to show all of it, as far as the screen allows. */
+.panel.panel-account { height: auto; max-height: calc(100dvh - 1.5rem); }
+@media (min-width: 1100px) { .panel.panel-account { max-height: calc(100dvh - 13rem); } }
+
+/* Between: the book is as tall as its two rows of marks want. */
+@media (min-width: 700px) and (max-width: 1099px) { .spread { height: 40rem; } .spread[data-drawing] { height: auto; } }
+
+/* Phones: one page of the open book at a time, the spine at its left; the pen's things go under the sheet. */
 @media (max-width: 699px) {
-  .band-top { flex-direction: column; row-gap: 0.4rem; }
+  .band-top { flex-direction: column; row-gap: 0.2rem; }
   .shout { font-size: clamp(3.25rem, 14vw, 4.75rem); }
-  .mark { order: 3; align-self: flex-end; margin-left: 0 !important; padding-top: 0; } /* a signature under the shout, not a label over it */
+  .corner { align-self: stretch; flex-wrap: wrap; margin: 0.5rem 0 0; justify-content: space-between; }
   .chaos { font-size: clamp(2rem, 9vw, 2.75rem); }
   .band-bottom { flex-direction: column; align-items: flex-start; gap: 0.35rem; }
   .hint { flex-basis: auto; }
   .tag { order: 2; transform: rotate(-4deg); margin-left: auto !important; }
   .hotspot { font-size: 0.875rem; }
-  .tea:has(.panel) .hotspots { visibility: hidden; } /* the sheet is the task; its close button and Escape bring them back */
-  .panel { top: auto; bottom: max(0.75rem, env(safe-area-inset-bottom)); left: 0.75rem; right: 0.75rem; width: auto; height: min(25rem, 55dvh); transform-origin: bottom center; } /* one steady height, so the pot above it stays put */
+  .corner { gap: 0; }
+  .mark { margin-right: auto; }
+  .spread { grid-template-columns: minmax(0, 1fr); padding: 0.3rem 0.3rem 0.3rem 0.7rem; overflow-x: clip; }
+  .page { grid-template-rows: repeat(2, minmax(15rem, auto)); padding: 0.875rem; }
+  .page-right { display: none; }
+  .page-left { border-radius: 0 var(--cut-page) var(--cut-page) 0; background: linear-gradient(to right, rgb(22 24 31 / 0.16), rgb(22 24 31 / 0.04) 1rem, transparent 2.5rem), var(--paper); }
+  .pad { grid-template-columns: minmax(0, 1fr); padding: 0.75rem; }
 }
 
 /* Short screens (small phones, landscape): the tag steps aside so the pot keeps its room, and the four teas
@@ -207,9 +321,11 @@ div.panel-foot:not(.line-foot) { display: flex; flex-direction: column; gap: 0.5
   .tag { display: none; }
   .shout { font-size: clamp(2.25rem, 1rem + 5vw, 5rem); }
 }
+/* A laptop's short window: the shout shares its line with the sticker, and the book takes the height. */
+@media (min-width: 1100px) and (max-height: 820px) { .shout { font-size: 3.5rem; } .sticker { display: inline-block; } .chaos { font-size: 2.25rem; } .page { padding: 0.875rem; gap: 0.5rem; } }
 
 @media (prefers-reduced-motion: reduce) {
-  .panel { animation: none; }
+  .panel, .piece[data-fresh] .tile { animation: none; }
   .spin { animation-duration: 2.4s; }
   .button, .preset, .hotspot, .hotspot-pin, .hotspot-pin::after { transition: none; }
   .button:active:not(:disabled), .preset:active { transform: none; }

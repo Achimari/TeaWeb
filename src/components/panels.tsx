@@ -4,7 +4,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, LoaderCircle } from 'lucide-react';
 import { PRESETS, durationMs, formatClock } from '@/lib/timer';
-import { displayNameSchema } from '@/lib/validation';
+import { FIELD, displayNameSchema } from '@/lib/validation';
 import { rowsThatFit, windowStart } from '@/lib/line';
 import type { Archive } from '@/lib/tea';
 import type { Tea } from './useTeaState';
@@ -154,7 +154,7 @@ export function LinePanel({ tea, announce }: { tea: Tea; announce: (message: str
     <form className="join panel-foot" onSubmit={submit} noValidate>
       <div className="field">
         <label htmlFor="display-name">Display name</label>
-        <input id="display-name" data-autofocus autoComplete="nickname" maxLength={40} value={name} onChange={(e) => setName(e.target.value)} aria-invalid={!!problem} aria-describedby={problem ? 'name-error' : undefined}/>
+        <input id="display-name" data-autofocus autoComplete="nickname" maxLength={FIELD.name.max} value={name} onChange={(e) => setName(e.target.value)} aria-invalid={!!problem} aria-describedby={problem ? 'name-error' : undefined}/>
         {problem && <span id="name-error" className="field-error" role="alert">{problem}</span>}
       </div>
       <button type="submit" className="button primary" disabled={busy || Boolean(error)} aria-busy={busy}>{busy && <LoaderCircle className="spin" size={18} aria-hidden/>}Join the line</button>

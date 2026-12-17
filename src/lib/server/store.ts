@@ -13,7 +13,7 @@ type Rule = { limit: number; windowMs: number };
 // Listeners (src/lib/server/events.ts) wake every open page when one of these changes.
 export const CHANNEL = 'tea_changes';
 const asDay = (date: string) => new Date(`${date}T00:00:00.000Z`); // a DATE column reads and writes as UTC midnight
-const TX = { maxWait: 10_000, timeout: 10_000 };
+export const TX = { maxWait: 10_000, timeout: 10_000 };
 
 export function createTeaStore(db: PrismaClient, { timeZone, capacity, now = () => new Date() }: Options) {
   const today = () => businessDate(now(), timeZone);
@@ -116,8 +116,9 @@ export function createTeaStore(db: PrismaClient, { timeZone, capacity, now = () 
     return hits <= limit;
   }
 
-  // Old rate-limit windows are useless after a day; the scheduled job clears them.
+  // Old rate-limit windows are useless after a day, and an expired session signs nobody in; the scheduled job clears both.
   async function sweep(): Promise<number> {
+    await db.session.deleteMany({ where: { expiresAt: { lt: now() } } });
     return (await db.rateLimit.deleteMany({ where: { windowStart: { lt: new Date(now().getTime() - 86_400_000) } } })).count;
   }
 

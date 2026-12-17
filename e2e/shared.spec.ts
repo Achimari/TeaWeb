@@ -1,5 +1,6 @@
 // The shared line and the shared timer, seen from two isolated browsers (two guests with separate cookies).
-import { expect, test, type Browser, type Page } from '@playwright/test';
+import { expect, type Browser, type Page } from '@playwright/test';
+import { test } from './fixtures';
 
 const RUN = String(Date.now() % 100000);
 async function device(browser: Browser) {
@@ -70,4 +71,11 @@ test('the first five come from the previous business day in Riga', async ({ page
   expect(archive.status).toBe(200);
   expect(archive.body.date).toBe(yesterday.toISOString().slice(0, 10));
   expect(archive.body.entries.length).toBeLessThanOrEqual(5);
+});
+
+test('asking only for the headers of the live stream never uses up its places', async ({ request, baseURL }) => {
+  // Next.js GHSA-88fg-wmqf-r2vf: a HEAD request left the stream open behind it. The server holds 400 places.
+  for (let i = 0; i < 420; i += 30) await Promise.all(Array.from({ length: 30 }, (_, j) => request.fetch('/api/events', { method: 'HEAD', headers: { 'X-Forwarded-For': `10.99.${Math.floor((i + j) / 250)}.${(i + j) % 250 + 1}` } })));
+  const stop = new AbortController(), stream = await fetch(`${baseURL}/api/events`, { signal: stop.signal, headers: { 'X-Forwarded-For': '10.98.0.1' } });
+  stop.abort(); expect(stream.status).toBe(200);
 });

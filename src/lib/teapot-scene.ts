@@ -4,7 +4,8 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { fitTurntable, type CameraBasis, type Window } from './framing';
 import { LID_HINGE, lidPose, settle, stepLid, type LidState } from './lid';
-import { addTeapotArt } from './teapot-art';
+import { SLOTS } from './graffiti';
+import { createPotArt, surfacePoint, type Mark } from './teapot-art';
 
 export type Part = 'spout' | 'body' | 'cup';
 export type Insets = { top: number; right: number; bottom: number; left: number };
@@ -12,7 +13,15 @@ export type Insets = { top: number; right: number; bottom: number; left: number 
 // whether the part is out of sight.
 export type Box = { left: number; top: number; right: number; bottom: number };
 export type Anchor = { x: number; y: number; spots: { x: number; y: number }[]; box: Box; hidden: boolean };
+// A slot as it is on screen, cut into upright slices from its left edge to its right, in viewport pixels.
+export type Slice = { x: number; top: number; bottom: number };
 export type TeapotScene = {
+  setArt(marks: Mark[]): void; // the marks on the pot; only what changed is drawn again
+  holdArt(id: string): void; // keep a mark's decal unseen while its ink is in the air
+  revealArt(id: string, wet: boolean): void; // show it, drying from glossy to matte if wet
+  facing(slot: string): number; // the yaw that turns a slot to the viewer, in [−π, π]
+  slotOnScreen(slot: string, yaw: number, slices: number): Slice[]; // where a slot is, or will be, at that yaw
+  resources(): string; // geometries and textures held on the GPU, for leak checks
   setYaw(yaw: number): void;
   setLidOpen(open: boolean): void;
   setReducedMotion(reduced: boolean): void;
@@ -87,7 +96,6 @@ export async function createTeapotScene(canvas: HTMLCanvasElement, onRender: (se
     object.material = (object.material as THREE.MeshStandardMaterial).clone();
     if (!object.name.endsWith('Tea')) glow.get(partOf(object))!.push(object.material as THREE.MeshStandardMaterial); // lit tea reads as the wrong drink
   });
-  const disposeArt = addTeapotArt(teapot);
   scene.add(model);
   const visible = targets.filter((t) => !t.name.startsWith('Hit'));
 
@@ -157,7 +165,8 @@ export async function createTeapotScene(canvas: HTMLCanvasElement, onRender: (se
   // Springs advance by the time between animation frames (the rAF timestamps), so a slow frame still moves at the
   // right pace; a loop starting from rest takes one ordinary frame's step.
   let frameId = 0, lastFrame = 0;
-  const animating = () => !settle(lidState, lidTarget) || !settle(shift, 1);
+  let wet = false; // ink still drying on the glaze
+  const animating = () => wet || !settle(lidState, lidTarget) || !settle(shift, 1);
   const draw = (time?: number) => {
     frameId = 0;
     const seconds = time === undefined ? 0 : lastFrame ? Math.min(0.1, (time - lastFrame) / 1000) : 1 / 60;
@@ -168,19 +177,31 @@ export async function createTeapotScene(canvas: HTMLCanvasElement, onRender: (se
       const s = shift.t, mix = (key: keyof Window) => windowFrom![key] + (windowTo![key] - windowFrom![key]) * s;
       windowNow = { left: mix('left'), right: mix('right'), bottom: mix('bottom'), top: mix('top') };
     }
+    wet = art.step(seconds);
     poseLid(lid.matrix, lidState.t, hinge);
     model.updateMatrixWorld(true);
     if (windowNow && frameDirty) frame();
     renderer.render(scene, camera);
     const moving = animating();
-    onRender(!moving);
+    onRender(settle(lidState, lidTarget) && settle(shift, 1)); // drying ink moves nothing the callouts care about
     if (moving) request(); else lastFrame = 0;
   };
   const request = () => { if (!frameId) frameId = requestAnimationFrame(draw); };
 
+  // Added after the hit targets were collected, so paint is never a click target and never hides a callout.
+  const art = createPotArt(teapot, request);
+
   const project = (point: THREE.Vector3) => { const p = point.clone().project(camera); return { x: (p.x + 1) / 2 * canvas.clientWidth, y: (1 - p.y) / 2 * canvas.clientHeight }; };
 
   return {
+    setArt: art.set, holdArt: art.hold, revealArt: art.reveal,
+    facing(slot) { const turn = Math.atan2(view.x, view.z) - SLOTS[slot].angle; return Math.atan2(Math.sin(turn), Math.cos(turn)); },
+    slotOnScreen(slot, yaw, slices) {
+      const box = canvas.getBoundingClientRect(), turned = new THREE.Matrix4().makeRotationY(yaw).setPosition(teapot.position);
+      const at = (u: number, v: number) => project(surfacePoint(SLOTS[slot], u, v).applyMatrix4(turned));
+      return Array.from({ length: slices + 1 }, (_, i) => { const top = at(i / slices, 1), bottom = at(i / slices, 0); return { x: box.left + (top.x + bottom.x) / 2, top: box.top + top.y, bottom: box.top + bottom.y }; });
+    },
+    resources: () => `${renderer.info.memory.geometries} geometries, ${renderer.info.memory.textures} textures`,
     setYaw(yaw) { teapot.rotation.y = yaw; request(); },
     setLidOpen(open) {
       const next = open ? 1 : 0;
@@ -244,7 +265,7 @@ export async function createTeapotScene(canvas: HTMLCanvasElement, onRender: (se
       camera.aspect = width / height; camera.updateProjectionMatrix();
       const tanV = Math.tan((FOV * Math.PI) / 360), tanH = tanV * camera.aspect;
       const windowOf = (i: Insets): Window => ({ left: -tanH * (1 - (2 * i.left) / width), right: tanH * (1 - (2 * i.right) / width), bottom: -tanV * (1 - (2 * i.bottom) / height), top: tanV * (1 - (2 * i.top) / height) });
-      const cupFor = (i: Insets) => ((width - i.left - i.right) / (height - i.top - i.bottom) < 0.9 ? CUP_AT.tall : CUP_AT.wide);
+      const cupFor = (i: Insets) => ((width - i.left - i.right) / (height - i.top - i.bottom) < 1.2 ? CUP_AT.tall : CUP_AT.wide);
       // Where the type can leave room in more than one way (above and below, or beside), frame each and keep the
       // arrangement that shows the sculpture largest: the smallest camera distance.
       const list = Array.isArray(candidates) ? candidates : [candidates];
@@ -268,8 +289,9 @@ export async function createTeapotScene(canvas: HTMLCanvasElement, onRender: (se
     },
     dispose() {
       cancelAnimationFrame(frameId);
+      art.dispose();
       scene.traverse((object) => { if (object instanceof THREE.Mesh) { object.geometry.dispose(); for (const m of [object.material].flat()) m.dispose(); } });
-      disposeArt(); scene.environment?.dispose(); pmrem.dispose(); renderer.dispose();
+      scene.environment?.dispose(); pmrem.dispose(); renderer.dispose();
     },
   };
 }

@@ -1,4 +1,4 @@
-// Server-only: change notifications. Every write in the store runs pg_notify('tea_changes', 'line' | 'timer');
+// Server-only: change notifications. Every write in the store runs pg_notify('tea_changes', 'line' | 'timer' | 'art');
 // each server process keeps ONE listening connection and fans the news out to its open pages (Server-Sent
 // Events in /api/events). Pages then fetch /api/state once, so nobody polls every second.
 import pg from 'pg';

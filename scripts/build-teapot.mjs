@@ -10,8 +10,8 @@ import * as THREE from 'three';
 import { GLTFExporter } from 'three/examples/jsm/exporters/GLTFExporter.js';
 import { NodeIO } from '@gltf-transform/core';
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
-import { dedup, meshopt, prune, weld } from '@gltf-transform/functions';
-import { MeshoptEncoder } from 'meshoptimizer';
+import { dedup, meshopt, prune, simplify, weld } from '@gltf-transform/functions';
+import { MeshoptEncoder, MeshoptSimplifier } from 'meshoptimizer';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { HANDLE_REACH, KNOB_PROFILE, LID_PROFILE, OPENING_R } from '../src/lib/lid.ts';
 import { BODY_PROFILE } from '../src/lib/body-profile.mjs';
@@ -145,13 +145,16 @@ for (const [name, at, reach] of [['spout', spoutPath, spoutRadius], ['handle', h
 const scene = new THREE.Scene(); scene.add(teapot, cup);
 scene.updateMatrixWorld(true);
 
-// ---- Export, then weld, deduplicate and meshopt-compress (decoded by three's MeshoptDecoder) -----
+// ---- Export, then weld, deduplicate, decimate and meshopt-compress (decoded by three's MeshoptDecoder) -----
+// The curves above are generated far denser than they render. Decimating to a 0.05% surface error is invisible and
+// cuts every triangle cost: download, draw, shadow pass and the hover raycast. lockBorder keeps the open rims exact.
 globalThis.FileReader ??= class { readAsArrayBuffer(blob) { blob.arrayBuffer().then((buffer) => { this.result = buffer; this.onloadend?.(); this.onload?.(); }); } };
 const glb = await new Promise((resolve, reject) => new GLTFExporter().parse(scene, resolve, reject, { binary: true }));
 await MeshoptEncoder.ready;
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.encoder': MeshoptEncoder });
 const document = await io.readBinary(new Uint8Array(glb));
-await document.transform(dedup(), weld(), prune({ keepLeaves: true }), meshopt({ encoder: MeshoptEncoder, level: 'medium' }));
+await MeshoptSimplifier.ready;
+await document.transform(dedup(), weld(), simplify({ simplifier: MeshoptSimplifier, ratio: 0, error: 0.0005, lockBorder: true }), prune({ keepLeaves: true }), meshopt({ encoder: MeshoptEncoder, level: 'high' }));
 mkdirSync('public/models', { recursive: true });
 const out = await io.writeBinary(document);
 writeFileSync('public/models/teapot.glb', out);

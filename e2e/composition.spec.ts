@@ -1,7 +1,8 @@
 // Opening and closing a panel must give back the same closed composition: the same camera framing, pot, cup,
 // lid, the visitor's own rotation, and all three callouts. Positions are read from the rendered page: each pin
 // sits on its part (so it moves if the camera, the pot or the cup moves) and each callout is its button.
-import { expect, test, type Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
+import { test } from './fixtures';
 
 type Layout = { pins: number[][]; labels: number[][] };
 const TOLERANCE = 2; // px: rounding of projected points
@@ -60,7 +61,8 @@ for (const [width, height] of [[1440, 900], [390, 844], [320, 568]]) {
       for (const { part, name } of PANELS) {
         await open(page, name);
         const opened = await settled(page);
-        if (width >= 700) expect(JSON.stringify(opened), `${part} changes the composition while open`).not.toBe(JSON.stringify(before));
+        // Beside the book, a panel opens over the book and the set stays put; only the lid, lifting, reframes it.
+        if (width >= 1100 && part !== 'Join the line') expectSame(opened, before, `with ${part} open`);
         await close(page);
         expectSame(await settled(page), before, `after closing ${part}`);
       }

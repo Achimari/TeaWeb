@@ -1,6 +1,7 @@
 // Panel usability in a real browser, against the shared PostgreSQL line and timer. Two isolated contexts are two
 // separate guests (separate cookies). Tests leave the shared timer idle when they finish.
-import { expect, test, type Browser, type Page } from '@playwright/test';
+import { expect, type Browser, type Page } from '@playwright/test';
+import { test } from './fixtures';
 
 // Names unique to this run, so guests left in the shared line by an earlier, interrupted run can't confuse a check.
 const RUN = String(Date.now() % 100000);
@@ -80,7 +81,7 @@ test('before joining you can see who is already in today’s line', async ({ bro
   await expect(panel.getByRole('list', { name: /today’s line/i })).toContainText(named('Hazel'));
   await expect(panel.locator('#display-name')).toBeVisible();
   await leave(host.page);
-  await expect(panel.getByRole('list', { name: /today’s line/i })).not.toContainText(named('Hazel'));
+  await expect(panel).not.toContainText(named('Hazel')); // the whole panel: with nobody else in line, there is no list
   await host.context.close(); await visitor.context.close();
 });
 
