@@ -1,6 +1,6 @@
 'use client';
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { X } from 'lucide-react';
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { BookOpen, X } from 'lucide-react';
 import AccountPanel, { preferredMode, type AccountMode } from './AccountPanel';
 import Book from './Book';
 import TeapotStage, { WIDE, type PotHandle } from './TeapotStage';
@@ -13,6 +13,16 @@ import type { Part } from '@/lib/teapot-scene';
 
 type Panel = Part | 'account';
 const TITLES: Record<Panel, string> = { spout: 'Tea timer', body: 'Join the line', cup: 'The first five', account: 'Your account' };
+const subscribeWide = (onChange: () => void) => { const media = window.matchMedia(WIDE); media.addEventListener('change', onChange); return () => media.removeEventListener('change', onChange); };
+// What Tab can reach inside a layer: one radio per group (the arrows move within it), nothing folded away or resting.
+const STOPS = 'button:not(:disabled), input:not(:disabled):not([type=radio]), input[type=radio]:checked, summary, a[href]';
+// Every Tab is ours inside a modal layer: Safari's default Tab skips buttons, so letting the browser move between them walks out.
+function trapTab(event: KeyboardEvent, layer: HTMLElement) {
+  const stops = [...layer.querySelectorAll<HTMLElement>(STOPS)].filter((n) => n.offsetWidth > 0 && !n.closest('[inert]'));
+  const at = stops.indexOf(document.activeElement as HTMLElement), step = event.shiftKey ? -1 : 1;
+  event.preventDefault();
+  stops[at < 0 ? (event.shiftKey ? stops.length - 1 : 0) : (at + step + stops.length) % stops.length]?.focus();
+}
 
 export default function TeaParty({ book }: { book: BookState }) {
   const [open, setOpen] = useState<Panel | null>(null), [reason, setReason] = useState('');
@@ -34,44 +44,68 @@ export default function TeaParty({ book }: { book: BookState }) {
   // Pressed again only once the card is gone and the book has rendered with the member: a frame alone isn't enough in
   // Safari, where the press could still reach the guest's button and ask again.
   useEffect(() => { const then = resuming.current; if (then && open === null && viewer) { resuming.current = null; then(); } }, [open, viewer]);
-  // From the account card to the book, for an admin about to look after it: the first mark's own controls.
-  const toBook = () => { trigger.current = document.querySelector<HTMLElement>('.book [data-id] .moderate summary, .book-head button'); close(); };
-  // The way back from the pot to the mark the visitor came from (stacked screens, where the pot is a scroll away).
-  const [returnTo, setReturnTo] = useState<{ id: string; title: string } | null>(null);
-  const backToMark = () => {
-    const at = returnTo && document.querySelector<HTMLElement>(`.book [data-id="${returnTo.id}"]`); setReturnTo(null);
-    if (!at) return;
-    at.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'center' });
-    at.querySelector<HTMLElement>('button, [data-see]')?.focus({ preventScroll: true });
+  // The book: closed until it is asked for, so the sculpture comes first. Wide, it lies beside the pot (a disclosure)
+  // and a tea panel borrows its place for a while, then gives it back; narrow, it is a modal sheet over the pot.
+  // Closing only hides it: the page, the mark and the drawing are all where they were.
+  const wide = useSyncExternalStore(subscribeWide, () => window.matchMedia(WIDE).matches, () => false);
+  const [bookOpen, setBookOpen] = useState(false);
+  const teaPanel = open !== null && open !== 'account';
+  const bookShown = bookOpen && !teaPanel, bookModal = bookShown && !wide;
+  const opener = useRef<HTMLButtonElement>(null), bookRoot = useRef<HTMLElement>(null);
+  const bookFrom = useRef<HTMLElement | null>(null), bookFocus = useRef<string[]>([]), giveBack = useRef(false);
+  // `focus` lists, best first, what inside the book takes the focus as it opens; without it a sheet takes it itself
+  // and a disclosure leaves it on the opener.
+  const openBook = (from: HTMLElement | null, focus: string[] = []) => {
+    bookFrom.current = from; bookFocus.current = focus;
+    if (open !== null) { trigger.current = null; setOpen(null); } // the book takes the place back; the focus stays where it is
+    setBookOpen(true);
   };
-  // Signing in is a task of its own: at every size the card is modal, and everything behind it rests (inert) until it
-  // closes. The tea panels stay beside a live pot; on wide screens one lies over the book, so only the book rests.
-  const modal = open === 'account';
-  const [flat, setFlat] = useState(false); // no 3D on this device: the book says what is on the pot instead of pointing at it
-  const [covered, setCovered] = useState(false);
+  const closeBook = useCallback(() => { giveBack.current = true; setBookOpen(false); }, []);
+  const shownBefore = useRef(false);
   useEffect(() => {
-    const media = window.matchMedia(WIDE), update = () => setCovered(open !== null && media.matches);
-    update(); media.addEventListener('change', update); return () => media.removeEventListener('change', update);
-  }, [open]);
+    if (bookShown && !shownBefore.current) {
+      const target = bookFocus.current.map((s) => bookRoot.current?.querySelector<HTMLElement>(s)).find(Boolean); bookFocus.current = [];
+      if (target) target.focus(); else if (bookModal) bookRoot.current?.focus();
+    } else if (!bookShown && shownBefore.current && giveBack.current) {
+      giveBack.current = false; // closed by the visitor (not lent to a tea panel): back to whatever opened it
+      const from = bookFrom.current;
+      (from?.isConnected && from.offsetWidth > 0 ? from : opener.current)?.focus();
+    }
+    shownBefore.current = bookShown;
+  }, [bookShown, bookModal]);
+  // From the account card to the book, for an admin about to look after it: the first mark's own controls.
+  const toBook = () => openBook(null, ['[data-id] .moderate summary', '.book-head button']);
+  // The way back from the pot to the mark the visitor came from (narrow screens, where the sheet was over the pot).
+  const [returnTo, setReturnTo] = useState<{ id: string; title: string } | null>(null), back = useRef<HTMLButtonElement>(null);
+  const showMark = (mark: { id: string; title: string } | null) => { setReturnTo(mark); if (mark) setBookOpen(false); };
+  useEffect(() => { if (returnTo && !bookOpen) back.current?.focus({ preventScroll: true }); }, [returnTo, bookOpen]);
+  const backToMark = () => { const mark = returnTo; setReturnTo(null); if (mark) openBook(null, [`[data-id="${CSS.escape(mark.id)}"] :is(button, [data-see])`]); };
+  // Signing in is a task of its own: at every size the card is modal, and everything behind it rests (inert) until it
+  // closes. So does everything behind the book's sheet. The tea panels stay beside a live pot.
+  const modal = open === 'account', resting = modal || bookModal;
+  const [flat, setFlat] = useState(false); // no 3D on this device: the book says what is on the pot instead of pointing at it
+  // Marks on the pot whose ink didn't come. The open book says so itself; closed, the wall label does, beside the pot.
+  const faintOnPot = flat || bookShown ? [] : graffiti.book.placements.map((p) => p.id).filter((id) => graffiti.faint.has(id));
   // Focus returns to the part's label after the panel has gone (on phones the labels reappear only then).
   useEffect(() => {
-    const from = trigger.current; if (open !== null || covered || !from) return;
+    const from = trigger.current; if (open !== null || !from) return;
     (from.isConnected ? from : document.querySelector<HTMLElement>('.account'))?.focus({ preventScroll: !from.closest('.book') });
-  }, [open, covered]);
-  // Escape closes the panel wherever the focus has gone. In the modal card Tab goes round, as in any dialog.
+  }, [open]);
+  // One layer answers the keyboard at a time: an open panel (the account card is over everything), else the book.
+  // Escape closes a panel wherever the focus has gone; it closes the book's sheet, or the side book when the focus is in it.
   useEffect(() => {
-    if (!open) return;
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') { close(); return; }
-      if (event.key !== 'Tab' || !modal || !panel.current) return;
-      const stops = [...panel.current.querySelectorAll<HTMLElement>('button, input')].filter((n) => n.offsetWidth > 0), now = document.activeElement;
-      // Every Tab is ours: Safari's default Tab skips buttons, so letting the browser move between them walks out of the card.
-      const at = stops.indexOf(now as HTMLElement), step = event.shiftKey ? -1 : 1;
-      event.preventDefault();
-      stops[at < 0 ? (event.shiftKey ? stops.length - 1 : 0) : (at + step + stops.length) % stops.length]?.focus();
+      if (event.key !== 'Escape' && event.key !== 'Tab') return;
+      if (open) {
+        if (event.key === 'Escape') close(); else if (modal && panel.current) trapTab(event, panel.current);
+        return;
+      }
+      const book = bookRoot.current; if (!bookShown || !book) return;
+      if (event.key === 'Tab') { if (bookModal) trapTab(event, book); return; }
+      if (bookModal || book.contains(document.activeElement)) { event.preventDefault(); closeBook(); }
     };
     document.addEventListener('keydown', onKeyDown); return () => document.removeEventListener('keydown', onKeyDown);
-  }, [open, modal, close]);
+  }, [open, modal, close, bookShown, bookModal, closeBook]);
   // Focus moves into a panel once, when it opens: to its first action, or to the panel itself while it loads.
   // Live changes (someone else's timer, your place moving up) never move it; the panels handle your own actions.
   useEffect(() => { if (open && panel.current) (panel.current.querySelector<HTMLElement>('[data-autofocus]') ?? panel.current).focus(); }, [open]);
@@ -83,19 +117,29 @@ export default function TeaParty({ book }: { book: BookState }) {
 
   return <main className="tea">
     {/* A small utility bar: the name, and the one account control. Everything else on the page is the work. */}
-    <header className="topbar" inert={modal}>
+    <header className="topbar" inert={resting}>
       <h1 className="mark">The Tea Party</h1>
       <button type="button" className="account" onClick={(event) => { setReason(''); setMode('sign-in'); resume.current = null; openPart('account', event.currentTarget); }}>{!graffiti.sure ? 'Account' : viewer ? viewer.name : 'Sign in'}</button>
     </header>
-    {/* The installation's wall label: one statement and the one instruction, measured so the sculpture keeps clear. */}
-    <div className="band band-top label" inert={modal}>
+    {/* The installation's wall label: one statement, the one instruction and the book, closed, beside them. The stage
+        measures all of it so the sculpture keeps clear. */}
+    <div className="band band-top label" inert={resting}>
       <p className="say headline">The pot’s <span className="accent">on.</span></p>
-      <p className="say hint">Turn it. Tap the spout, the pot or the cup.</p>
+      <div className="label-row">
+        <p className="say hint">Turn it. Tap the spout, the pot or the cup.</p>
+        <button ref={opener} type="button" className="book-open" aria-expanded={bookShown} aria-controls="book" aria-haspopup={wide ? undefined : 'dialog'}
+          onClick={(event) => (bookShown ? closeBook() : openBook(event.currentTarget))}>
+          <BookOpen size={18} aria-hidden/>Open graffiti book<span className="book-open-count"><span className="sr-only">, </span>{graffiti.book.total} marks</span>
+        </button>
+      </div>
+      {faintOnPot.length > 0 && <p className="say pot-note">{faintOnPot.length === 1 ? 'A mark' : `${faintOnPot.length} marks`} on the teapot didn’t load. <button type="button" className="link inline" onClick={() => { graffiti.retryInk(faintOnPot); opener.current?.focus(); }}>Try again</button></p>}
     </div>
-    <Book graffiti={graffiti} pot={pot} announce={setAnnouncement} askToSignIn={askToSignIn} inert={covered || modal} flat={flat} onShow={setReturnTo}/>
-    <TeapotStage ref={pot} onOpen={openPart} active={open === 'account' ? null : open} badges={badges} marks={graffiti.marks} inert={modal} onFlat={setFlat}/>
-    {returnTo && <div className="band band-bottom" inert={modal}>
-      <p className="say return"><button type="button" className="button quiet back" onClick={backToMark}>Back to “{returnTo.title}”</button></p>
+    {/* Without scripts the opener can do nothing, so the book is simply open, in the page's flow. */}
+    <noscript><style>{'.book-open{display:none}.tea .book[data-closed]{display:flex;position:relative;inset:auto;width:auto;max-width:none;margin-top:1rem;opacity:1;translate:none;pointer-events:auto;overflow:visible}'}</style></noscript>
+    <Book graffiti={graffiti} pot={pot} announce={setAnnouncement} askToSignIn={askToSignIn} inert={modal} flat={flat} onShow={showMark} open={bookShown} modal={bookModal} onClose={closeBook} root={bookRoot}/>
+    <TeapotStage ref={pot} onOpen={openPart} active={teaPanel ? open : null} side={bookShown || teaPanel} badges={badges} marks={graffiti.marks} inert={resting} onFlat={setFlat}/>
+    {returnTo && <div className="band band-bottom" inert={resting}>
+      <p className="say return"><button ref={back} type="button" className="button quiet back" onClick={backToMark}>Back to “{returnTo.title}”</button></p>
     </div>}
     {open && <section ref={panel} className={`panel panel-${open}`} role="dialog" aria-modal={modal} aria-label={TITLES[open]} tabIndex={-1}>
       <button type="button" className="close" onClick={close} aria-label={`Close ${TITLES[open].toLowerCase()}`}><X size={18} aria-hidden/></button>

@@ -1,6 +1,8 @@
 // The book and the pen at every size, and with the visitor's text twice as large.
 import { expect, type Page } from '@playwright/test';
-import { api, makeAdmin, ready, register, seed, sql, stroke, strokes, test } from './fixtures';
+import { api, makeAdmin, openBook, ready as load, register, seed, sql, stroke, strokes, test } from './fixtures';
+
+const ready = async (page: Page) => { await load(page); await openBook(page); }; // every check here is about the open book
 
 const LONG = ['Never hurry a pot of good strong tea!!!!', 'Wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww'];
 const measure = (page: Page) => page.evaluate(() => {
@@ -8,7 +10,7 @@ const measure = (page: Page) => page.evaluate(() => {
   const cut = all('.piece-name > *').filter((n) => n.scrollWidth > n.clientWidth + 1 || n.scrollHeight > n.clientHeight + 1 || getComputedStyle(n).textOverflow === 'ellipsis' && n.scrollWidth > n.clientWidth).map((n) => n.textContent);
   const slivers = all('.piece-name span').filter((n) => { const r = document.createRange(); r.selectNodeContents(n); return new Set([...r.getClientRects()].map((c) => Math.round(c.top))).size > 2; }).map((n) => n.textContent);
   const spills = all('.piece').filter((n) => [...n.querySelectorAll('.tile, .piece-foot > *, .piece-name > *, .piece-admin > *')].some((c) => box(c).bottom > box(n).bottom + 1 || box(c).right > box(n).right + 1)).map((n) => n.textContent);
-  const small = all('.book button, .to-pot, .account').filter((n) => box(n).height < 43.9 || box(n).width < 43.9).map((n) => `${n.textContent} ${Math.round(box(n).width)}×${Math.round(box(n).height)}`);
+  const small = all('.book button, .book-open, .account').filter((n) => box(n).height < 43.9 || box(n).width < 43.9).map((n) => `${n.textContent} ${Math.round(box(n).width)}×${Math.round(box(n).height)}`);
   const status = document.querySelector('.book-place')!, range = document.createRange(); range.selectNodeContents(status);
   return { cut, slivers, spills, small, sideways: document.documentElement.scrollWidth - innerWidth, statusLines: new Set([...range.getClientRects()].map((r) => Math.round(r.top))).size, tile: Math.min(...all('.tile').map((n) => box(n).height)) };
 });
@@ -57,7 +59,7 @@ const edgeContrast = (page: Page) => page.locator('.pad canvas').evaluate((c: HT
   return best;
 });
 test('Midnight can be seen while drawing, and is published exactly as Midnight', async ({ page }) => {
-  await ready(page); await register(page); await page.getByRole('button', { name: 'Draw' }).click();
+  await ready(page); await register(page); await openBook(page); await page.getByRole('button', { name: 'Draw' }).click();
   await page.getByRole('radio', { name: 'Midnight' }).check({ force: true });
   await stroke(page, [[0.5, 0.2], [0.5, 0.8]]);
   expect(await edgeContrast(page)).toBeGreaterThanOrEqual(3);

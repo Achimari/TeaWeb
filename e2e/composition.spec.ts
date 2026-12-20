@@ -1,17 +1,18 @@
-// Opening and closing a panel must give back the same closed composition: the same camera framing, pot, cup,
-// lid, the visitor's own rotation, and all three callouts. Positions are read from the rendered page: each pin
+// Opening and closing a panel or the book must give back the same closed composition: the same camera framing, pot,
+// cup, lid, the visitor's own rotation, and all three callouts. On wide screens whatever opens beside the set slides
+// it over at the same size. Positions are read from the rendered page: each pin
 // sits on its part (so it moves if the camera, the pot or the cup moves) and each callout is its button.
 import { expect, type Page } from '@playwright/test';
 import { test } from './fixtures';
 
-type Layout = { pins: number[][]; labels: number[][] };
+type Layout = { pins: number[][]; labels: number[][]; pot: number };
 const TOLERANCE = 2; // px: rounding of projected points
 const PANELS = [{ part: 'Tea timer', name: /^tea timer/i }, { part: 'Join the line', name: /^join the line/i }, { part: 'The first five', name: /^the first five/i }];
 
 async function layout(page: Page): Promise<Layout> {
   return page.evaluate(() => {
     const at = (selector: string) => [...document.querySelectorAll(selector)].map((node) => { const m = new DOMMatrix(getComputedStyle(node).transform); return [m.e, m.f]; });
-    return { pins: at('.hotspot-pin'), labels: at('.hotspot') };
+    return { pins: at('.hotspot-pin'), labels: at('.hotspot'), pot: Number(document.querySelector('.stage')!.getAttribute('data-pot')) };
   });
 }
 // Settled: no turn and no transition running, and two reads a beat apart agree.
@@ -25,6 +26,11 @@ async function settled(page: Page): Promise<Layout> {
     previous = now;
   }
   throw new Error('The composition never settled');
+}
+// The same size: the pot as wide on screen as it was (the pins can't say: each callout picks its own spot), within the
+// little more of its side that the same camera shows once the pot is off centre.
+function expectSameSize(actual: Layout, expected: Layout, what: string) {
+  expect(Math.abs(actual.pot - expected.pot) / expected.pot, `${what}: the pot was ${expected.pot}px wide, now ${actual.pot}`).toBeLessThanOrEqual(0.03);
 }
 function expectSame(actual: Layout, expected: Layout, what: string) {
   for (const kind of ['pins', 'labels'] as const) {
@@ -61,8 +67,8 @@ for (const [width, height] of [[1440, 900], [390, 844], [320, 568]]) {
       for (const { part, name } of PANELS) {
         await open(page, name);
         const opened = await settled(page);
-        // Beside the book, a panel opens over the book and the set stays put; only the lid, lifting, reframes it.
-        if (width >= 1100 && part !== 'Join the line') expectSame(opened, before, `with ${part} open`);
+        // Wide, a panel opens beside the set, which slides over at the same size; only the lid, lifting, reframes it.
+        if (width >= 1100 && part !== 'Join the line') expectSameSize(opened, before, `with ${part} open`);
         await close(page);
         expectSame(await settled(page), before, `after closing ${part}`);
       }
@@ -78,6 +84,14 @@ for (const [width, height] of [[1440, 900], [390, 844], [320, 568]]) {
       expectSame(await settled(page), before, 'after switching panels');
       await open(page, /^join the line/i); await page.waitForTimeout(120); await close(page); // reversed mid-glide
       expectSame(await settled(page), before, 'after closing mid-transition');
+    });
+
+    test('opening and closing the book gives back the same composition, at the same size while it is open', async ({ page }) => {
+      const before = await load(page, width, height);
+      await page.getByRole('button', { name: 'Open graffiti book' }).click(); await expect(page.locator('.book')).toBeVisible();
+      if (width >= 1100) expectSameSize(await settled(page), before, 'with the book open');
+      await page.getByRole('button', { name: 'Close graffiti book' }).click(); await expect(page.locator('.book')).toBeHidden();
+      expectSame(await settled(page), before, 'after closing the book');
     });
 
     test('the visitor’s rotation survives a panel', async ({ page }) => {

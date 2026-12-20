@@ -1,45 +1,55 @@
 'use client';
-// The graffiti book: an open two-page spread (one page on phones) of every published mark, newest first, with the
-// originals the pot was first painted with at the back. It opens readable, turns with buttons or arrow keys, and
-// swaps its pages for a sheet of glaze and a pen when the visitor wants to draw.
-import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
+// The graffiti book: every published mark, newest first, with the originals the pot was first painted with at the
+// back. Closed until asked for; open, it shows one page, or two where its own width comfortably holds them, turns
+// with buttons or arrow keys, and swaps its pages for a sheet of glaze and a pen when the visitor wants to draw.
+// Closing only hides it, so the page, the mark and the drawing are kept.
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type RefObject } from 'react';
 import { flushSync } from 'react-dom';
-import { ArrowUp, ChevronLeft, ChevronRight, LoaderCircle, Pencil, Plus, RotateCw } from 'lucide-react';
+import { ChevronLeft, ChevronRight, LoaderCircle, Pencil, Plus, RotateCw, X } from 'lucide-react';
 import type { Art, Entry } from '@/lib/graffiti';
 import { renderMark } from '@/lib/graffiti-paint';
 import { stopTurn, turnPage } from '@/lib/page-turn';
 import DrawPad, { EMPTY_DRAFT, loadDraft, saveDraft, type Draft } from './DrawPad';
-import { WIDE, type PotHandle } from './TeapotStage';
+import type { PotHandle } from './TeapotStage';
 import type { CallError, Graffiti } from './useGraffiti';
 
-const onePage = '(max-width: 699px)'; // matches the same query in globals.css
-const subscribeOnePage = (onChange: () => void) => { const media = window.matchMedia(onePage); media.addEventListener('change', onChange); return () => media.removeEventListener('change', onChange); };
 const PER_PAGE = 2;
+const noop = () => () => {};
+const TWO_PAGES = 38; // rem of the book's own width from which two pages sit side by side and stay readable
 export const byline = (entry: Pick<Entry, 'original' | 'author'>) => (entry.original ? 'One of the originals' : `by ${entry.author}`);
 
-// A mark's preview: its own ink on the pot's glaze, scaled down for the screen it's on.
-function Preview({ entry, art }: { entry: Entry; art?: Art }) {
+// A mark's preview: its own ink on the pot's glaze, scaled down for the screen it's on. Painted once the book is open.
+function Preview({ entry, art, live }: { entry: Entry; art?: Art; live: boolean }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   useLayoutEffect(() => {
-    const mark = renderMark(entry.id, art), node = canvas.current; if (!node || !mark) return;
+    const mark = live && renderMark(entry.id, art), node = canvas.current; if (!node || !mark) return;
     const scale = Math.min(1, (360 * Math.min(window.devicePixelRatio || 1, 2)) / mark.width);
     node.width = mark.width * scale; node.height = mark.height * scale;
     const ctx = node.getContext('2d')!; ctx.imageSmoothingQuality = 'high'; ctx.drawImage(mark, 0, 0, node.width, node.height);
-  }, [entry.id, art]);
+  }, [entry.id, art, live]);
   return <canvas ref={canvas} width={4} height={3} role="img" aria-label={`${entry.title}, ${byline(entry)}`}/>;
 }
 
-type Props = { graffiti: Graffiti; pot: React.RefObject<PotHandle | null>; announce: (message: string) => void; askToSignIn: (reason: string, from: HTMLElement, then?: () => void) => void; inert: boolean; flat: boolean; onShow: (mark: { id: string; title: string } | null) => void };
+// open: shown; modal: as the narrow screens' sheet, over the pot (which then can't be seen from here).
+type Props = { graffiti: Graffiti; pot: RefObject<PotHandle | null>; announce: (message: string) => void; askToSignIn: (reason: string, from: HTMLElement, then?: () => void) => void; inert: boolean; flat: boolean; onShow: (mark: { id: string; title: string } | null) => void; open: boolean; modal: boolean; onClose: () => void; root: RefObject<HTMLElement | null> };
 
-export default function Book({ graffiti, pot, announce, askToSignIn, inert, flat, onShow }: Props) {
+export default function Book({ graffiti, pot, announce, askToSignIn, inert, flat, onShow, open: isOpen, modal, onClose, root }: Props) {
   const { book, ink, faint, error, more, need, loadMore } = graffiti, { viewer, accounts } = book;
-  const single = useSyncExternalStore(subscribeOnePage, () => window.matchMedia(onePage).matches, () => false);
+  // Closed, it rests (inert) once scripts run; the first HTML leaves it usable for a page that has none.
+  const hydrated = useSyncExternalStore(noop, () => true, () => false);
+  // Pages by the book's own width, not the window's: the side panel and the sheet are both narrower than the screen.
+  const [twoPages, setTwoPages] = useState(false), single = !twoPages;
+  useEffect(() => {
+    const node = root.current; if (!node) return;
+    const observer = new ResizeObserver(() => setTwoPages(!modal && node.clientWidth >= TWO_PAGES * parseFloat(getComputedStyle(document.documentElement).fontSize)));
+    observer.observe(node); return () => observer.disconnect();
+  }, [modal, root]);
   const perView = single ? PER_PAGE : PER_PAGE * 2;
   const [drawing, setDrawing] = useState(false), [draft, setDraft] = useState<Draft>(EMPTY_DRAFT);
   const [busy, setBusy] = useState<string | null>(null), [problem, setProblem] = useState<{ id: string; message: string } | null>(null);
   const [unseen, setUnseen] = useState<string | null>(null); // just placed while the pot was off screen
   const [published, setPublished] = useState<string | null>(null); // just published: the next step is the teapot
-  const root = useRef<HTMLElement>(null), spread = useRef<HTMLDivElement>(null);
+  const spread = useRef<HTMLDivElement>(null);
 
   // The book stays open at the mark the visitor was looking at, whatever is published or hidden meanwhile. At the
   // very front it shows the newest, unless they are using the page.
@@ -55,8 +65,9 @@ export default function Book({ graffiti, pot, announce, askToSignIn, inert, flat
   const shown = book.entries.slice(first, first + perView), ahead = book.entries.slice(first + perView, first + perView * 2);
   const pages = Math.max(1, Math.ceil(book.total / PER_PAGE)), page = Math.floor(first / PER_PAGE) + 1, lastShown = Math.min(pages, page + (single ? 0 : 1));
   const wanted = [...shown, ...ahead].map((e) => e.id).join(), short = first + perView * 2 > book.entries.length && book.next !== null;
-  useEffect(() => { need(wanted.split(',').filter(Boolean)); }, [wanted, need, book]);
-  useEffect(() => { if (short) loadMore(); }, [short, loadMore, book]);
+  // Ink and pages ahead are fetched only for an open book (the pot asks for its own marks' ink itself).
+  useEffect(() => { if (isOpen) need(wanted.split(',').filter(Boolean)); }, [isOpen, wanted, need, book]);
+  useEffect(() => { if (isOpen && short) loadMore(); }, [isOpen, short, loadMore, book]);
 
   // At the last page loaded, Next also says what is happening to the pages after it, and asks again if they failed.
   const edge = first + perView >= book.entries.length, last = edge && book.next === null, coming = edge && !last ? more : 'idle';
@@ -130,7 +141,8 @@ export default function Book({ graffiti, pot, announce, askToSignIn, inert, flat
     setUnseen(null); setPublished(null); keepFocus(from, entry.id);
     await graffiti.place(entry.id, ({ id, slot }) => {
       const preview = entry.original || ink[id] ? from.closest('[data-id]')?.querySelector('canvas') ?? null : null;
-      if (!pot.current?.transfer(id, slot, preview) && !flat) setUnseen(id);
+      // Behind the sheet the pot can't be seen: the page confirms it, and See it there goes to look.
+      if (!(!modal && pot.current?.transfer(id, slot, preview)) && !flat) setUnseen(id);
     });
     announce(`“${entry.title}” is on the teapot.`);
   });
@@ -138,12 +150,12 @@ export default function Book({ graffiti, pot, announce, askToSignIn, inert, flat
 
   // Marks on the pot whose ink didn't come, unless their own page is open and says so itself.
   const lost = flat ? [] : book.placements.map((p) => p.id).filter((id) => faint.has(id) && (drawing || !shown.some((e) => e.id === id)));
-  const showOnPot = (entry: Entry) => { setUnseen(null); onShow(window.matchMedia(WIDE).matches ? null : { id: entry.id, title: entry.title }); pot.current?.show(entry.id, entry.slot!); };
+  const showOnPot = (entry: Entry) => { setUnseen(null); onShow(modal ? { id: entry.id, title: entry.title } : null); pot.current?.show(entry.id, entry.slot!); };
   const piece = (entry: Entry) => {
     const working = busy === entry.id, blank = !entry.original && !ink[entry.id];
     return <li key={entry.id} className="piece" data-id={entry.id} data-hidden={entry.hidden || undefined} data-fresh={unseen === entry.id || undefined} data-new={published === entry.id || undefined}>
       <div className="tile glaze">
-        <Preview entry={entry} art={ink[entry.id]}/>
+        <Preview entry={entry} art={ink[entry.id]} live={isOpen}/>
         {blank && (faint.has(entry.id)
           ? <div className="tile-note"><p>This drawing didn’t load.</p><button type="button" className="button quiet small" onClick={(e) => { keepFocus(e.currentTarget, entry.id); graffiti.retryInk([entry.id]); }}>Try again<span className="sr-only">: {entry.title}</span></button></div>
           : <p className="tile-note">Loading</p>)}
@@ -167,14 +179,16 @@ export default function Book({ graffiti, pot, announce, askToSignIn, inert, flat
     </li>;
   };
 
-  return <section ref={root} className="book" aria-labelledby="book-title" inert={inert} onKeyDown={onKeyDown}>
+  return <section ref={root} id="book" className="book" aria-labelledby="book-title" data-closed={!isOpen || undefined} inert={inert || (hydrated && !isOpen)} onKeyDown={onKeyDown}
+    role={modal ? 'dialog' : undefined} aria-modal={modal || undefined} tabIndex={-1}>
     <div className="book-head">
       <h2 id="book-title" className="book-title">{drawing ? 'Your mark' : 'The graffiti book'}</h2>
       {drawing
         ? <button type="button" className="button quiet" onClick={() => setDrawing(false)}>Back to the book</button>
         : <button type="button" className="button primary" onClick={draw}><Pencil size={17} aria-hidden/>Draw</button>}
+      <button type="button" className="icon-button book-close" onClick={onClose} aria-label="Close graffiti book"><X size={20} aria-hidden/></button>
     </div>
-    <div ref={spread} className="spread" data-drawing={drawing || undefined}>
+    <div ref={spread} className="spread" data-drawing={drawing || undefined} data-single={single || undefined}>
       {drawing ? <DrawPad draft={draft} onChange={keep} onPublish={publish} busy={busy === 'draft'} problem={problem?.id === 'draft' ? problem.message : ''} stored={stored}/> : <>
         <ul className="page page-left" role="list" aria-label={`Page ${page}`}>{shown.slice(0, PER_PAGE).map(piece)}</ul>
         {!single && <ul className="page page-right" role="list" aria-label={`Page ${page + 1}`}>{shown.slice(PER_PAGE).map(piece)}</ul>}
@@ -188,7 +202,6 @@ export default function Book({ graffiti, pot, announce, askToSignIn, inert, flat
     {!drawing && coming === 'failed' && <p className="form-error book-note" role="alert">The next pages didn’t load.</p>}
     {published && !drawing && book.entries.some((e) => e.id === published && !e.slot) && <p className="book-note" role="status">It’s in the book. Add it to the teapot whenever you like.</p>}
     {unseen && !flat && <p className="book-note">It’s on the teapot. <button type="button" className="link inline" onClick={() => { const entry = book.entries.find((e) => e.id === unseen); if (entry?.slot) showOnPot(entry); else setUnseen(null); }}>See it there</button></p>}
-    <a className="to-pot" href="#pot" onClick={() => onShow(null)}><ArrowUp size={16} aria-hidden/>Back to the teapot</a>
     {lost.length > 0 && <p className="book-note">{lost.length === 1 ? 'A mark' : `${lost.length} marks`} on the teapot didn’t load. <button type="button" className="link inline" onClick={(e) => { keepFocus(e.currentTarget); graffiti.retryInk(lost); }}>Try again</button></p>}
     {error && <p className="form-error book-note" role="alert">{error} <button type="button" className="link inline" onClick={(e) => { keepFocus(e.currentTarget); graffiti.refresh(); }}>Try again</button></p>}
   </section>;

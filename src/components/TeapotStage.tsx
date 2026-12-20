@@ -12,23 +12,35 @@ function subscribeReduced(onChange: () => void) {
   media.addEventListener('change', onChange);
   return () => media.removeEventListener('change', onChange);
 }
-// Room the artwork's type and the book keep clear of the object, measured from what is rendered so large text or
-// zoom never lets them overlap. Beside the book (wide screens) the set has the floor to the book's right, above the
-// type; a panel opens over the book, so the set stays put. Below it (stacked) the set has a screen of its own, and
-// an open sheet claims the lower part, so the set glides into the space that is left.
+// Room the wall label, the bar and anything open beside the set keep clear of the object, measured from what is
+// rendered so large text or zoom never lets them overlap. Wide, the set has one region of one width whether or not
+// the book (or a tea panel in its place) is open beside it: centred on the floor while nothing is, to the left of
+// whatever is, so opening the book only slides the set and never changes its size. Narrow, the set has a screen of
+// its own, and an open sheet claims the lower part, so the set glides into the space that is left.
 const CAPTION_ROOM = 44; // above the lid, for its caption
 const sheetHeight = (height: number) => Math.min(25 * 16, 0.55 * height) + 12; // matches .panel when stacked
 export const WIDE = '(min-width: 1100px)'; // matches the same query in globals.css
-function insetsFor(stage: HTMLElement, panelOpen: boolean): Insets {
+// What opens beside the set, and the floor's edge beside it: --side and --edge in globals.css.
+function sideRoom(width: number) {
+  const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+  return Math.min(Math.max(22.5 * rem, 0.33 * width), 30 * rem, 0.4 * width) + Math.min(Math.max(rem, 0.024 * width), 2 * rem);
+}
+export type Layout = { sheet: boolean; side: boolean };
+function insetsFor(stage: HTMLElement, { sheet, side }: Layout): Insets {
   const box = stage.getBoundingClientRect(), wide = window.matchMedia(WIDE).matches;
-  const left = wide ? document.querySelector('.book')!.getBoundingClientRect().right - box.left + 24 : 20;
-  const say = (selector: string) => [...document.querySelectorAll(selector)].map((n) => n.getBoundingClientRect()).filter((r) => r.width > 0 && r.right > box.left + left);
-  const top = Math.max(box.top, ...say('.band-top .say, .topbar').map((r) => r.bottom).filter((y) => y < box.top + box.height / 2)) - box.top; // tilts included
+  let left = 20, right = 20;
+  if (wide) {
+    const beside = [...document.querySelectorAll('.book:not([data-closed]), .panel:not([aria-modal="true"])')].map((n) => box.right - n.getBoundingClientRect().left).filter((w) => w > 0 && w < box.width);
+    const reserve = Math.max(sideRoom(box.width), ...beside) + 24, margin = 40;
+    if (side) { left = margin; right = reserve; } else left = right = (margin + reserve) / 2;
+  }
+  const say = (selector: string) => [...document.querySelectorAll(selector)].map((n) => n.getBoundingClientRect()).filter((r) => r.width > 0 && r.right > box.left + left && r.left < box.right - right);
+  const top = Math.max(box.top, ...say('.band-top :is(.say, .book-open), .topbar').map((r) => r.bottom).filter((y) => y < box.top + box.height / 2)) - box.top; // tilts included
   // Stacked, a sheet covers the bottom of the screen and the stage is scrolled to the top of it: the set keeps to the
   // part of the stage that stays above the sheet. (Measured for where the stage will be, not where it is mid-scroll.)
-  if (panelOpen && !wide) return { top: top + 8, right: 16, bottom: Math.max(16, box.height - (window.innerHeight - sheetHeight(window.innerHeight))) + 16, left: 16 };
+  if (sheet && !wide) return { top: top + 8, right: 16, bottom: Math.max(16, box.height - (window.innerHeight - sheetHeight(window.innerHeight))) + 16, left: 16 };
   const bottom = box.bottom - Math.min(box.bottom, ...say('.band-bottom .say').map((r) => r.top));
-  return { top: top + CAPTION_ROOM, right: wide ? 40 : 20, bottom: bottom + 12, left };
+  return { top: top + CAPTION_ROOM, right, bottom: bottom + 12, left };
 }
 const PARTS: { part: Part; label: string }[] = [
   { part: 'spout', label: 'Tea timer' },
@@ -42,9 +54,10 @@ const homeYaw = () => (window.innerWidth < 700 ? -0.45 : 0.3);
 // What the book asks of the pot. transfer() flies a just-saved mark from its preview to its place and says whether
 // there was anything to see: false means the pot is off screen (a phone), and the decal simply appears there.
 export type PotHandle = { transfer(id: string, slot: string, preview: HTMLCanvasElement | null): boolean; show(id: string, slot: string): void };
-type Props = { ref: Ref<PotHandle>; onOpen: (part: Part, trigger: HTMLElement) => void; active: Part | null; badges: Partial<Record<Part, string>>; marks: Mark[]; inert: boolean; onFlat: (flat: boolean) => void };
+// active: the tea panel that is open (its part lit, the pot's lid up for the line); side: anything open beside the set.
+type Props = { ref: Ref<PotHandle>; onOpen: (part: Part, trigger: HTMLElement) => void; active: Part | null; side: boolean; badges: Partial<Record<Part, string>>; marks: Mark[]; inert: boolean; onFlat: (flat: boolean) => void };
 
-export default function TeapotStage({ ref, onOpen, active, badges, marks, inert, onFlat }: Props) {
+export default function TeapotStage({ ref, onOpen, active, side, badges, marks, inert, onFlat }: Props) {
   const reduced = useSyncExternalStore(subscribeReduced, () => window.matchMedia(reducedQuery).matches, () => false);
   const [status, setStatus] = useState<'loading' | 'ready' | 'failed'>('loading');
   useEffect(() => { onFlat(status === 'failed'); }, [status, onFlat]);
@@ -61,19 +74,19 @@ export default function TeapotStage({ ref, onOpen, active, badges, marks, inert,
   const coasting = useRef(0);
   const turnTicket = useRef(0);
   const focused = useRef<Part | null>(null);
-  const panelOpen = useRef(false);
+  const layout = useRef<Layout>({ sheet: false, side: false });
 
   // Callouts are placed once the scene is still: after a turn ends, and after the lid and the framing finish
   // gliding when a panel opens or closes. Each sits within a short hairline of its part (src/lib/callouts.ts), on
   // screen and as clear as it can be of the pot, the cup, the spout, the artwork's type, an open panel and the
-  // other callouts. The layout is a pure function of what is on screen, with no memory of earlier placements,
+  // other callouts, the open book and any panel beside the set. The layout is a pure function of what is on screen, with no memory of earlier placements,
   // so the same pot, angle and viewport always give the same callouts. A callout whose part is behind the pot dims.
   const placeLabels = useRef(() => {
     const found = scene.current?.anchors(); if (!found) return;
     const { parts, pot, cup } = found, placed: Rect[] = [], origin = stage.current!.getBoundingClientRect();
     const grow = (b: Rect, by: number): Rect => ({ left: b.left - by, top: b.top - by, right: b.right + by, bottom: b.bottom + by });
-    const around = [...document.querySelectorAll('.say, .book, .topbar')].map((node) => {
-      const r = node.getBoundingClientRect(); // the callouts are placed in the stage's own coordinates, wherever the page is scrolled
+    const around = [...document.querySelectorAll('.say, .book-open, .topbar, .book:not([data-closed]):not([aria-modal="true"]), .panel:not([aria-modal="true"])')].map((node) => node.getBoundingClientRect()).filter((r) => r.width > 0).map((r) => {
+      // the callouts are placed in the stage's own coordinates, wherever the page is scrolled
       return grow({ left: r.left - origin.left, top: r.top - origin.top, right: r.right - origin.left, bottom: r.bottom - origin.top }, 8);
     });
     const solids = [grow(pot, -3), grow(cup, -3), grow(parts.spout.box, -2)];
@@ -116,14 +129,15 @@ export default function TeapotStage({ ref, onOpen, active, badges, marks, inert,
       if (!settled) { stage.current?.setAttribute('data-moving', 'true'); return; }
       stage.current?.removeAttribute('data-moving');
       if (scene.current) stage.current?.setAttribute('data-gpu', scene.current.resources()); // e2e/book.spec.ts watches it for leaks
+      const pot = scene.current?.anchors()?.pot; if (pot) stage.current?.setAttribute('data-pot', String(Math.round(pot.right - pot.left))); // the set's size on screen, for the e2e checks
       if (!stage.current?.hasAttribute('data-turning')) placeLabels.current();
     })).then((created) => {
       if (cancelled) { created.dispose(); return; }
       scene.current = created; yaw.current = target.current = homeYaw(); created.setYaw(yaw.current);
       created.setReducedMotion(window.matchMedia(reducedQuery).matches);
-      observer = new ResizeObserver(() => { settleFlight(); created.resize(insetsFor(stage.current!, panelOpen.current)); }); observer.observe(node);
+      observer = new ResizeObserver(() => { settleFlight(); created.resize(insetsFor(stage.current!, layout.current)); }); observer.observe(node);
       words = new ResizeObserver(() => placeLabels.current()); for (const { part } of PARTS) words.observe(labels.current[part]!); // the visitor's text size, or a font, changed the callouts
-      document.fonts?.ready.then(() => { if (!cancelled) created.resize(insetsFor(stage.current!, panelOpen.current)); }); // the corner type's size settles once its fonts load
+      document.fonts?.ready.then(() => { if (!cancelled) created.resize(insetsFor(stage.current!, layout.current)); }); // the corner type's size settles once its fonts load
       setStatus('ready');
     }).catch((error) => { console.error('The 3D teapot could not load.', error); if (!cancelled) setStatus('failed'); });
     return () => { cancelled = true; settleFlight(); observer?.disconnect(); words?.disconnect(); node.removeEventListener('webglcontextlost', lost); cancelAnimationFrame(easing.current); cancelAnimationFrame(coasting.current); scene.current?.dispose(); scene.current = null; };
@@ -172,14 +186,16 @@ export default function TeapotStage({ ref, onOpen, active, badges, marks, inert,
   }));
 
   const highlighted = hover ?? active;
-  // Opening the pot lifts its lid as the panel appears; closing sets it back along the same path.
+  // Opening the pot lifts its lid as the panel appears; closing sets it back along the same path. Anything opening
+  // beside the set slides it over: a mark in the air lands at once rather than fly to where its place was.
   useEffect(() => {
-    panelOpen.current = active !== null;
+    layout.current = { sheet: active !== null, side };
+    settleFlight();
     scene.current?.setLidOpen(active === 'body'); // first, so the framing is chosen for where the lid is going
-    if (stage.current) scene.current?.resize(insetsFor(stage.current, active !== null));
+    if (stage.current) scene.current?.resize(insetsFor(stage.current, layout.current));
     // Stacked under the book, the pot has its own screen: bring it all into view beside the sheet that opened.
     if (active && !window.matchMedia(WIDE).matches) stage.current?.scrollIntoView({ behavior: window.matchMedia(reducedQuery).matches ? 'auto' : 'smooth', block: 'start' });
-  }, [active, status]);
+  }, [active, side, status]);
   // Asking for less motion also ends whatever is moving now: the ink is on the pot, and the pot where it was going.
   useEffect(() => {
     scene.current?.setReducedMotion(reduced);

@@ -1,6 +1,10 @@
 // The book on a bad connection: every failure says so where it happened, and one press there mends it.
 import { expect, type Page } from '@playwright/test';
-import { add, api, lookAfter, makeAdmin, marks, piece, placed, publish, ready, register, seed, test, visitor } from './fixtures';
+import { add, api, lookAfter, makeAdmin, marks, openBook, piece, placed, publish, ready as load, register, seed, test, visitor as arrive } from './fixtures';
+
+// Every check here reads the book, so it is opened as the page arrives.
+const ready: typeof load = async (page, status) => { await load(page, status); await openBook(page); };
+const visitor: typeof arrive = async (browser, options) => { const v = await arrive(browser, options); await openBook(v.page); return v; };
 
 const place = (page: Page) => page.locator('.book-place');
 const next = (page: Page) => page.locator('.book-nav button').last();
@@ -13,7 +17,8 @@ test('a page that fails to load can be asked for again from the same button, all
   await seed(125);
   const { context, page, errors } = await visitor(browser, { reducedMotion: 'reduce' });
   let asked = 0; await page.route(CURSOR, (route) => { asked++; return route.fulfill(AWAY); });
-  await turnTo(page, 'Pages 19–20');
+  await turnTo(page, 'Page 20 of');
+  await expect(next(page)).toHaveText('Try again'); // arriving here already asked for the pages after it, and it failed
   const before = asked, here = await shown(page);
   await next(page).focus(); await page.keyboard.press('Enter');
   await expect(next(page)).toHaveText('Try again'); await expect(next(page)).toBeFocused();
@@ -22,7 +27,7 @@ test('a page that fails to load can be asked for again from the same button, all
   expect(await shown(page)).toEqual(here);
   await page.unroute(CURSOR); await expect(next(page)).toHaveText('Try again');
   await page.keyboard.press('Enter');
-  await expect(place(page)).toContainText('Pages 21–22'); await expect(page.locator('.book').getByRole('alert')).toHaveCount(0);
+  await expect(place(page)).toContainText('Page 21 of'); await expect(page.locator('.book').getByRole('alert')).toHaveCount(0);
   await expect(next(page)).toHaveText('Next'); await expect(next(page)).toBeFocused();
   const seen = new Set<string>();
   for (let i = 0; i < 80; i++) { for (const id of await shown(page)) seen.add(id); if (await next(page).getAttribute('aria-disabled') === 'true') break; await next(page).click(); await expect(next(page)).not.toHaveAttribute('aria-busy', 'true'); }
@@ -36,13 +41,13 @@ test('while the next pages are on their way Next says so, and however often it i
   const { context, page } = await visitor(browser, { reducedMotion: 'reduce' });
   let release = () => {}; const held = new Promise<void>((r) => { release = r; });
   let asked = 0; await page.route(CURSOR, async (route) => { asked++; await held; await route.continue(); });
-  await turnTo(page, 'Pages 19–20');
+  await turnTo(page, 'Page 20 of');
   for (let i = 0; i < 3; i++) await next(page).click();
   await expect(next(page)).toHaveAttribute('aria-busy', 'true'); await expect(next(page)).toHaveText('Loading');
   expect(asked).toBe(1);
   release();
-  await expect(place(page)).toContainText('Pages 21–22'); await page.waitForTimeout(300);
-  await expect(place(page)).toContainText('Pages 21–22');
+  await expect(place(page)).toContainText('Page 21 of'); await page.waitForTimeout(300);
+  await expect(place(page)).toContainText('Page 21 of');
   await context.close();
 });
 
@@ -51,8 +56,8 @@ test('deep in the book, what others publish and hide never moves the page being 
   const { context, page } = await visitor(browser, { reducedMotion: 'reduce' }), admin = await visitor(browser);
   await makeAdmin(await register(admin.page)); await ready(admin.page);
   const old = (await api(page, 'GET', '/api/graffiti?limit=100')).body.entries.slice(0, 3).map((e: { id: string }) => e.id);
-  await turnTo(page, 'Pages 57–58'); // past the hundredth entry
-  const here = await shown(page); expect(here).toHaveLength(4);
+  await turnTo(page, 'Page 57 of'); // past the hundredth entry
+  const here = await shown(page); expect(here).toHaveLength(2);
   const total = async () => Number((await place(page).textContent())!.split(' of ')[1]);
   const pages = await total();
   for (let i = 0; i < 4; i++) await api(admin.page, 'POST', '/api/graffiti', { key: crypto.randomUUID(), title: `Live ${i}`, art: { v: 1, strokes: [{ ink: 0, nib: 1, points: [0.5, 0.5, 0.5] }] } });

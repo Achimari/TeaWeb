@@ -12,7 +12,7 @@ English-speaking visitors to a small, playful tea gathering. They come to leaf t
 
 ## Product Purpose
 
-The Tea Party is one page at `/`: an open graffiti book beside an original 3D cobalt teapot and its cup on a light gallery floor, like a small art installation you can touch, named by one wall label. The book holds every mark, starting with the twenty originals; the teapot starts bare and wears the marks people put on it. Three parts of the object do three more things:
+The Tea Party is one page at `/`: an original 3D cobalt teapot and its cup on a light gallery floor, like a small art installation you can touch, named by one wall label, with a graffiti book beside them that opens when the visitor asks for it. The book holds every mark, starting with the twenty originals; the teapot starts bare and wears the marks people put on it. Three parts of the object do three more things:
 - the spout starts and shows the one tea timer everyone shares
 - the pot lets you join today's shared line (its lid lifts open as you do)
 - the cup shows yesterday's first five
@@ -32,7 +32,10 @@ The book and the object are the interface. You turn pages, draw, and watch the i
 ## Capabilities and Constraints
 
 - **The graffiti book:**
-  - Open and readable from the first frame: two pages where there is room, one on phones. Newest marks first, the twenty originals at the back.
+  - Closed on arrival, so the teapot and cup are what a visitor sees first. One small **Open graffiti book** control sits beside the wall label, in the first view at every size, next to the three tea actions. (This replaces the earlier rule that the book was open from the first frame.)
+  - Opened, it lies beside the pot on wide screens, and the pot, the cup and the tea actions stay visible and working; on narrow screens it is a sheet over the pot. One readable page, or two where the book's own width holds them. Newest marks first, the twenty originals at the back.
+  - Closing it loses nothing: the page, the mark being looked at, and any drawing (strokes, undo, title, ink and line) are there when it reopens.
+  - Its first page is in the first HTML, closed; without scripts it is simply open.
   - Anyone can browse and draw (mouse, finger or pen; three inks, three lines; Undo, Clear, a title). The draft stays on the device until it is published.
   - Publishing needs an account and puts the drawing in the book. Signing in returns the visitor to the same drawing.
 - **Marks on the teapot:**
@@ -73,7 +76,7 @@ Loud on the artwork, plain in the panels. The page makes one statement, "THE POT
 
 ## Product Principles
 
-1. The book and the object are the interface, and the sculpture is the anchor. The wall label is loud, but it never covers the sculpture, its parts or their callouts.
+1. The book and the object are the interface, and the sculpture is the anchor: it comes first, and the book opens when asked for. The wall label is loud, but it never covers the sculpture, its parts or their callouts; nor does the open book on wide screens.
 2. Nothing moves unless the visitor moves it: no idle animation. The lid opens because the visitor chose the pot; a flicked turn coasts to a stop; a page turns and ink crosses to the pot because the visitor asked.
 3. Ask for as little as possible, as late as possible: a name for the line, an account only at the moment of publishing or placing.
 4. Be honest: one shared line and one shared timer, a real archive, and a plain error when the server is away.
@@ -85,6 +88,7 @@ Loud on the artwork, plain in the panels. The page makes one statement, "THE POT
 - Visible focus, 44px hit areas, and a deliberately fat hit volume on the thin spout. Callouts sit on the bare floor beside their parts, never on the glaze or the artwork's type; they clear while the object turns and return at rest, except the one with the keyboard's focus, which stays visible.
 - The wall label is real text in reading order (the mark is the page's heading).
 - Form errors are tied to their fields; joining, leaving and a ready timer are announced.
+- The book's opener is a real button. On wide screens it is a disclosure (its expanded state is announced, the focus stays on it and Tab goes on into the book); on narrow screens the book is a modal dialog that takes the focus, keeps it, and gives it back to what opened it. Escape closes whichever layer is on top: the account card over the book, then the book.
 - The book turns with labelled buttons and the arrow keys. Freehand drawing needs a pointer; browsing, choosing and placing any mark does not. Every preview is named by its title and author.
-- Reduced motion makes turns instant, removes coasting, panel animation, page turns and the ink's flight, and shows the lid already open.
+- Reduced motion makes turns instant, removes coasting, panel and book animation, page turns and the ink's flight, and shows the lid already open.
 - At high zoom or on very short screens the page scrolls rather than hiding controls.

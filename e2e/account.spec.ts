@@ -1,6 +1,6 @@
 // Signing in, out and up: where the focus is, what the page says it knows, and what survives a bad connection.
 import { expect, type Page } from '@playwright/test';
-import { ADMIN_KEY, PASSWORD, account, add, lookAfter, placed, api, focusIsInside, makeAdmin, newName, piece, publish, ready, register, seed, sql, stroke, strokes, test, visitor } from './fixtures';
+import { ADMIN_KEY, PASSWORD, account, add, lookAfter, placed, api, focusIsInside, makeAdmin, newName, openBook, piece, publish, ready, register, seed, sql, stroke, strokes, test, visitor } from './fixtures';
 
 const signInButton = (page: Page) => page.locator('button.account');
 const openAccount = async (page: Page) => { await signInButton(page).click(); await expect(account(page)).toBeVisible(); };
@@ -11,7 +11,7 @@ async function fillRegistration(page: Page, name = newName()) {
   return name;
 }
 async function drawAndAsk(page: Page, title = 'Kept') {
-  await page.getByRole('button', { name: 'Draw' }).click();
+  await openBook(page); await page.getByRole('button', { name: 'Draw' }).click();
   await stroke(page, [[0.3, 0.3], [0.6, 0.6]]); await page.getByLabel('Title').fill(title);
   await page.getByRole('button', { name: 'Publish to the book' }).click();
   await expect(account(page)).toBeVisible();
@@ -145,7 +145,7 @@ test('claiming the admin key keeps Escape working, and every moderation button i
   const boss = await visitor(browser), member = await visitor(browser), { page } = boss;
   await register(member.page); await register(page);
   // Eight drawings: every community place on the pot is taken.
-  const ids = await seed(8); await ready(member.page); await ready(page);
+  const ids = await seed(8); await ready(member.page); await ready(page); await openBook(member.page); await openBook(page);
   for (const id of ids) expect((await api(member.page, 'PUT', `/api/graffiti/${id}/placement`)).status).toBe(200);
   expect((await api(member.page, 'PUT', `/api/graffiti/${(await seed(1, 9))[0]}/placement`)).status).toBe(409);
   const id = ids.at(-1)!;
@@ -238,7 +238,7 @@ test('a refusal is the server’s own words; switching forms keeps what was type
 test('an admin whose role is taken away loses the controls on their next action', async ({ page }) => {
   await ready(page); const name = await register(page); await makeAdmin(name); await ready(page);
   await sql(`UPDATE users SET role = 'member' WHERE username = $1`, [name]);
-  const mark = await lookAfter(page, 'original-front');
+  await openBook(page); const mark = await lookAfter(page, 'original-front');
   await mark.getByRole('button', { name: /hide from everyone/i }).click();
   await expect(mark.getByRole('alert')).toHaveText('You can’t do that.');
   await expect(page.locator('details.moderate')).toHaveCount(0);

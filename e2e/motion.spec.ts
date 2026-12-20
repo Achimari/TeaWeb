@@ -1,6 +1,6 @@
 // What moves, and what happens when something gets in its way: the ink's flight, the turning leaf, the turning pot.
 import { expect, type Page } from '@playwright/test';
-import { add, api, flatVisitor, makeAdmin, marks, piece, placed, publish, ready, register, seed, sql, test, visitor } from './fixtures';
+import { add, api, flatVisitor, makeAdmin, marks, openBook, piece, placed, publish, ready, register, seed, sql, test, visitor } from './fixtures';
 
 // Stops the page's clock with the mark half way to the pot, so an interruption can only arrive in mid-air.
 async function flyHalfWay(page: Page, id: string) {
@@ -19,7 +19,7 @@ async function flyHalfWay(page: Page, id: string) {
 const seen = (page: Page) => page.evaluate(() => (window as unknown as { seen: { gone: number; settled: string[] } }).seen);
 
 const INTERRUPTIONS: [string, (page: Page) => Promise<void>][] = [
-  ['a drag on the pot', async (page) => { const box = (await page.locator('.scene').boundingBox())!; await page.mouse.move(box.x + box.width * 0.72, box.y + 350); await page.mouse.down(); await page.mouse.move(box.x + box.width * 0.8, box.y + 350, { steps: 4 }); await page.mouse.up(); }],
+  ['a drag on the pot', async (page) => { const box = (await page.locator('.scene').boundingBox())!; await page.mouse.move(box.x + box.width * 0.3, box.y + 350); await page.mouse.down(); await page.mouse.move(box.x + box.width * 0.38, box.y + 350, { steps: 4 }); await page.mouse.up(); }],
   ['a resize', (page) => page.setViewportSize({ width: 1300, height: 860 })],
   ['an arrow key on the pot', async (page) => { await page.locator('.turntable').focus(); await page.keyboard.press('ArrowRight'); }],
   ['asking for less motion', (page) => page.emulateMedia({ reducedMotion: 'reduce' })],
@@ -35,7 +35,7 @@ for (const [name, interrupt] of INTERRUPTIONS) test(`${name} in mid-flight settl
   expect(await seen(page)).toEqual({ gone: 1, settled: [`${id} interrupted`] });
   expect(await marks(page)).toBe(before + 1);
   expect(await sql('SELECT slot FROM placements WHERE artwork_id = $1', [id])).toEqual([{ slot: 'c1' }]);
-  await ready(page); await expect(placed(page, id)).toBeVisible(); expect(await marks(page)).toBe(before + 1);
+  await ready(page); await openBook(page); await expect(placed(page, id)).toBeVisible(); expect(await marks(page)).toBe(before + 1);
   expect(errors).toEqual([]);
   await context.close();
 });
@@ -52,7 +52,7 @@ test('left alone, the mark lands once', async ({ browser }) => {
 
 const leaf = (page: Page) => page.evaluate(() => { const layer = document.querySelector('.leaf-layer'), all = [...(layer?.querySelectorAll('canvas') ?? [])]; return { nodes: layer?.querySelectorAll('*').length ?? 0, canvases: all.length, bytes: all.reduce((sum, c) => sum + c.width * c.height * 4, 0) }; });
 test('a turning page is a light picture of the book, not copies of it', async ({ browser }, info) => {
-  const { context, page } = await visitor(browser);
+  const { context, page } = await visitor(browser); await openBook(page);
   await page.evaluate(() => { const real = Element.prototype.animate; Element.prototype.animate = function (...a) { const motion = real.apply(this, a); motion.pause(); return motion; }; }); // holds the leaf in the air
   await page.getByRole('button', { name: 'Next' }).click();
   const held = await leaf(page); info.annotations.push({ type: 'leaf', description: JSON.stringify(held) }); console.log('leaf', JSON.stringify(held));
@@ -64,7 +64,7 @@ test('a turning page is a light picture of the book, not copies of it', async ({
 
 for (const [name, change] of [['asking for less motion', (page: Page) => page.emulateMedia({ reducedMotion: 'reduce' })], ['resizing the window', (page: Page) => page.setViewportSize({ width: 1200, height: 800 })], ['picking up the pen', (page: Page) => page.getByRole('button', { name: 'Draw' }).click()]] as const)
   test(`${name} during a page turn clears the leaf away`, async ({ browser }) => {
-    const { context, page } = await visitor(browser);
+    const { context, page } = await visitor(browser); await openBook(page);
     await page.evaluate(() => { const real = Element.prototype.animate; Element.prototype.animate = function (...a) { const motion = real.apply(this, a); motion.pause(); return motion; }; });
     await page.getByRole('button', { name: 'Next' }).click(); await expect(page.locator('.leaf-layer')).toHaveCount(1);
     await change(page);
@@ -73,7 +73,7 @@ for (const [name, change] of [['asking for less motion', (page: Page) => page.em
   });
 
 test('after several page turns nothing keeps drawing', async ({ browser }) => {
-  const { context, page } = await visitor(browser);
+  const { context, page } = await visitor(browser); await openBook(page);
   await page.evaluate(() => { const raf = window.requestAnimationFrame.bind(window); const w = window as unknown as { frames: number }; w.frames = 0; window.requestAnimationFrame = (f) => { w.frames++; return raf(f); }; });
   for (let i = 0; i < 4; i++) { await page.getByRole('button', { name: i % 2 ? 'Previous' : 'Next' }).click(); await page.waitForTimeout(150); }
   await page.waitForTimeout(1000);
@@ -114,11 +114,10 @@ test('without WebGL: the pot’s status is told, not offered; nothing dead in th
 });
 
 test('“See it there” goes when the mark does', async ({ browser }) => {
-  // A phone, reading the book: the pot is above it, out of view, so placing leaves the note behind.
+  // A phone, reading the book: its sheet is over the pot, so placing leaves the note behind.
   const me = await visitor(browser, { viewport: { width: 390, height: 844 } }), admin = await visitor(browser);
   await register(me.page); await makeAdmin(await register(admin.page));
   const id = await publish(me.page, 'Brief');
-  await me.page.evaluate(() => scrollTo(0, document.querySelector('.book')!.getBoundingClientRect().top + scrollY));
   await add(me.page, id).click();
   const note = me.page.getByRole('button', { name: 'See it there' }); await expect(note).toBeVisible();
   await api(admin.page, 'DELETE', `/api/graffiti/${id}/placement`);
@@ -130,7 +129,7 @@ test('“See it there” goes when the mark does', async ({ browser }) => {
 
 test('onto the pot and off it again, over and over, the GPU holds the same', async ({ browser }) => {
   const { context, page } = await visitor(browser); await makeAdmin(await register(page));
-  await ready(page); const [id] = await seed(1); await ready(page);
+  await ready(page); const [id] = await seed(1); await ready(page); await openBook(page);
   const held: (string | null)[] = [];
   for (let round = 0; round < 4; round++) {
     await add(page, id).click(); await expect(page.locator('.stage')).toHaveAttribute('data-landed', id); await page.waitForTimeout(700); // landed and dry
