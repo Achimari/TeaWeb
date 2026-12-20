@@ -22,10 +22,12 @@ export const WIDE = '(min-width: 1100px)'; // matches the same query in globals.
 function insetsFor(stage: HTMLElement, panelOpen: boolean): Insets {
   const box = stage.getBoundingClientRect(), wide = window.matchMedia(WIDE).matches;
   const left = wide ? document.querySelector('.book')!.getBoundingClientRect().right - box.left + 24 : 20;
-  const say = (band: string) => [...document.querySelectorAll(`${band} .say`)].map((n) => n.getBoundingClientRect()).filter((r) => r.width > 0 && r.right > box.left + left);
-  const top = Math.max(box.top, ...say('.band-top').map((r) => r.bottom).filter((y) => y < box.top + box.height / 2)) - box.top; // tilts included
-  if (panelOpen && !wide) return { top: top + 8, right: 16, bottom: sheetHeight(window.innerHeight) + 16, left: 16 };
-  const bottom = box.bottom - Math.min(box.bottom, ...say('.band-bottom').map((r) => r.top));
+  const say = (selector: string) => [...document.querySelectorAll(selector)].map((n) => n.getBoundingClientRect()).filter((r) => r.width > 0 && r.right > box.left + left);
+  const top = Math.max(box.top, ...say('.band-top .say, .topbar').map((r) => r.bottom).filter((y) => y < box.top + box.height / 2)) - box.top; // tilts included
+  // Stacked, a sheet covers the bottom of the screen and the stage is scrolled to the top of it: the set keeps to the
+  // part of the stage that stays above the sheet. (Measured for where the stage will be, not where it is mid-scroll.)
+  if (panelOpen && !wide) return { top: top + 8, right: 16, bottom: Math.max(16, box.height - (window.innerHeight - sheetHeight(window.innerHeight))) + 16, left: 16 };
+  const bottom = box.bottom - Math.min(box.bottom, ...say('.band-bottom .say').map((r) => r.top));
   return { top: top + CAPTION_ROOM, right: wide ? 40 : 20, bottom: bottom + 12, left };
 }
 const PARTS: { part: Part; label: string }[] = [
@@ -70,7 +72,7 @@ export default function TeapotStage({ ref, onOpen, active, badges, marks, inert,
     const found = scene.current?.anchors(); if (!found) return;
     const { parts, pot, cup } = found, placed: Rect[] = [], origin = stage.current!.getBoundingClientRect();
     const grow = (b: Rect, by: number): Rect => ({ left: b.left - by, top: b.top - by, right: b.right + by, bottom: b.bottom + by });
-    const around = [...document.querySelectorAll('.say, .book')].map((node) => {
+    const around = [...document.querySelectorAll('.say, .book, .topbar')].map((node) => {
       const r = node.getBoundingClientRect(); // the callouts are placed in the stage's own coordinates, wherever the page is scrolled
       return grow({ left: r.left - origin.left, top: r.top - origin.top, right: r.right - origin.left, bottom: r.bottom - origin.top }, 8);
     });
@@ -284,6 +286,10 @@ export default function TeapotStage({ ref, onOpen, active, badges, marks, inert,
       <canvas ref={canvas} className="scene" aria-hidden onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={() => { press.current = null; endTurn(); }} onPointerLeave={() => { if (!press.current) setHover(null); }}
         data-hover={hover !== null}/>
     </div>
+    {/* A still of the same pot and cup, while the scene loads and wherever it can't run. Decoration: the buttons below
+        carry the meaning. */}
+    {/* eslint-disable-next-line @next/next/no-img-element -- a 15 kB pre-encoded WebP; the optimiser would only add a request hop */}
+    {status !== 'ready' && <img className="still" src="/still/teapot.webp" alt="" width={709} height={437} decoding="async" fetchPriority="high"/>}
     <ul className="hotspots" data-floating={status === 'ready'} aria-label="Parts of the teapot">
       {PARTS.map(({ part, label }) => <li key={part}>
         <span ref={(node) => { pins.current[part] = node; }} className="hotspot-pin" data-active={highlighted === part} aria-hidden/>
@@ -295,6 +301,6 @@ export default function TeapotStage({ ref, onOpen, active, badges, marks, inert,
         </button>
       </li>)}
     </ul>
-    {status === 'failed' && <p className="stage-note">The 3D teapot could not be shown on this device. The three parts are still here as buttons.</p>}
+    {status === 'failed' && <p className="stage-note">This device can’t turn the teapot, so its three parts are buttons here.</p>}
   </div>;
 }

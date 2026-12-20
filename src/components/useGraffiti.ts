@@ -8,6 +8,9 @@ import type { Mark } from '@/lib/teapot-art';
 import { call } from './useTeaState';
 
 const UNAVAILABLE = 'The book can’t be reached right now. Try again in a little while.';
+const ACCOUNT_LOST = 'Your account request didn’t get an answer. Nothing you’ve drawn is lost. Try again.';
+const CHECK_LOST = 'This page can’t check your account right now.';
+const CLAIM_UNCONFIRMED = 'The admin claim couldn’t be confirmed, and this device was signed out. Sign in again: if the claim went through, you’ll be the admin. Don’t use the key again until you’ve checked.';
 export type CallError = Error & { status?: number; code?: string; field?: string };
 
 const PAGE = 40, MOST = 100; // the book route's usual and largest stretch
@@ -58,10 +61,10 @@ export function useGraffiti(initial: BookState) {
       }
     })().finally(() => { inFlight.current = null; }));
   }, [put, reread]);
-  const write = useCallback(async <T,>(path: string, method: string, body?: unknown, settle?: (answer: T) => void): Promise<T> => {
+  const write = useCallback(async <T,>(path: string, method: string, body?: unknown, settle?: (answer: T) => void, otherwise = UNAVAILABLE): Promise<T> => {
     writing.current++; epoch.current++;
     try {
-      const { data } = await call(path, { method, body: body === undefined ? undefined : JSON.stringify(body) }, UNAVAILABLE);
+      const { data } = await call(path, { method, body: body === undefined ? undefined : JSON.stringify(body) }, otherwise);
       settle?.(data as T);
       return data as T;
     } finally { writing.current--; epoch.current++; refresh(); }
@@ -110,7 +113,7 @@ export function useGraffiti(initial: BookState) {
   // Who this device is signed in as, asked on its own so that a book that can't be read doesn't hide the answer.
   const whoAmI = useCallback(async (): Promise<Viewer | null> => {
     try {
-      const { data } = await call('/api/account', undefined, UNAVAILABLE), session = data as Session;
+      const { data } = await call('/api/account', undefined, CHECK_LOST), session = data as Session;
       if (!session.viewer?.admin) { // what only an admin may see leaves the page's memory too
         const secret = latest.current.entries.filter((e) => e.hidden).map((e) => e.id);
         for (const id of secret) asked.current.delete(id);
@@ -118,7 +121,7 @@ export function useGraffiti(initial: BookState) {
       }
       put({ ...latest.current, ...session }); setSure(true);
       return session.viewer;
-    } catch { setSure(false); throw Object.assign(new Error(UNAVAILABLE), { code: 'unsure' }); }
+    } catch { setSure(false); throw Object.assign(new Error(CHECK_LOST), { code: 'unsure' }); }
   }, [put]);
 
   return {
@@ -137,14 +140,21 @@ export function useGraffiti(initial: BookState) {
     setHidden: (id: string, hidden: boolean) => write(`/api/graffiti/${id}`, 'PATCH', { hidden }, () => patch(id, hidden ? { hidden, slot: null } : { hidden }, (now) => (hidden ? now.filter((p) => p.id !== id) : now))),
     // register | sign-in | sign-out | claim-admin. Says who this device is afterwards, or throws: the server's own
     // refusal, or code 'unsure' when the request went out and nobody can say what came of it.
+    // A deliberate refusal (4xx: a taken name, a wrong password, a used key) is thrown as the server said it. Anything
+    // else (no answer, a deadline, a 5xx) leaves the outcome unknown, so this asks who the device is before saying
+    // anything: the change may have been made all the same. If even that can't be answered, code 'unsure'.
     account: async (action: AccountAction, body: { username?: string; [field: string]: unknown } = {}) => {
-      try { await write(`/api/account/${action}`, 'POST', body); }
+      try { await write(`/api/account/${action}`, 'POST', body, undefined, ACCOUNT_LOST); }
       catch (e) {
-        if ((e as CallError).status) throw e;
-        // The answer got lost, and the change may have been made all the same.
+        const { status } = e as CallError;
+        if (status && status < 500) throw e;
         const viewer = await whoAmI();
-        if (!({ 'sign-out': !viewer, 'claim-admin': viewer?.admin, register: viewer?.username === body.username, 'sign-in': viewer?.username === body.username })[action]) throw e;
-        return viewer;
+        const done = { 'sign-out': !viewer, 'claim-admin': Boolean(viewer?.admin), register: viewer?.username === body.username, 'sign-in': viewer?.username === body.username }[action];
+        if (done) return viewer;
+        // A claim whose answer was lost replaced this device's session if it went through: signed out now means
+        // "sign in again to find out", never "use another key".
+        if (action === 'claim-admin' && !viewer) throw Object.assign(new Error(CLAIM_UNCONFIRMED), { code: 'claim-unconfirmed' });
+        throw Object.assign(new Error(status ? (e as Error).message : ACCOUNT_LOST), { code: (e as CallError).code ?? 'lost' });
       }
       return whoAmI();
     },

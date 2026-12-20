@@ -54,6 +54,7 @@ test('one timer for both devices: either can stop it, and a stale stop cannot en
   await expect(a.page.getByRole('heading', { name: /^tea timer$/i })).toBeVisible();
   // A starts a new pot; a Stop still aimed at the first timer's version changes nothing.
   await a.page.getByRole('button', { name: /^green/i }).click();
+  await expect(a.page.locator('.clock')).toBeVisible(); // A's new pot is on before B's old Stop arrives
   const stale = await api(b.page, 'DELETE', '/api/timer', { version: first.version });
   expect(stale.body.stopped).toBe(false);
   expect(stale.body.timer.status).toBe('running');

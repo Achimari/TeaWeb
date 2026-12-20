@@ -1,6 +1,6 @@
 // The book on a bad connection: every failure says so where it happened, and one press there mends it.
 import { expect, type Page } from '@playwright/test';
-import { add, api, makeAdmin, marks, piece, placed, publish, ready, register, seed, test, visitor } from './fixtures';
+import { add, api, lookAfter, makeAdmin, marks, piece, placed, publish, ready, register, seed, test, visitor } from './fixtures';
 
 const place = (page: Page) => page.locator('.book-place');
 const next = (page: Page) => page.locator('.book-nav button').last();
@@ -127,8 +127,21 @@ test('an old answer never brings back a mark that was taken off meanwhile', asyn
   // A read that left before the mark came off answers long after it.
   let late = true; await page.route('**/api/graffiti?**', async (route) => { if (!late) return route.continue(); late = false; const old = await route.fetch(); await new Promise((r) => setTimeout(r, 900)); await route.fulfill({ response: old }); });
   await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange'))); await page.waitForTimeout(150);
-  await piece(page, id).getByRole('button', { name: /take off/i }).click();
+  await (await lookAfter(page, id)).getByRole('button', { name: /take off/i }).click();
   await expect(add(page, id)).toBeVisible();
   for (let i = 0; i < 12; i++) { await page.waitForTimeout(100); expect(await placed(page, id).count()).toBe(0); }
   await context.close();
+});
+
+// UI-07: without the model (or without WebGL) the page shows a still of the same pot and keeps the three actions.
+test('a model that fails to load leaves a still of the pot and three working buttons, out of the turntable’s tab order', async ({ page }) => {
+  await page.route('**/models/teapot.glb', (route) => route.abort());
+  await page.goto('/'); await page.waitForSelector('.stage[data-status="failed"]');
+  const still = page.locator('.stage img.still');
+  await expect(still).toBeVisible(); await expect(still).toHaveAttribute('alt', '');
+  expect(await still.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0)).toBe(true);
+  await expect(page.locator('.turntable')).not.toHaveAttribute('tabindex');
+  for (const name of [/^tea timer/i, /^join the line/i, /^the first five/i]) {
+    await page.getByRole('button', { name }).click(); await expect(page.getByRole('dialog')).toBeVisible(); await page.keyboard.press('Escape');
+  }
 });

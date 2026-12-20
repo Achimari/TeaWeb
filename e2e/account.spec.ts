@@ -1,6 +1,6 @@
 // Signing in, out and up: where the focus is, what the page says it knows, and what survives a bad connection.
 import { expect, type Page } from '@playwright/test';
-import { ADMIN_KEY, PASSWORD, account, add, api, focusIsInside, makeAdmin, newName, piece, publish, ready, register, seed, sql, stroke, strokes, test, visitor } from './fixtures';
+import { ADMIN_KEY, PASSWORD, account, add, lookAfter, placed, api, focusIsInside, makeAdmin, newName, piece, publish, ready, register, seed, sql, stroke, strokes, test, visitor } from './fixtures';
 
 const signInButton = (page: Page) => page.locator('button.account');
 const openAccount = async (page: Page) => { await signInButton(page).click(); await expect(account(page)).toBeVisible(); };
@@ -56,7 +56,7 @@ test('closing the card gives the focus back to Publish, or to the mark being add
   await expect(account(page)).toContainText('Чай, sip slow');
   await fillRegistration(page); await page.keyboard.press('Enter');
   await expect(account(page)).toHaveCount(0);
-  await expect(add(page, 'original-back')).toBeFocused();
+  await expect(placed(page, 'original-back')).toBeFocused(); // signed in, the mark they asked for went on the pot
 });
 
 test('a field that can’t be right is named, keeps what was typed and takes the focus; the limits are the server’s', async ({ page }) => {
@@ -69,28 +69,36 @@ test('a field that can’t be right is named, keeps what was typed and takes the
   await expect(account(page).getByLabel('Password')).toBeFocused(); await expect(account(page).getByRole('alert')).toHaveText('Use at least 10 characters.');
   await expect(username(page)).toHaveValue('mia_01');
   expect(await Promise.all(['Username', 'Display name', 'Password'].map((l) => account(page).getByLabel(l).getAttribute('maxlength')))).toEqual(['20', '24', '128']);
-  await expect(account(page)).toContainText('3 to 20 letters');
+  await expect(account(page)).toContainText('3–20 letters');
 });
 
 test('while an account is being made it says so and sends once; a refusal can be corrected and sent again', async ({ page }) => {
   const taken = 'e2e_taken'; await ready(page); await register(page, taken); await api(page, 'POST', '/api/account/sign-out'); await ready(page);
   await openAccount(page); await fillRegistration(page, taken);
   let sent = 0; await page.route('**/api/account/register', async (route) => { sent++; await new Promise((r) => setTimeout(r, 400)); await route.continue(); });
-  const create = account(page).getByRole('button', { name: 'Create account' });
+  const create = account(page).locator('button.submit');
+  await expect(create).toHaveText('Create account');
   await create.focus(); await page.keyboard.press('Enter'); await page.keyboard.press('Enter');
-  await expect(create).toHaveAttribute('aria-busy', 'true'); await expect(create).toBeFocused();
+  await expect(create).toHaveAttribute('aria-busy', 'true'); await expect(create).toBeFocused(); await expect(create).toHaveText('Creating your account…');
   await expect(account(page).getByRole('alert')).toContainText('taken'); await expect(username(page)).toBeFocused();
   expect(sent).toBe(1);
   await username(page).fill(newName()); await page.keyboard.press('Enter');
   await expect(account(page)).toHaveCount(0); await expect(signInButton(page)).toHaveText('Mia');
 });
 
-test('a new member is a member at once, even while the book can’t be refreshed', async ({ page }) => {
+test('a new member is a member at once, and the drawing they asked to publish is published, even while the book can’t be refreshed', async ({ page }) => {
   await ready(page); await drawAndAsk(page); await fillRegistration(page);
   await down(page, '**/api/graffiti?**');
   await page.keyboard.press('Enter');
   await expect(account(page)).toHaveCount(0);
   await expect(signInButton(page)).toHaveText('Mia');
+  await expect(page.locator('.piece', { hasText: 'Kept' })).toBeVisible(); // the publish they asked for went ahead
+  await expect(page.locator('.piece', { hasText: 'Kept' }).getByRole('button', { name: /^add to the teapot/i })).toBeFocused();
+  expect(await page.evaluate(() => localStorage.getItem('tea-graffiti-draft'))).toBeNull();
+});
+
+test('closing the card instead keeps the drawing as it was, unpublished', async ({ page }) => {
+  await ready(page); await drawAndAsk(page); await page.keyboard.press('Escape');
   await strokes(page, 1); await expect(page.getByLabel('Title')).toHaveValue('Kept');
   await expect(page.getByRole('button', { name: 'Publish to the book' })).toBeFocused();
 });
@@ -107,8 +115,8 @@ test('when nobody can say whether the sign-in took, the page says that, and one 
   await page.unroute('**/api/graffiti?**'); await page.unroute('**/api/account');
   await page.keyboard.press('Enter');
   await expect(account(page)).toHaveCount(0);
-  await expect(signInButton(page)).toHaveText('Mia'); await strokes(page, 1);
-  await expect(page.getByRole('button', { name: 'Publish to the book' })).toBeFocused();
+  await expect(signInButton(page)).toHaveText('Mia');
+  await expect(page.locator('.piece', { hasText: 'Kept' })).toBeVisible(); // settled as signed in: the publish goes ahead
 });
 
 test('an account that was made but whose answer got lost is not “taken”: the visitor is signed in', async ({ page }) => {
@@ -145,11 +153,11 @@ test('claiming the admin key keeps Escape working, and every moderation button i
   await page.route('**/api/graffiti?**', async (route) => { await new Promise((r) => setTimeout(r, 500)); await route.continue(); });
   await signInButton(page).click();
   await account(page).getByLabel('Admin key').fill(ADMIN_KEY); await page.keyboard.press('Enter');
-  await expect(account(page)).toContainText('you look after the book');
+  await expect(account(page)).toContainText(/you look after the book/i);
   await page.keyboard.press('Escape');
   await expect(account(page)).toHaveCount(0, { timeout: 1000 });
   await expect(page.locator('.book')).not.toHaveAttribute('inert');
-  const off = piece(page, id).getByRole('button', { name: /take off the teapot/i });
+  const off = (await lookAfter(page, id)).getByRole('button', { name: /take off the teapot/i });
   await expect(off).toBeVisible();
   const hit = await off.evaluate((node) => { const r = node.getBoundingClientRect(), top = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return top?.closest('button') === node ? 'the button' : top?.outerHTML.slice(0, 200); });
   expect(hit).toBe('the button');
@@ -179,4 +187,59 @@ test('the small account links are as easy to hit as any button', async ({ page }
   await ready(page); await openAccount(page);
   // offsetHeight: the card is still growing into place, and that isn't its size.
   expect(await account(page).getByRole('button', { name: 'Create an account' }).evaluate((n) => (n as HTMLElement).offsetHeight)).toBeGreaterThanOrEqual(44);
+});
+
+// AUTH-01/02: a claim that went through but whose answer was lost. The old session is gone with it, so the card
+// says to sign in again (not to use the key again), and signing in shows the admin.
+test('a lost answer to the admin claim leads back in through Sign in, as the admin', async ({ page }) => {
+  await ready(page); const name = await register(page);
+  // Committed on the server, never answered: the browser keeps only the cookie it had (Playwright's fetch would store
+  // the new one, so the old jar is put back).
+  const jar = await page.context().cookies();
+  await page.route('**/api/account/claim-admin', async (route) => { await route.fetch(); await page.context().clearCookies(); await page.context().addCookies(jar); await route.abort(); });
+  await openAccount(page);
+  await account(page).getByLabel('Admin key').fill(ADMIN_KEY); await page.keyboard.press('Enter');
+  await expect(account(page).getByRole('alert')).toContainText('Sign in again');
+  await expect(account(page).getByRole('alert')).toContainText('Don’t use the key again');
+  await expect(account(page).getByRole('button', { name: 'Sign in', exact: true }).first()).toHaveAttribute('aria-pressed', 'true');
+  await expect(username(page)).toHaveValue(name);
+  await account(page).getByLabel('Password').fill(PASSWORD); await page.keyboard.press('Enter');
+  await expect(account(page)).toHaveCount(0);
+  expect((await api(page, 'GET', '/api/account')).body.viewer).toMatchObject({ username: name, admin: true, canClaim: false });
+});
+
+test('a claim answer lost after the new cookie arrived settles as the admin, with nothing to retry', async ({ page }) => {
+  await ready(page); await register(page);
+  await page.route('**/api/account/claim-admin', async (route) => { await route.fetch(); await route.abort(); }); // the cookie came, the answer didn't
+  await openAccount(page);
+  await account(page).getByLabel('Admin key').fill(ADMIN_KEY); await page.keyboard.press('Enter');
+  await expect(account(page)).toContainText('You look after the book now.');
+  await expect(account(page).getByRole('alert')).toHaveCount(0);
+});
+
+test('a request that stalls ends in a plain message, not an endless wait, and the form is as it was', async ({ page }) => {
+  test.setTimeout(60_000);
+  await ready(page); await openAccount(page); const name = await fillRegistration(page);
+  await page.route('**/api/account/register', () => { /* never answered */ });
+  await page.keyboard.press('Enter');
+  await expect(account(page).getByRole('alert')).toContainText('didn’t get an answer', { timeout: 25_000 });
+  await expect(account(page).locator('button.submit')).toHaveAttribute('aria-busy', 'false');
+  await expect(username(page)).toHaveValue(name);
+});
+
+test('a refusal is the server’s own words; switching forms keeps what was typed except the password', async ({ page }) => {
+  await ready(page); await openAccount(page);
+  await username(page).fill('nobody_here'); await account(page).getByLabel('Password').fill('not the password'); await page.keyboard.press('Enter');
+  await expect(account(page).getByRole('alert')).toHaveText('That username and password don’t match.');
+  await account(page).getByRole('button', { name: 'Create an account' }).click();
+  await expect(username(page)).toHaveValue('nobody_here'); await expect(account(page).getByLabel('Password')).toHaveValue('');
+});
+
+test('an admin whose role is taken away loses the controls on their next action', async ({ page }) => {
+  await ready(page); const name = await register(page); await makeAdmin(name); await ready(page);
+  await sql(`UPDATE users SET role = 'member' WHERE username = $1`, [name]);
+  const mark = await lookAfter(page, 'original-front');
+  await mark.getByRole('button', { name: /hide from everyone/i }).click();
+  await expect(mark.getByRole('alert')).toHaveText('You can’t do that.');
+  await expect(page.locator('details.moderate')).toHaveCount(0);
 });

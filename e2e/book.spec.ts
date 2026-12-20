@@ -1,7 +1,7 @@
 // The graffiti book end to end: reading it, drawing, signing in with the drawing intact, publishing, the mark's
 // trip to the pot, and looking after the book. Every check starts from a clean site (e2e/fixtures.ts).
 import { expect } from '@playwright/test';
-import { ADMIN_KEY, ART, PASSWORD, add, api, marks, newName, placed, publish, ready, register, stroke, strokes, test, visitor } from './fixtures';
+import { ADMIN_KEY, ART, PASSWORD, add, api, lookAfter, marks, newName, piece, placed, publish, ready, register, stroke, strokes, test, visitor } from './fixtures';
 
 test('the open book is in the first HTML, with the originals, before any script runs', async ({ browser }) => {
   const context = await browser.newContext({ javaScriptEnabled: false }), page = await context.newPage();
@@ -33,10 +33,7 @@ test('a guest draws, creates an account with the drawing intact, publishes and p
   await card.getByLabel('Username').fill(newName()); await card.getByLabel('Display name').fill('Mia'); await card.getByLabel('Password').fill(PASSWORD);
   await card.getByRole('button', { name: 'Create account' }).click();
   await expect(card).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'Publish to the book' })).toBeFocused();
-  await strokes(page, 2); await expect(page.getByLabel('Title')).toHaveValue(title);
-
-  await page.getByRole('button', { name: 'Publish to the book' }).click();
+  // Signed in, the publish they asked for goes ahead with the same drawing and title.
   const piece = page.locator('.piece', { hasText: title });
   await expect(piece).toContainText('by Mia');
   const id = (await piece.getAttribute('data-id'))!;
@@ -94,7 +91,7 @@ test('a failed publish keeps the drawing, and the retry makes one entry', async 
   // The server saves it, but the answer never arrives.
   await page.route('**/api/graffiti', async (route) => { if (route.request().method() !== 'POST') return route.continue(); await route.fetch(); await route.abort(); });
   await page.getByRole('button', { name: 'Publish to the book' }).click();
-  await expect(page.locator('#pad-problem')).toContainText('Try again');
+  await expect(page.locator('#pad-problem')).toContainText('publishing again won’t make a copy');
   await strokes(page, 1);
   await page.unroute('**/api/graffiti');
   await page.getByRole('button', { name: 'Publish to the book' }).click();
@@ -152,8 +149,10 @@ test('on a phone: one page at a time, touch drawing, and a way to the mark on th
   await expect(placed(page, id)).toBeVisible();
   await page.getByRole('button', { name: 'See it there' }).tap();
   await expect(page.locator('.scene')).toBeInViewport({ ratio: 0.8 });
-  await page.evaluate(() => scrollTo(0, 0));
-  await page.getByRole('link', { name: 'See the teapot' }).tap();
+  // From the pot straight back to the same mark, and from the foot of the book back up to the pot.
+  await page.getByRole('button', { name: `Back to “${title}”` }).tap();
+  await expect(piece(page, id)).toBeInViewport(); await expect(placed(page, id)).toBeFocused();
+  await page.getByRole('link', { name: 'Back to the teapot' }).tap();
   await expect(page.getByRole('button', { name: /^tea timer/i })).toBeInViewport();
   expect(errors).toEqual([]);
   await context.close();
@@ -173,11 +172,12 @@ test('the first admin claims the key once, takes marks off, hides and restores t
   await card.getByLabel('Admin key').fill('not the key'); await card.getByRole('button', { name: 'Claim admin' }).click();
   await expect(card.getByRole('alert')).toHaveText('That key didn’t work. It may be wrong, already used, or switched off.');
   await card.getByLabel('Admin key').fill(ADMIN_KEY); await card.getByRole('button', { name: 'Claim admin' }).click();
-  await expect(card).toContainText('you look after the book');
+  await expect(card).toContainText(/you look after the book/i);
   await boss.page.keyboard.press('Escape');
   expect((await api(member.page, 'POST', '/api/account/claim-admin', { key: ADMIN_KEY })).status).toBe(403);
 
-  const piece = boss.page.locator(`[data-id="${id}"]`);
+  await expect(member.page.locator('details.moderate')).toHaveCount(0); // members never see the control
+  const piece = await lookAfter(boss.page, id);
   await piece.getByRole('button', { name: /take off the teapot/i }).click();
   await expect(add(member.page, id)).toBeVisible();
   await add(member.page, id).click(); await expect(placed(member.page, id)).toBeVisible();

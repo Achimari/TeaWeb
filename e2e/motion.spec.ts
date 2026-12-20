@@ -114,10 +114,12 @@ test('without WebGL: the pot’s status is told, not offered; nothing dead in th
 });
 
 test('“See it there” goes when the mark does', async ({ browser }) => {
-  // A phone: the pot is below the fold, so placing leaves the note behind.
+  // A phone, reading the book: the pot is above it, out of view, so placing leaves the note behind.
   const me = await visitor(browser, { viewport: { width: 390, height: 844 } }), admin = await visitor(browser);
   await register(me.page); await makeAdmin(await register(admin.page));
-  const id = await publish(me.page, 'Brief'); await add(me.page, id).click();
+  const id = await publish(me.page, 'Brief');
+  await me.page.evaluate(() => scrollTo(0, document.querySelector('.book')!.getBoundingClientRect().top + scrollY));
+  await add(me.page, id).click();
   const note = me.page.getByRole('button', { name: 'See it there' }); await expect(note).toBeVisible();
   await api(admin.page, 'DELETE', `/api/graffiti/${id}/placement`);
   await expect(add(me.page, id)).toBeVisible(); await expect(note).toHaveCount(0);

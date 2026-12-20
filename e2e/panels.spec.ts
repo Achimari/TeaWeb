@@ -127,3 +127,24 @@ test('an action you take moves focus to what replaced it; closing returns focus 
   await page.keyboard.press('Escape');
   await expect(page.locator('.hotspot-spout')).toBeFocused();
 });
+
+// UI-06: every panel has its own way back from an outage, and says the business day's own city.
+test('the timer and the first five recover in place with Try again; the archive names its date and city', async ({ page }) => {
+  await page.route('**/api/state', (route) => route.fulfill({ status: 503, json: { error: 'The line and the timer are unavailable right now. Try again in a little while.' } }));
+  await page.route('**/api/archive', (route) => route.fulfill({ status: 503, json: { error: 'The first five can’t be reached right now.' } }));
+  await load(page, 390, 844);
+  await page.getByRole('button', { name: /^tea timer/i }).click();
+  const panel = page.getByRole('dialog');
+  await expect(panel.getByRole('alert')).toBeVisible();
+  await page.unroute('**/api/state');
+  await panel.getByRole('button', { name: 'Try again' }).click();
+  await expect(panel.getByRole('button', { name: /green/i })).toBeVisible();
+  await expect(panel.getByText('Start a tea now')).toBeVisible(); await expect(panel.getByText('Or set your own time')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: /^the first five/i }).click();
+  await expect(panel.getByRole('alert')).toHaveText('The first five can’t be reached right now.');
+  await page.unroute('**/api/archive');
+  await panel.getByRole('button', { name: 'Try again' }).click();
+  await expect(panel.locator('.archive-date time')).toHaveAttribute('datetime', /^\d{4}-\d{2}-\d{2}$/);
+  await expect(panel).toContainText('midnight, Riga time');
+});

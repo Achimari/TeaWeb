@@ -2,7 +2,7 @@
 // The three panels. The line and the timer are shared by everyone on the site (see useTeaState); a panel
 // only ever shows the server's state, and disables its actions when the server can't be reached.
 import { useEffect, useRef, useState } from 'react';
-import { ChevronLeft, ChevronRight, LoaderCircle } from 'lucide-react';
+import { ChevronLeft, ChevronRight, LoaderCircle, Play, RotateCw } from 'lucide-react';
 import { PRESETS, durationMs, formatClock } from '@/lib/timer';
 import { FIELD, displayNameSchema } from '@/lib/validation';
 import { rowsThatFit, windowStart } from '@/lib/line';
@@ -15,7 +15,12 @@ export const ordinal = (n: number) => `${n}${suffix[ordinals.select(n)]}`;
 const clockTime = (iso: string, timeZone: string) => new Date(iso).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit', timeZone });
 const longDate = (date: string) => new Date(`${date}T12:00:00Z`).toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' });
 const Loading = ({ children }: { children: string }) => <p className="loading"><LoaderCircle className="spin" size={18} aria-hidden/> {children}</p>;
-const Unavailable = ({ message, id }: { message: string; id?: string }) => <p id={id} className="form-error" role="alert">{message}</p>;
+const Unavailable = ({ message, id, retry }: { message: string; id?: string; retry?: () => void }) => <div className="unavailable">
+  <p id={id} className="form-error" role="alert">{message}</p>
+  {retry && <button type="button" className="button quiet small" onClick={retry}><RotateCw size={16} aria-hidden/>Try again</button>}
+</div>;
+// The business day's own city, from its time zone: Europe/Riga → Riga, America/New_York → New York.
+export const cityOf = (timeZone: string) => timeZone.split('/').at(-1)!.replaceAll('_', ' ');
 
 // ---- The shared tea timer ----------------------------------------------------------------------------
 export function TimerPanel({ tea }: { tea: Tea }) {
@@ -63,9 +68,9 @@ export function TimerPanel({ tea }: { tea: Tea }) {
     {permission === 'denied' && <p className="note">Notifications are blocked for this site in your browser settings.</p>}
   </>;
   const label = timer.label === 'Custom' ? 'Custom pour' : timer.label ?? 'The tea';
-  const feedback = <>{note && <p className="note" role="status">{note}</p>}{(problem || error) && <Unavailable message={problem || error!}/>}</>;
+  const feedback = <>{note && <p className="note" role="status">{note}</p>}{(problem || error) && <Unavailable message={problem || error!} retry={problem ? undefined : tea.refresh}/>}</>;
 
-  if (!state && !error) return <div className="panel-body" ref={body}><h2 className="panel-title">Tea timer</h2><Loading>Checking the pot…</Loading></div>;
+  if (!state) return <div className="panel-body" ref={body}><h2 className="panel-title">Tea timer</h2>{error ? <Unavailable message={error} retry={tea.refresh}/> : <Loading>Checking the pot…</Loading>}</div>;
   if (timer.status === 'ready') return <div className="panel-body" ref={body}>
     <h2 className="panel-title">The pot’s ready.</h2>
     <p className="panel-lede" role="status">{label} has steeped for {formatClock(timer.durationMs ?? 0)}. Pour up.</p>
@@ -85,19 +90,24 @@ export function TimerPanel({ tea }: { tea: Tea }) {
   return <div className="panel-body" ref={body}>
     <h2 className="panel-title">Tea timer</h2>
     <p className="panel-lede">One timer for the whole party. Put the pot on and everyone here watches it count down.</p>
-    <div className="presets" role="group" aria-label="Steeping times">
-      {PRESETS.map((preset, index) => <button key={preset.label} type="button" className="preset" data-autofocus={index === 0 || undefined} onClick={() => start(preset.label)} disabled={busy || offline}>
-        <span>{preset.label}</span><span className="preset-time">{preset.minutes} min</span>
-      </button>)}
-    </div>
+    {/* Two distinct ways to start: a tea starts the moment it's pressed; your own time waits for its Start. */}
+    <section className="start-group" aria-labelledby="presets-title">
+      <h3 id="presets-title" className="group-title">Start a tea now</h3>
+      <div className="presets" role="group" aria-labelledby="presets-title">
+        {PRESETS.map((preset, index) => <button key={preset.label} type="button" className="preset" data-autofocus={index === 0 || undefined} onClick={() => start(preset.label)} disabled={busy || offline}>
+          <span className="preset-name"><Play size={14} aria-hidden/>{preset.label}</span><span className="preset-time">{preset.minutes} min</span>
+        </button>)}
+      </div>
+    </section>
     <div className="panel-foot">
-      <form className="custom" onSubmit={startCustom} noValidate aria-label="Your own time" aria-describedby={problem ? 'timer-error' : undefined}>
+      <form className="custom" onSubmit={startCustom} noValidate aria-labelledby="custom-title" aria-describedby={problem ? 'timer-error' : undefined}>
+        <h3 id="custom-title" className="group-title">Or set your own time</h3>
         <label className="field"><span>Minutes</span><input inputMode="numeric" value={minutes} onChange={(e) => setMinutes(e.target.value)} aria-invalid={!!problem}/></label>
         <label className="field"><span>Seconds</span><input inputMode="numeric" value={seconds} onChange={(e) => setSeconds(e.target.value)} aria-invalid={!!problem}/></label>
         <button type="submit" className="button primary" disabled={busy || offline}>Start</button>
       </form>
       {note && <p className="note" role="status">{note}</p>}
-      {(problem || error) && <Unavailable id="timer-error" message={problem || error!}/>}
+      {(problem || error) && <Unavailable id="timer-error" message={problem || error!} retry={problem ? undefined : tea.refresh}/>}
     </div>
   </div>;
 }
@@ -140,7 +150,7 @@ export function LinePanel({ tea, announce }: { tea: Tea; announce: (message: str
     finally { setBusy(false); }
   }
 
-  const paused = error && <Unavailable message={`${error} Joining is paused until it’s back.`}/>;
+  const paused = error && <Unavailable message={`${error} Joining is paused until it’s back.`} retry={tea.refresh}/>;
   if (!line) return <div className="panel-body"><h2 className="panel-title">Join the line</h2>{paused || <Loading>Finding the line…</Loading>}</div>;
   if (!line.me) return <div className="panel-body">
     <h2 className="panel-title">Join the line</h2>
@@ -165,7 +175,7 @@ export function LinePanel({ tea, announce }: { tea: Tea; announce: (message: str
   return <div className="panel-body panel-line">
     <h2 className="panel-title">You’re {ordinal(line.me)} in line</h2>
     <p className="panel-lede">{line.total === 1 ? 'Just you so far. The kettle’s warming.' : `${line.total} people are in today’s line, and it updates as people come and go.`}</p>
-    {(problem || error) && <Unavailable message={problem || error!}/>}
+    {(problem || error) && <Unavailable message={problem || error!} retry={problem ? undefined : tea.refresh}/>}
     <div ref={list} className="roster">
       <ol role="list" aria-label={`Today’s line, places ${start + 1} to ${start + visible.length} of ${line.total}`}>
         {visible.map((entry) => <li key={entry.position} className={entry.mine ? 'mine' : undefined} aria-current={entry.mine || undefined}>
@@ -186,20 +196,25 @@ export function LinePanel({ tea, announce }: { tea: Tea; announce: (message: str
 // ---- The first five ------------------------------------------------------------------------------
 export function CupPanel({ timeZone }: { timeZone: string }) {
   const [archive, setArchive] = useState<Archive | null>(null);
-  const [error, setError] = useState('');
+  const [error, setError] = useState(''), [attempt, setAttempt] = useState(0);
   useEffect(() => {
-    fetch('/api/archive', { cache: 'no-store' })
-      .then(async (r) => { const data = await r.json().catch(() => ({})); if (!r.ok) throw new Error(data.error || 'The first five can’t be reached right now.'); setArchive(data); })
-      .catch((e: Error) => setError(e.message));
-  }, []);
-  if (!archive) return <div className="panel-body"><h2 className="panel-title">The first five</h2>{error ? <Unavailable message={error}/> : <Loading>Finding yesterday’s list…</Loading>}</div>;
+    let current = true;
+    fetch('/api/archive', { cache: 'no-store', signal: AbortSignal.timeout(15_000) })
+      .then(async (r) => { const data = await r.json().catch(() => ({})); if (!r.ok) throw new Error(data.error || UNREACHABLE); if (current) setArchive(data); })
+      .catch((e: Error) => { if (current) setError(e.name === 'TimeoutError' || e.name === 'TypeError' ? UNREACHABLE : e.message); });
+    return () => { current = false; };
+  }, [attempt]);
+  const retry = () => { setError(''); setAttempt((n) => n + 1); };
+  if (!archive) return <div className="panel-body"><h2 className="panel-title">The first five</h2>{error ? <Unavailable message={error} retry={retry}/> : <Loading>Finding yesterday’s list…</Loading>}</div>;
   return <div className="panel-body">
     <h2 className="panel-title">The first five</h2>
-    <p className="panel-lede">The first to pull up a chair on <time dateTime={archive.date}>{longDate(archive.date)}</time>, in the order they joined the line.</p>
+    <p className="archive-date"><time dateTime={archive.date}>{longDate(archive.date)}</time></p>
+    <p className="panel-lede">The first to pull up a chair that day, in the order they joined the line.</p>
     {archive.entries.length === 0
       ? <p className="empty" data-autofocus tabIndex={-1}>The table was quiet that day. Nobody joined the line.</p>
       : <ol className="first-five">{archive.entries.map((entry) => <li key={entry.position}><span className="place">{entry.position}</span><span className="name">{entry.name}</span><time dateTime={entry.joinedAt}>{clockTime(entry.joinedAt, timeZone)}</time></li>)}</ol>}
     {archive.entries.length > 0 && archive.entries.length < 5 && <p className="note">Just {archive.entries.length} {archive.entries.length === 1 ? 'person' : 'people'} joined that day.</p>}
-    <p className="note panel-foot">The first five are kept at midnight, Riga time, and stay here until the next midnight.</p>
+    <p className="note panel-foot">The first five are kept at midnight, {cityOf(timeZone)} time, and stay here until the next midnight. Times are {cityOf(timeZone)} time.</p>
   </div>;
 }
+const UNREACHABLE = 'The first five can’t be reached right now.';

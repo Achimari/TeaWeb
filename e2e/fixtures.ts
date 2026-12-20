@@ -73,6 +73,12 @@ export const strokes = (page: Page, n: number) => expect(page.getByRole('img', {
 export const piece = (page: Page, id: string) => page.locator(`.spread [data-id="${id}"]`);
 export const add = (page: Page, id: string) => piece(page, id).getByRole('button', { name: /^add to the teapot/i });
 export const placed = (page: Page, id: string) => piece(page, id).getByRole('button', { name: /^on the teapot/i });
+// An admin's controls for one mark live in its "Look after this mark" disclosure: opened here, then the mark.
+export async function lookAfter(page: Page, id: string) {
+  const mark = page.locator(`.spread [data-id="${id}"]`), details = mark.locator('details.moderate');
+  if (!(await details.evaluate((d: HTMLDetailsElement) => d.open))) await details.locator('summary').click();
+  return mark;
+}
 export const marks = (page: Page) => page.locator('.stage').getAttribute('data-marks').then(Number);
 export const account = (page: Page) => page.getByRole('dialog', { name: 'Your account' });
 export const focusIsInside = (page: Page, selector: string) => page.evaluate((s) => Boolean(document.activeElement?.closest(s)), selector);

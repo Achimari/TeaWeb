@@ -11,10 +11,14 @@ const NOTIFY_KEY = 'tea-notify';
 const SAFETY_NET_MS = 60_000; // a slow re-check in case a change notice was missed (sleep, network switch)
 const UNAVAILABLE = 'The line and the timer can’t be reached right now. Try again in a little while.';
 
+// Every request has a deadline, so a stalled connection ends in a message instead of an endless spinner. A request that
+// ran out of time or never got an answer has no status: its outcome is unknown, and callers that wrote something
+// check what happened before trying again.
+export const DEADLINE_MS = 15_000;
 export async function call(path: string, init?: RequestInit, otherwise = UNAVAILABLE) {
   const sent = Date.now();
-  const response = await fetch(path, { cache: 'no-store', ...init, headers: { 'Content-Type': 'application/json', ...init?.headers } }).catch(() => { throw new Error(otherwise); });
-  const data = await response.json().catch(() => ({}));
+  const response = await fetch(path, { cache: 'no-store', signal: AbortSignal.timeout(DEADLINE_MS), ...init, headers: { 'Content-Type': 'application/json', ...init?.headers } }).catch(() => { throw new Error(otherwise); });
+  const data = await response.json().catch(() => { throw new Error(otherwise); });
   if (!response.ok) throw Object.assign(new Error(data.error || otherwise), { status: response.status, code: data.code, field: data.field });
   return { data, sent, received: Date.now() };
 }

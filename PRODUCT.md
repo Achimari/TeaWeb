@@ -12,7 +12,7 @@ English-speaking visitors to a small, playful tea gathering. They come to leaf t
 
 ## Product Purpose
 
-The Tea Party is one page at `/`: an open graffiti book beside an original 3D cobalt teapot and its cup on a light gallery floor, with loud, raw type around them. The book holds every mark, starting with the twenty originals; the teapot starts bare and wears the marks people put on it. Three parts of the object do three more things:
+The Tea Party is one page at `/`: an open graffiti book beside an original 3D cobalt teapot and its cup on a light gallery floor, like a small art installation you can touch, named by one wall label. The book holds every mark, starting with the twenty originals; the teapot starts bare and wears the marks people put on it. Three parts of the object do three more things:
 - the spout starts and shows the one tea timer everyone shares
 - the pot lets you join today's shared line (its lid lifts open as you do)
 - the cup shows yesterday's first five
@@ -69,11 +69,11 @@ The book and the object are the interface. You turn pages, draw, and watch the i
 
 ## Voice
 
-Loud on the artwork, plain in the panels. The artwork talks in short, bold, human phrases: "THE POT’S ON." "WHO’S NEXT?" "A LITTLE CHAOS. A LOT OF TEA." "PULL UP. POUR UP." A small hint keeps it usable: "Spin the pot. Tap the spout, the pot or the cup." Action labels stay literal and instantly understandable: Tea timer, Join the line, The first five. Panels are warm and clear ("Nobody’s here yet. You could be first." "One timer for the whole party." "The pot’s ready."). The shared timer never implies one visitor owns it. No technical words on screen, no invented people or activity, and nothing that suggests the first five were served. DESIGN.md has the full copy.
+Loud on the artwork, plain in the panels. The page makes one statement, "THE POT’S ON.", and gives one instruction: "Turn it. Tap the spout, the pot or the cup." The marks themselves carry the rest of the voice. Action labels stay literal and instantly understandable: Tea timer, Join the line, The first five. Panels are warm and clear ("Nobody’s here yet. You could be first." "One timer for the whole party." "The pot’s ready."). The shared timer never implies one visitor owns it. No technical words on screen, no invented people or activity, and nothing that suggests the first five were served. DESIGN.md has the full copy.
 
 ## Product Principles
 
-1. The book and the object are the interface. The type is loud, but it lives in bands around the sculpture and never covers it, its parts or their callouts.
+1. The book and the object are the interface, and the sculpture is the anchor. The wall label is loud, but it never covers the sculpture, its parts or their callouts.
 2. Nothing moves unless the visitor moves it: no idle animation. The lid opens because the visitor chose the pot; a flicked turn coasts to a stop; a page turns and ink crosses to the pot because the visitor asked.
 3. Ask for as little as possible, as late as possible: a name for the line, an account only at the moment of publishing or placing.
 4. Be honest: one shared line and one shared timer, a real archive, and a plain error when the server is away.
@@ -81,9 +81,9 @@ Loud on the artwork, plain in the panels. The artwork talks in short, bold, huma
 
 ## Accessibility & Inclusion
 
-- Every part of the object has an equivalent labelled button, usable by keyboard and screen reader. The turntable turns with the arrow keys and Home.
+- Every part of the object has an equivalent labelled button, usable by keyboard and screen reader, and a still of the pot stands in where 3D can't run. The turntable turns with the arrow keys and Home.
 - Visible focus, 44px hit areas, and a deliberately fat hit volume on the thin spout. Callouts sit on the bare floor beside their parts, never on the glaze or the artwork's type; they clear while the object turns and return at rest, except the one with the keyboard's focus, which stays visible.
-- The big type is real text in reading order (the mark is the page's heading); its tilts are decoration only.
+- The wall label is real text in reading order (the mark is the page's heading).
 - Form errors are tied to their fields; joining, leaving and a ready timer are announced.
 - The book turns with labelled buttons and the arrow keys. Freehand drawing needs a pointer; browsing, choosing and placing any mark does not. Every preview is named by its title and author.
 - Reduced motion makes turns instant, removes coasting, panel animation, page turns and the ink's flight, and shows the lid already open.

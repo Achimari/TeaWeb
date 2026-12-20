@@ -19,13 +19,14 @@ export function loadDraft(): Draft {
     return { ...EMPTY_DRAFT, strokes, past: strokes.map((_, i) => strokes.slice(0, i)), /* Undo takes a saved drawing back stroke by stroke */ title: typeof saved?.title === 'string' ? saved.title.slice(0, LIMITS.title) : '', key: typeof saved?.key === 'string' ? saved.key : null };
   } catch { return EMPTY_DRAFT; }
 }
-export function saveDraft({ strokes, title, key }: Draft) {
-  try { if (strokes.length || title) localStorage.setItem(KEY, JSON.stringify({ strokes, title, key })); else localStorage.removeItem(KEY); } catch { /* storage blocked: kept for this visit only */ }
+// Whether the draft is safe on this device: false when the browser won't store it (private modes, full storage).
+export function saveDraft({ strokes, title, key }: Draft): boolean {
+  try { if (strokes.length || title) localStorage.setItem(KEY, JSON.stringify({ strokes, title, key })); else localStorage.removeItem(KEY); return true; } catch { return false; }
 }
 
-type Props = { draft: Draft; onChange: (draft: Draft) => void; onPublish: (drawing: { title: string; art: Art }, from: HTMLElement) => void; busy: boolean; problem: string };
+type Props = { draft: Draft; onChange: (draft: Draft) => void; onPublish: (drawing: { title: string; art: Art }, from: HTMLElement) => void; busy: boolean; problem: string; stored: boolean };
 
-export default function DrawPad({ draft, onChange, onPublish, busy, problem }: Props) {
+export default function DrawPad({ draft, onChange, onPublish, busy, problem, stored }: Props) {
   const [ink, setInk] = useState(0), [nib, setNib] = useState(1), [note, setNote] = useState('');
   const canvas = useRef<HTMLCanvasElement>(null), active = useRef<{ id: number; stroke: Stroke; drawn: number; box: DOMRect; room: number } | null>(null), frame = useRef(0);
   const { strokes } = draft, used = strokes.reduce((sum, s) => sum + s.points.length / 3, 0);
@@ -33,7 +34,7 @@ export default function DrawPad({ draft, onChange, onPublish, busy, problem }: P
   // A stroke as the pen's sheet shows it: Midnight gets a pale outline here, and only here, so it can be seen.
   const show = (ctx: CanvasRenderingContext2D, stroke: Stroke, { width, height }: HTMLCanvasElement, from = 0) => {
     drawStroke(ctx, stroke, width, height, from);
-    if (stroke.ink === MIDNIGHT) drawStroke(ctx, stroke, width, height, from, width / 160);
+    if (stroke.ink === MIDNIGHT) drawStroke(ctx, stroke, width, height, from, Math.max(width / 160, 3)); // at least 3 device px, so a small sheet still shows it
   };
   const paint = useRef(() => {});
   useEffect(() => {
@@ -98,25 +99,31 @@ export default function DrawPad({ draft, onChange, onPublish, busy, problem }: P
     onPublish({ title: title.data, art: { v: 1, strokes } }, event.currentTarget.querySelector<HTMLElement>('[type=submit]')!);
   }
 
+  // The sheet, then everything the pen needs right under it (on phones too), then the words, then publishing.
   return <form className="pad" onSubmit={publish} noValidate aria-label="Draw a mark">
     <div className="pad-sheet">
       <canvas ref={canvas} className="glaze" role="img" aria-label={`Your drawing, ${strokes.length} ${strokes.length === 1 ? 'stroke' : 'strokes'}`} aria-describedby="pad-help"
         onPointerDown={down} onPointerMove={move} onPointerUp={(e) => { if (mine(e)) { add(e); finish(true); } }}
         onPointerCancel={(e) => { if (mine(e)) finish(false); }} onLostPointerCapture={(e) => { if (mine(e)) finish(true); }}/>
       {!strokes.length && <p className="pad-empty" aria-hidden>Draw here</p>}
-      <p id="pad-help" className="note">Draw with a mouse, a finger or a pen. Press lightly or hard with a pen for thin or fat lines.{(ink === MIDNIGHT || strokes.some((s) => s.ink === MIDNIGHT)) && ' Midnight has a pale outline here so you can see it; the outline isn’t published.'}</p>
     </div>
     <div className="pad-tools">
-      <fieldset className="swatches"><legend>Ink</legend>
-        {INKS.map(({ name, hex }, i) => <label key={name} title={name}><input type="radio" name="ink" checked={ink === i} onChange={() => setInk(i)}/><span className="dab" style={{ background: hex }}/><span className="sr-only">{name}</span></label>)}
-      </fieldset>
-      <fieldset className="swatches"><legend>Line</legend>
-        {NIBS.map(({ name }, i) => <label key={name} title={name}><input type="radio" name="nib" checked={nib === i} onChange={() => setNib(i)}/><span className="dab dab-nib"><span style={{ width: `${[0.2, 0.45, 0.95][i]}rem`, height: `${[0.2, 0.45, 0.95][i]}rem` }}/></span><span className="sr-only">{name}</span></label>)}
-      </fieldset>
+      <div className="pad-pens">
+        <fieldset className="swatches"><legend>Ink</legend>
+          {INKS.map(({ name, hex }, i) => <label key={name} title={name}><input type="radio" name="ink" checked={ink === i} onChange={() => setInk(i)}/><span className="dab" style={{ background: hex }}/><span className="sr-only">{name}</span></label>)}
+        </fieldset>
+        <fieldset className="swatches"><legend>Line</legend>
+          {NIBS.map(({ name }, i) => <label key={name} title={name}><input type="radio" name="nib" checked={nib === i} onChange={() => setNib(i)}/><span className="dab dab-nib"><span style={{ width: `${[0.2, 0.45, 0.95][i]}rem`, height: `${[0.2, 0.45, 0.95][i]}rem` }}/></span><span className="sr-only">{name}</span></label>)}
+        </fieldset>
+      </div>
+      <p className="tool-now" aria-hidden>{INKS[ink].name} · {NIBS[nib].name}</p>
       <div className="actions">
         <button type="button" className="button quiet" disabled={!draft.past.length || busy} onClick={() => onChange({ ...draft, strokes: draft.past.at(-1)!, past: draft.past.slice(0, -1), key: null })}><Undo2 size={18} aria-hidden/>Undo</button>
         <button type="button" className="button quiet" disabled={!strokes.length || busy} onClick={() => edit([])}><Eraser size={18} aria-hidden/>Clear</button>
       </div>
+    </div>
+    <p id="pad-help" className="note pad-help">Mouse, finger or pen. A pen draws thinner or fatter as you press.{(ink === MIDNIGHT || strokes.some((s) => s.ink === MIDNIGHT)) && ' Midnight has a pale outline here so you can see it; the outline isn’t published.'} {stored ? 'Your drawing stays on this device until you publish it.' : 'This browser isn’t keeping your drawing, so publish it before you leave the page.'}</p>
+    <div className="pad-publish">
       <div className="field pad-title">
         <label htmlFor="drawing-title">Title</label>
         <input id="drawing-title" autoComplete="off" maxLength={LIMITS.title} value={draft.title} disabled={busy} onChange={(e) => onChange({ ...draft, title: e.target.value, key: null })} aria-describedby={note || problem ? 'pad-problem' : undefined}/>
