@@ -32,7 +32,7 @@ These steps are not in the repository because they change the droplet itself.
 
    Keep PostgreSQL listening on localhost (or a private network) only; the app is its only client. The droplet has 961 MiB of RAM and already runs another app, so keep PostgreSQL's settings modest (the app opens at most 5 pooled connections plus one listening connection per server process).
 
-2. **Environment for the app container.** Add these to the environment the `teaweb-deploy` receiver starts the container with (its env file or `docker run --env-file`). They are read at runtime, so changing them needs a restart, not a rebuild:
+2. **Environment for the app container.** The live app reads `/opt/teaweb/.env` (mode 600, root) through `env_file` in `/opt/teaweb/compose.yml`, compose project `teaweb`, container `teaweb`. They are read when the container is created, so after changing any of them **recreate** the container (see [Changing the runtime settings](#changing-the-runtime-settings)); a plain restart keeps the old values:
 
    ```text
    DATABASE_URL=postgresql://tea:<password>@<host>:5432/tea
@@ -44,7 +44,7 @@ These steps are not in the repository because they change the droplet itself.
 
    If PostgreSQL runs on the droplet's host and the app in a container, `<host>` is the host as seen from the container (for example `host.docker.internal` with `--add-host=host.docker.internal:host-gateway`, or the Docker bridge gateway), and PostgreSQL must accept that address in `pg_hba.conf`. Never put `DATABASE_URL`, `BETTER_AUTH_SECRET` or `ADMIN_BOOTSTRAP_KEY` in Git or in a `NEXT_PUBLIC_` variable.
 
-   `BETTER_AUTH_SECRET` signs members' session cookies. Without it (or if it is under 32 characters) the site runs, but nobody can register, sign in, publish or place a mark. Keep it the same across restarts and server processes; changing it signs everyone out and does nothing else.
+   `BETTER_AUTH_SECRET` signs members' session cookies. Without it (or if it is under 32 characters) the site runs, but nobody can register, sign in, publish or place a mark. Keep it the same across restarts and server processes; changing it signs everyone out and does nothing else. This is exactly what production ran into until 20 December 2026: the secret had never been added to `.env`, so the site served the book with `accounts:false` while every deploy reported a healthy container. `/api/ready` and the post-deploy check now fail on it.
 
 3. **Create the tables.** Run the migrations once now, and again after any release that adds a file under `prisma/migrations/`. The standalone release does not include the Prisma CLI, so run it from a checkout with access to the database. From your machine, through an SSH tunnel:
 
@@ -59,13 +59,65 @@ These steps are not in the repository because they change the droplet itself.
 
 5. **Remove the old build-time variables.** The repository variables `TEA_MODE` and `BUSINESS_TIMEZONE` that the old workflow read are no longer used and can be deleted from the GitHub repository settings.
 
+## Changing the runtime settings
+
+The canonical origin is `https://tea.achimari.top`, served by Caddy on the NoOr droplet (`206.81.29.175`) to `127.0.0.1:3002`.
+
+1. Check what the running container has, by presence and length only (never print a value):
+
+   ```bash
+   docker exec teaweb node -e 'const s=v=>!v?"absent":v.length<32?"too short":"length valid";
+     console.log({ databaseConfigured: Boolean(process.env.DATABASE_URL), authSecret: s(process.env.BETTER_AUTH_SECRET), bootstrapKey: s(process.env.ADMIN_BOOTSTRAP_KEY) })'
+   ```
+
+2. Back up and edit `/opt/teaweb/.env` on the host (`cp -p .env backups/env-$(date -u +%Y%m%dT%H%M%SZ).bak`). To add a secret without it ever leaving the host: `printf 'BETTER_AUTH_SECRET=%s\n' "$(openssl rand -base64 48 | tr -d '\n')" >> /opt/teaweb/.env`.
+3. Recreate only the app, the same way the receiver does:
+
+   ```bash
+   cd /opt/teaweb && docker compose --project-name teaweb up -d --force-recreate --wait teaweb
+   ```
+
+4. Verify from anywhere: `node scripts/check-release.mjs https://tea.achimari.top`.
+
+## Release readiness
+
+`GET /api/ready` is read-only. It names the release (`release`, the commit CI built) and checks each layer separately: `line` (queue and timer tables), `book` (every table the book, the pot, accounts, sessions and the admin claim use) and `accounts` (`open`, `config` when the secret is absent or short, `data` when the member tables can't be read). It answers 200 only when all are healthy. `?bootstrap=1` adds `bootstrap: claimable | off`, for an operator setting up an admin.
+
+| What you see | What it means |
+| --- | --- |
+| `accounts: "config"` | `BETTER_AUTH_SECRET` is absent or under 32 characters in the container. Fix `.env`, then recreate. |
+| `line: true`, `book: false` | The app's database has not had the graffiti migration, or the app and the migrator use different databases. Compare `DATABASE_URL` in `.env` with the one the receiver migrates. |
+| `release` is not the pushed commit | The container is serving an older release (it was not recreated). |
+| 403 with `code: "origin"` on a write | The public Origin and the Host Caddy forwards disagree. Caddy must pass `Host` through unchanged. |
+| A 200 register followed by a guest on `/api/account` | The browser refused the cookie (not HTTPS, or a proxy rewrote `Set-Cookie`), or the secret changed between requests (two containers with different secrets). |
+
+Every API failure is logged as one sanitized line: `[tea] <route> <config|data|unexpected> <ErrorClass>`. Values, queries and request details are never logged. Clients get the same kinds as stable codes: `accounts-off`, `data`, `unexpected`, plus `invalid`, `taken`, `credentials`, `key-refused`, `signed-out`, `origin` and `rate-limited`.
+
+CI deploys only after `e2e/smoke-https.spec.ts` passes: the standalone build behind a TLS proxy, on a throwaway migrated database, registers, reloads, signs out and in, claims admin once and checks the member cookie is `Secure; HttpOnly; SameSite=Lax`. After shipping, CI runs `scripts/check-release.mjs https://tea.achimari.top "$GITHUB_SHA"` and fails the run if the live site does not serve that commit with every layer healthy.
+
+### Staging checklist
+
+Use the same standalone artifact behind HTTPS, a disposable database and a one-time test key; never production data.
+
+1. `npm run build && npx playwright test e2e/smoke-https.spec.ts` (or the same steps by hand against your staging origin).
+2. In two browsers: register in A (Create account), reload, sign out, sign in. Check duplicate usernames, a short password and a wrong password show inline errors.
+3. In A, claim admin with the test key: the card says you look after the book; a second claim says the key didn't work; `/api/ready?bootstrap=1` reports `off`.
+4. In A, open a mark's **Look after this mark** and hide, restore and take a mark off the pot; B shows each change within a moment. In B (a member), no moderation controls appear and a direct request returns 403.
+5. Demote A with SQL (below) and repeat step 4 in A: the server refuses and A's controls go away after the next read.
+
 ## The first admin
 
 Admins can take marks off the teapot, hide them from the book and put them back. Nobody is one until the first claims it:
 
-1. Set `ADMIN_BOOTSTRAP_KEY` in the app container's environment to a fresh random value (`openssl rand -base64 32`; anything under 32 characters is ignored) and restart the app.
-2. On the site, create an account (or sign in), open it from the top right corner, paste the key under **Admin key** and choose **Claim admin**. Every other session of that account is signed out.
-3. Remove `ADMIN_BOOTSTRAP_KEY` from the environment. It has been used and can't be used again; the database keeps only its SHA-256.
+1. Set `ADMIN_BOOTSTRAP_KEY` in `/opt/teaweb/.env` to a fresh random value (`openssl rand -base64 32`; anything under 32 characters is ignored) and recreate the app (above). `node scripts/check-release.mjs https://tea.achimari.top '' --bootstrap` confirms a key is ready to claim.
+2. On the site, create an account (or sign in), open it from the top right corner, paste the key under **Admin key** and choose **Claim admin**. The role, the key's single use and a fresh session are one database transaction: either all happen or none do. Every other session of that account is signed out.
+3. Remove `ADMIN_BOOTSTRAP_KEY` from `.env` and recreate. It has been used and can't be used again; the database keeps only its SHA-256.
+
+**When the claim form isn't there.** A signed-in member sees **Admin key** only while a key is configured, at least 32 characters long, and unclaimed. It is absent on purpose when the key is missing, short or already used, and for an admin.
+
+**If the answer to a claim gets lost** (the connection dropped), the card says it can't confirm the claim. The old session may already be replaced: sign in again with the same username and password. If the claim went through you are the admin; if not, the key is still unused and you can claim again. Never deploy another key just because an answer was lost.
+
+**Moderation** lives in the book: an admin opens **Look after this mark** under any mark to take it off the teapot, hide it from everyone or put it back. Every action re-reads the role on the server.
 
 **Recovery.** There is no email, so a lost password can't be reset from the site. If the admin's account is lost, or another admin is needed, repeat the steps with a new key: each key works exactly once. To take the role away, run this on the database (it applies to the next request):
 
@@ -73,7 +125,7 @@ Admins can take marks off the teapot, hide them from the book and put them back.
 UPDATE users SET role = 'member' WHERE username = '<username>';
 ```
 
-If a key may have leaked before it was claimed, replace or remove it and restart.
+If a key may have leaked before it was claimed, replace or remove it and recreate the app.
 
 ## Moving an existing Supabase line (only if a live Supabase database exists)
 
@@ -104,7 +156,23 @@ Open the site over HTTPS and check, ideally in two browsers (or one normal and o
 5. Open the cup: the previous day's first five (or the honest empty state).
 6. The book opens on its first two pages. Create an account, publish a drawing and add it to the teapot: the other browser shows it within a moment, and both still show it after a reload.
 
-If an API request fails, check the container's logs (`docker logs`); database errors are logged there with the route name. A broken app release is rolled back by redeploying the previous commit; a schema change is reversed from a database backup taken before running `prisma migrate deploy` (take one with `pg_dump` before each migration).
+7. `node scripts/check-release.mjs https://tea.achimari.top <commit>` passes (CI runs it after every deploy).
+
+If an API request fails, check `docker logs teaweb` for `[tea]` lines: each names the route and whether the failure was configuration, data or unexpected.
+
+## Rollback
+
+**Code.** Re-run the Deploy workflow for the previous good commit (Actions → Deploy → Run workflow on that commit, or revert and push). The receiver backs up the database, applies pending migrations only, and recreates the container. Migrations are additive, so an older release runs against a newer schema.
+
+**Data.** Kept separately. The receiver writes a `pg_dump` (custom format) to `/opt/teaweb/backups` before every migration and keeps the five newest. To restore one, stop the app, restore, then start it:
+
+```bash
+cd /opt/teaweb && docker compose --project-name teaweb stop teaweb
+docker compose --project-name teaweb exec -T postgres pg_restore -U tea -d tea --clean --if-exists < backups/teaweb-<stamp>.dump
+docker compose --project-name teaweb up -d --wait teaweb
+```
+
+Restoring a dump discards everything written since it was taken (line places, marks, accounts), so use it only to undo a bad migration. `.env` backups sit beside the dumps as `env-<stamp>.bak`.
 
 ## Limits
 

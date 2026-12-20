@@ -1,6 +1,7 @@
 // POST /api/queue { name } joins today's line; DELETE /api/queue leaves it. Both answer with the new state.
 // The guest is the HttpOnly cookie; the body only ever carries a display name, never an identity.
 import { sameOrigin } from '@/lib/request-security';
+import { logFailure } from '@/lib/server/diagnose';
 import { displayNameSchema } from '@/lib/validation';
 import { allowWrite, configured, readJson, refused, json, teaState, tooMany, unavailable } from '@/lib/server/api';
 import { guestKey } from '@/lib/server/guest';
@@ -21,7 +22,7 @@ export async function POST(request: Request) {
     return json(await teaState(key));
   } catch (error) {
     if (error instanceof LineFullError) return json({ error: 'The line is full for today.' }, 409);
-    console.error('join', error); return unavailable();
+    logFailure('join', error); return unavailable();
   }
 }
 
@@ -33,5 +34,5 @@ export async function DELETE(request: Request) {
     const key = await guestKey({ create: false });
     if (key) await store().leave(key);
     return json(await teaState(key));
-  } catch (error) { console.error('leave', error); return unavailable(); }
+  } catch (error) { logFailure('leave', error); return unavailable(); }
 }

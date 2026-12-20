@@ -2,6 +2,7 @@
 // if another visitor's timer is running, you get that one back (started: false). DELETE { version } stops
 // only the timer with that version, so a Stop pressed on an out-of-date screen can't end a newer pot.
 import { sameOrigin } from '@/lib/request-security';
+import { logFailure } from '@/lib/server/diagnose';
 import { timerStartSchema, timerStopSchema } from '@/lib/validation';
 import { allowWrite, configured, readJson, refused, currentGuest, json, teaState, tooMany, unavailable } from '@/lib/server/api';
 import { store } from '@/lib/server/db';
@@ -17,7 +18,7 @@ export async function POST(request: Request) {
     if (!(await allowWrite('timer'))) return tooMany();
     const { started } = await store().startTimer(start.data.label, start.data.durationMs);
     return json({ started, ...(await teaState(await currentGuest())) });
-  } catch (error) { console.error('timer start', error); return unavailable(); }
+  } catch (error) { logFailure('timer start', error); return unavailable(); }
 }
 
 export async function DELETE(request: Request) {
@@ -29,5 +30,5 @@ export async function DELETE(request: Request) {
     if (!(await allowWrite('timer'))) return tooMany();
     const { stopped } = await store().stopTimer(stop.data.version);
     return json({ stopped, ...(await teaState(await currentGuest())) });
-  } catch (error) { console.error('timer stop', error); return unavailable(); }
+  } catch (error) { logFailure('timer stop', error); return unavailable(); }
 }

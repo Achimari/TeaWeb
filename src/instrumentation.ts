@@ -4,8 +4,8 @@
 // The same run sweeps rate-limit windows older than a day and expired sessions.
 export async function register() {
   if (process.env.NEXT_RUNTIME !== 'nodejs' || !process.env.DATABASE_URL) return;
-  const { store } = await import('./lib/server/db');
-  const run = () => Promise.all([store().rollover(), store().sweep()]).catch((error) => console.error('scheduled rollover', error));
+  const [{ store }, { logFailure }] = await Promise.all([import('./lib/server/db'), import('./lib/server/diagnose')]);
+  const run = () => Promise.all([store().rollover(), store().sweep()]).catch((error) => logFailure('scheduled rollover', error));
   run();
   setInterval(run, 5 * 60_000).unref();
 }

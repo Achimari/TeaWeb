@@ -2,7 +2,7 @@
 // Titles, names and places only; the strokes come from /api/graffiti/ink for the pages being shown.
 // POST /api/graffiti { key, title, art } publishes a member's drawing. The key makes a retry safe.
 import { LIMITS, publishSchema } from '@/lib/graffiti';
-import { BOOK_PAGE, allowRead, bookState, configured, json, memberWrite, readJson, tooMany, unavailableBook } from '@/lib/server/api';
+import { BOOK_PAGE, allowRead, bookState, configured, json, memberWrite, readJson, tooMany, unavailableBook, failed } from '@/lib/server/api';
 import { graffiti, store } from '@/lib/server/db';
 
 export const dynamic = 'force-dynamic';
@@ -13,7 +13,7 @@ export async function GET(request: Request) {
   if (!(await allowRead())) return tooMany();
   const query = new URL(request.url).searchParams;
   try { return json(await bookState(request.headers, { before: whole(query.get('before')), limit: Math.min(Math.max(whole(query.get('limit')) ?? BOOK_PAGE, 1), 100) })); }
-  catch (error) { console.error('book', error); return unavailableBook(); }
+  catch (error) { return failed('book', error); }
 }
 
 export async function POST(request: Request) {

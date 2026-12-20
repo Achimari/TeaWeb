@@ -102,12 +102,20 @@ export function createGraffitiStore(db: PrismaClient) {
   async function claimable(configured: string | undefined): Promise<boolean> {
     return strong(configured) && !(await db.adminClaim.findUnique({ where: { keyDigest: digest(configured).toString('hex') }, select: { keyDigest: true } }));
   }
-  async function claimAdmin(userId: string, submitted: string, configured: string | undefined): Promise<boolean> {
+  // With `session`, the claim also replaces every session the account had by that one, in the same transaction: the
+  // key, the role and the sessions change together or not at all (AUTH-01).
+  type NewSession = { id: string; token: string; expiresAt: Date };
+  async function claimAdmin(userId: string, submitted: string, configured: string | undefined, session?: NewSession): Promise<boolean> {
     if (!strong(configured) || !timingSafeEqual(digest(submitted), digest(configured))) return false;
     return db.$transaction(async (tx) => {
       const { count } = await tx.adminClaim.createMany({ data: { keyDigest: digest(configured).toString('hex'), userId }, skipDuplicates: true });
-      if (count) await tx.user.update({ where: { id: userId }, data: { role: 'admin' } });
-      return count === 1;
+      if (!count) return false;
+      await tx.user.update({ where: { id: userId }, data: { role: 'admin' } });
+      if (session) {
+        await tx.session.deleteMany({ where: { userId } });
+        await tx.session.create({ data: { ...session, userId } });
+      }
+      return true;
     }, TX);
   }
 

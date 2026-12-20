@@ -20,6 +20,7 @@ function prisma(): PrismaClient {
   if (!databaseUrl) throw new Error('DATABASE_URL is not set');
   return (shared.teaPrisma ??= new PrismaClient({ adapter: new PrismaPg({ connectionString: databaseUrl, max: 5 }) }));
 }
+export const prismaOrNull = () => (databaseUrl ? prisma() : null);
 export const store = () => (teaStore ??= createTeaStore(prisma(), { timeZone, capacity }));
 export const graffiti = () => (graffitiStore ??= createGraffitiStore(prisma()));
 

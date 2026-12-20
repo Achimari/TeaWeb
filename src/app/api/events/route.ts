@@ -2,6 +2,7 @@
 // happens anywhere. It carries no data: the page then fetches /api/state or /api/graffiti. A comment every 25 seconds keeps
 // proxies from closing an idle stream; the browser's EventSource reconnects by itself if it drops.
 import { allowRequest } from '@/lib/guest';
+import { logFailure } from '@/lib/server/diagnose';
 import { configured, unavailable, tooMany } from '@/lib/server/api';
 import { clientAddress } from '@/lib/server/guest';
 import { ensureListening, openStreams, subscribe } from '@/lib/server/events';
@@ -13,7 +14,7 @@ const MAX_STREAMS = 400; // per server process
 export async function GET(request: Request) {
   if (!configured()) return unavailable();
   if (openStreams() >= MAX_STREAMS || !allowRequest(opened, await clientAddress(), Date.now(), { limit: 30, windowMs: 60_000 })) return tooMany();
-  try { await ensureListening(); } catch (error) { console.error('events', error); return unavailable(); }
+  try { await ensureListening(); } catch (error) { logFailure('events', error); return unavailable(); }
   const encoder = new TextEncoder();
   let cleanup = () => {};
   const stream = new ReadableStream<Uint8Array>({

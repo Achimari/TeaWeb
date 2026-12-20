@@ -171,7 +171,7 @@ test('the first admin claims the key once, takes marks off, hides and restores t
   await boss.page.getByRole('button', { name: 'Mia', exact: true }).click();
   const card = boss.page.getByRole('dialog', { name: 'Your account' });
   await card.getByLabel('Admin key').fill('not the key'); await card.getByRole('button', { name: 'Claim admin' }).click();
-  await expect(card.getByRole('alert')).toHaveText('That key didn’t work.');
+  await expect(card.getByRole('alert')).toHaveText('That key didn’t work. It may be wrong, already used, or switched off.');
   await card.getByLabel('Admin key').fill(ADMIN_KEY); await card.getByRole('button', { name: 'Claim admin' }).click();
   await expect(card).toContainText('you look after the book');
   await boss.page.keyboard.press('Escape');

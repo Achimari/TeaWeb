@@ -1,7 +1,7 @@
 // Member accounts, on Better Auth: a username and a password, and sessions stored (and revocable) in PostgreSQL.
 // Its HTTP router is deliberately not mounted. The app calls the few operations it needs from its own routes, so
 // the site exposes nothing else of it. Member cookies are separate from the anonymous tea_guest cookie.
-import { randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
+import { randomBytes, randomUUID, scrypt, timingSafeEqual } from 'node:crypto';
 import { promisify } from 'node:util';
 import { betterAuth } from 'better-auth';
 import { APIError, createAuthEndpoint, sessionMiddleware } from 'better-auth/api';
@@ -51,10 +51,14 @@ export function createAccounts(db: PrismaClient, { secret, secure, adminKey }: {
         endpoints: {
           // New rights, new session: every session the account had is replaced by one fresh one on this device.
           claimAdmin: createAuthEndpoint('/claim-admin', { method: 'POST', use: [sessionMiddleware], body: z.object({ key: z.string() }) }, async (ctx) => {
+            // The new session is written in the claim's own transaction (AUTH-01). Only signing its cookie happens
+            // after the commit, and that touches nothing stored. If this answer is lost, the old cookie is dead and
+            // signing in again shows the member as an admin.
             const { user } = ctx.context.session;
-            if (!(await graffiti.claimAdmin(user.id, ctx.body.key, adminKey))) return ctx.json({ claimed: false });
-            await ctx.context.internalAdapter.deleteUserSessions(user.id);
-            await setSessionCookie(ctx, { session: await ctx.context.internalAdapter.createSession(user.id), user });
+            const now = new Date();
+            const session = { id: randomUUID(), token: randomBytes(24).toString('base64url'), expiresAt: new Date(now.getTime() + SESSION_SECONDS * 1000) };
+            if (!(await graffiti.claimAdmin(user.id, ctx.body.key, adminKey, session))) return ctx.json({ claimed: false });
+            await setSessionCookie(ctx, { session: { ...session, userId: user.id, createdAt: now, updatedAt: now, ipAddress: null, userAgent: null }, user });
             return ctx.json({ claimed: true });
           }),
         },

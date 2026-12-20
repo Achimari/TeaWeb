@@ -1,7 +1,7 @@
 // POST /api/account/register | sign-in | sign-out | claim-admin. The answer is only ever { ok } or an error: the
 // session travels in its HttpOnly cookie, and the page learns who it is from GET /api/account.
 import { adminKeySchema, credentialsSchema, registrationSchema } from '@/lib/validation';
-import { accountsClosed, configured, currentMember, json, readJson, refused, tooMany } from '@/lib/server/api';
+import { accountsClosed, configured, currentMember, failed, json, readJson, refused, tooMany } from '@/lib/server/api';
 import { AccountError } from '@/lib/server/accounts';
 import { accounts, accountsOpen, store } from '@/lib/server/db';
 import { clientAddress } from '@/lib/server/guest';
@@ -9,7 +9,7 @@ import { sameOrigin } from '@/lib/request-security';
 
 const MINUTE = 60_000;
 const withCookies = (from: Headers) => { const response = json({ ok: true }); for (const cookie of from.getSetCookie()) response.headers.append('Set-Cookie', cookie); return response; };
-const invalid = (error: { issues: { path: PropertyKey[]; message: string }[] }) => json({ error: error.issues[0]?.message ?? 'Check the form and try again.', field: error.issues[0]?.path[0] }, 400);
+const invalid = (error: { issues: { path: PropertyKey[]; message: string }[] }) => json({ error: error.issues[0]?.message ?? 'Check the form and try again.', field: error.issues[0]?.path[0], code: 'invalid' }, 400);
 
 export async function POST(request: Request, { params }: RouteContext<'/api/account/[action]'>) {
   if (!sameOrigin(request)) return refused();
@@ -38,12 +38,12 @@ export async function POST(request: Request, { params }: RouteContext<'/api/acco
       if (!(await allowed(`claim:${address}`, 5, 15)) || !(await allowed(`claim:${member.id}`, 5, 15))) return tooMany();
       const submitted = adminKeySchema.safeParse(await readJson(request));
       const cookies = submitted.success ? await accounts().claimAdmin(submitted.data.key, request.headers) : null;
-      return cookies ? withCookies(cookies) : json({ error: 'That key didn’t work.' }, 403);
+      return cookies ? withCookies(cookies) : json({ error: 'That key didn’t work. It may be wrong, already used, or switched off.', code: 'key-refused' }, 403);
     }
     return json({ error: 'Not found.' }, 404);
   } catch (error) {
-    if (error instanceof AccountError) return json({ error: error.message, field: 'username' }, error.code === 'taken' ? 409 : 401);
-    console.error('account', action.slice(0, 20), error instanceof Error ? error.name : 'failed'); // never the details: they could carry credentials
-    return accountsClosed();
+    if (error instanceof AccountError) return json({ error: error.message, field: 'username', code: error.code }, error.code === 'taken' ? 409 : 401);
+    // Logged by kind and class only, never the details: they could carry credentials.
+    return failed(`account ${action}`, error, 'Your account request didn’t finish. Check whether you’re signed in, then try again.');
   }
 }

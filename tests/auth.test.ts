@@ -5,9 +5,14 @@ import { testDatabase } from './helpers/database.ts';
 import { AccountError, createAccounts } from '../src/lib/server/accounts.ts';
 import { credentialsSchema, registrationSchema } from '../src/lib/validation.ts';
 
-const KEY = 'k'.repeat(43), PASSWORD = 'steep it for five';
-let db: Awaited<ReturnType<typeof testDatabase>>, prisma: ReturnType<typeof db.client>, accounts: ReturnType<typeof createAccounts>;
-before(async () => { db = await testDatabase(); prisma = db.client(); accounts = createAccounts(prisma, { secret: 's'.repeat(43), secure: true, adminKey: KEY }); });
+const KEY = 'k'.repeat(43), KEY2 = 'q'.repeat(43), KEY3 = 'z'.repeat(43), PASSWORD = 'steep it for five';
+type Accounts = ReturnType<typeof createAccounts>;
+let db: Awaited<ReturnType<typeof testDatabase>>, prisma: ReturnType<typeof db.client>, accounts: Accounts, accounts2: Accounts, accounts3: Accounts;
+before(async () => {
+  db = await testDatabase(); prisma = db.client();
+  const make = (adminKey: string) => createAccounts(prisma, { secret: 's'.repeat(43), secure: true, adminKey });
+  accounts = make(KEY); accounts2 = make(KEY2); accounts3 = make(KEY3);
+});
 after(async () => { await db.drop(); });
 
 // What a browser does: keep the name=value part of each Set-Cookie.
@@ -74,6 +79,38 @@ test('claiming admin replaces every session that account had', async () => {
   assert.equal((await accounts.viewer(raised))?.username, 'boss');
   assert.equal((await prisma.user.findFirstOrThrow({ where: { username: 'boss' } })).role, 'admin');
   assert.equal(await accounts.claimAdmin(KEY, new Headers()), null, 'a claim needs a member');
+});
+
+// AUTH-01: promotion, the key's use and the new session are one outcome. If the new session can't be stored, the
+// claim never happened: the role, the key and the device's existing session are all as they were.
+test('a claim whose new session cannot be stored changes nothing', async () => {
+  const device = await register('chief');
+  await prisma.$executeRawUnsafe(`CREATE FUNCTION refuse_session() RETURNS trigger AS $$ BEGIN RAISE EXCEPTION 'injected'; END $$ LANGUAGE plpgsql`);
+  await prisma.$executeRawUnsafe(`CREATE TRIGGER refuse_session BEFORE INSERT ON sessions FOR EACH ROW EXECUTE FUNCTION refuse_session()`);
+  try {
+    await assert.rejects(accounts2.claimAdmin(KEY2, device));
+  } finally {
+    await prisma.$executeRawUnsafe(`DROP TRIGGER refuse_session ON sessions`); await prisma.$executeRawUnsafe(`DROP FUNCTION refuse_session`);
+  }
+  assert.equal((await prisma.user.findFirstOrThrow({ where: { username: 'chief' } })).role, 'member');
+  assert.equal(await prisma.adminClaim.count({ where: { user: { username: 'chief' } } }), 0, 'the key is still unused');
+  assert.equal((await accounts2.viewer(device))?.username, 'chief', 'the device is still signed in');
+  const raised = jar((await accounts2.claimAdmin(KEY2, device))!);
+  assert.equal((await accounts2.viewer(raised))?.username, 'chief', 'the retry succeeds once');
+  assert.equal(await accounts2.viewer(device), null, 'the old session did not survive the elevation');
+  assert.equal(await accounts2.claimAdmin(KEY2, raised), null, 'and the key is spent');
+});
+
+test('concurrent claims of one key make one admin, and a lost answer is recovered by signing in again', async () => {
+  const devices = await Promise.all(['ca', 'cb', 'cc', 'cd'].map((n) => register(`claim_${n}`)));
+  const results = await Promise.all(devices.map((d) => accounts3.claimAdmin(KEY3, d)));
+  assert.equal(results.filter(Boolean).length, 1);
+  assert.equal(await prisma.user.count({ where: { username: { startsWith: 'claim_' }, role: 'admin' } }), 1);
+  // The winner's answer never arrived: its old cookie is dead, but its password still gets it in, as an admin.
+  const winner = devices[results.findIndex(Boolean)];
+  assert.equal(await accounts3.viewer(winner), null);
+  const name = (await prisma.user.findFirstOrThrow({ where: { username: { startsWith: 'claim_' }, role: 'admin' } })).username;
+  assert.ok(await accounts3.viewer(jar(await accounts3.signIn({ username: name, password: PASSWORD }, new Headers()))));
 });
 
 test('registration details are checked before any hashing', () => {

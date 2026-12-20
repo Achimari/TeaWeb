@@ -51,6 +51,11 @@ jobs:
       # the NoOr app and Caddy.
       - run: npm run build
 
+      # The account gate (OPS-02): this standalone build behind HTTPS on a throwaway migrated database registers,
+      # reloads, signs out and in, and claims admin once. Nothing ships if it fails.
+      - run: npx playwright install --with-deps chromium
+      - run: npx playwright test e2e/smoke-https.spec.ts
+
       # `output: 'standalone'` emits the server plus only the dependencies it
       # traces; static assets and public/ are not copied in and must be added.
       - name: Assemble the standalone release
@@ -85,3 +90,8 @@ jobs:
           # command, which rejects a payload missing server.js, .next/static or
           # the traced node_modules before replacing the running release.
           tar -cz -C release . | ssh -i ~/.ssh/deploy_key -o BatchMode=yes root@206.81.29.175
+
+      # Read-only: the canonical origin must serve this commit with the line, the book tables and accounts healthy.
+      # A green receiver log alone once hid accounts switched off for days (OPS-01).
+      - name: Check the live release
+        run: node scripts/check-release.mjs https://tea.achimari.top "$GITHUB_SHA"

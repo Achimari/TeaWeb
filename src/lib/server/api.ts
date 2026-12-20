@@ -7,6 +7,7 @@ import type { TeaState } from '@/lib/tea';
 import { clientAddress, guestKey } from './guest';
 import { accounts, accountsOpen, adminKey, databaseUrl, graffiti, store, timeZone } from './db';
 import { GraffitiError } from './graffiti-store';
+import { classify, logFailure } from './diagnose';
 
 export const json = (body: unknown, status = 200) => NextResponse.json(body, { status, headers: { 'Cache-Control': 'no-store' } });
 export const unavailable = () => json({ error: 'The line and the timer are unavailable right now. Try again in a little while.' }, 503);
@@ -27,7 +28,7 @@ export async function allowRead(): Promise<boolean> {
 export async function allowWrite(kind: 'line' | 'timer'): Promise<boolean> {
   return store().allow(`${kind}:${await clientAddress()}`, kind === 'line' ? { limit: 20, windowMs: 10 * 60_000 } : { limit: 30, windowMs: 10 * 60_000 });
 }
-export const tooMany = () => json({ error: 'Too many requests. Try again in a few minutes.' }, 429);
+export const tooMany = () => json({ error: 'Too many requests. Try again in a few minutes.', code: 'rate-limited' }, 429);
 
 // Request bodies here are a name or a tea: a few dozen bytes. Anything past 4 KB is refused unread.
 export async function readJson(request: Request, limit = 4_096): Promise<unknown> {
@@ -45,8 +46,8 @@ export async function readJson(request: Request, limit = 4_096): Promise<unknown
 }
 
 // ---- Members and the graffiti book ---------------------------------------------------------------------
-export const refused = () => json({ error: 'This request did not come from the page.' }, 403);
-export const accountsClosed = () => json({ error: 'Accounts aren’t available right now. You can still browse and draw.' }, 503);
+export const refused = () => json({ error: 'This request did not come from the page.', code: 'origin' }, 403);
+export const accountsClosed = () => json({ error: 'Accounts are switched off on this site right now. You can still browse and draw.', code: 'accounts-off' }, 503);
 const signedOut = () => json({ error: 'Sign in first.', code: 'signed-out' }, 401);
 
 // The member a request is from, or null. Failing to look one up is an error, never a guest with rights.
@@ -67,7 +68,7 @@ export async function bookState(headers: Headers, page: { before?: number; limit
 export const BOOK_PAGE = 40;
 // The first frame's book. Without a database it is still a book: the originals, nothing placed.
 export async function firstBook(headers: Headers): Promise<BookState> {
-  if (configured()) try { return await bookState(headers, { limit: BOOK_PAGE }); } catch (error) { console.error('book', error); }
+  if (configured()) try { return await bookState(headers, { limit: BOOK_PAGE }); } catch (error) { logFailure('book', error); }
   return { ...ORIGINAL_BOOK, viewer: null, accounts: false };
 }
 
@@ -83,7 +84,12 @@ export async function memberWrite(request: Request, name: string, run: (memberId
     return await run(member.id);
   } catch (error) {
     if (error instanceof GraffitiError) return json({ error: error.message, code: error.code }, { forbidden: 403, missing: 404, full: 409, conflict: 409 }[error.code]);
-    console.error(name, error); return unavailableBook();
+    return failed(name, error);
   }
 }
-export const unavailableBook = () => json({ error: 'The book can’t be reached right now. Try again in a little while.' }, 503);
+export const unavailableBook = () => json({ error: 'The book can’t be reached right now. Try again in a little while.', code: 'data' }, 503);
+// A failure the route did not expect: logged by kind and class only, answered with a stable code (OPS-01).
+export function failed(route: string, error: unknown, unexpected = 'Something went wrong. Try again.') {
+  logFailure(route, error);
+  return classify(error) === 'data' ? unavailableBook() : json({ error: unexpected, code: 'unexpected' }, 500);
+}
