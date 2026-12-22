@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { approach, coast, dragTurn, keyTurn, releaseVelocity, wheelTurn } from '../src/lib/rotation.ts';
+import { approach, coast, dragTurn, keyTurn, releaseVelocity, scrollTurn, wheelTurn } from '../src/lib/rotation.ts';
 
 test('wheel down turns one way and wheel up the other, symmetrically', () => {
   assert.ok(wheelTurn(100, 0, 800) > 0);
@@ -65,4 +65,18 @@ test('a flick coasts, slows, and comes to an exact stop', () => {
   assert.ok(frames < 200);
   const back = coast(-0.01, 16);
   assert.ok(back.turn < 0 && back.velocity < 0, 'symmetric');
+});
+
+test('scrolling the page turns the pot by the distance actually scrolled, the same as a wheel would', () => {
+  assert.equal(scrollTurn(100, 300, 2000), wheelTurn(200, 0, 800));
+  assert.ok(scrollTurn(100, 300, 2000) > 0, 'down turns the same way as a wheel down');
+  assert.equal(scrollTurn(300, 100, 2000), -scrollTurn(100, 300, 2000), 'scrolling back turns it back exactly');
+  assert.equal(scrollTurn(500, 500, 2000), 0);
+});
+
+test('a rubber-band overscroll past either end of the page turns nothing', () => {
+  assert.equal(scrollTurn(0, -80, 2000), 0);
+  assert.equal(scrollTurn(-80, 0, 2000), 0);
+  assert.equal(scrollTurn(2000, 2090, 2000), 0);
+  assert.equal(scrollTurn(1950, 2090, 2000), wheelTurn(50, 0, 800), 'only the part inside the page counts');
 });

@@ -1,5 +1,6 @@
-// The teapot first, the book when asked for: it starts closed, opens beside the pot on wide screens (a disclosure)
-// and as a modal sheet on narrow ones, and closing it never loses the page, the mark or the drawing.
+// The teapot first, the book when asked for: it starts closed, opens from Add stickers into the reading column beside
+// the pot on wide screens (a disclosure) and as a modal sheet on narrow ones, and closing it never loses the page,
+// the mark or the drawing.
 import { expect, type Page } from '@playwright/test';
 import { account, api, focusIsInside, makeAdmin, openBook, opener, ready, register, seed, stroke, strokes, test } from './fixtures';
 
@@ -12,12 +13,17 @@ const potWidth = (page: Page) => page.locator('.stage').getAttribute('data-pot')
 const still = async (page: Page) => { await expect(page.locator('.stage[data-moving], .stage[data-turning]')).toHaveCount(0); await page.waitForTimeout(250); await expect(page.locator('.stage[data-moving]')).toHaveCount(0); };
 
 for (const [width, height] of [[1440, 900], [1100, 700], [820, 1180], [390, 844], [320, 568]] as const)
-  test(`at ${width}×${height} the book starts closed, its opener in the first view beside the pot and the three teas`, async ({ page }) => {
+  test(`at ${width}×${height} the book starts closed, Add stickers beside the pot and the three teas in reading order`, async ({ page }) => {
     await seed(2); // community marks: their ink is only asked for once the book is open
     const inks: string[] = []; page.on('request', (r) => { if (r.url().includes('/api/graffiti/ink')) inks.push(r.url()); });
     await page.setViewportSize({ width, height }); await ready(page);
+    const teas = [/^tea timer/i, /^join the line/i, /^the first five/i].map((name) => page.getByRole('button', { name }));
+    // The entry, the set, Add stickers, then the teas. All in the first view, except on the smallest phone, where the
+    // page scrolls in that same order.
+    expect(await page.evaluate(() => { const at = (s: string) => document.querySelector(s)!; const before = (a: string, b: string) => Boolean(at(a).compareDocumentPosition(at(b)) & Node.DOCUMENT_POSITION_FOLLOWING); return before('.entry', '.scene') && before('.scene', '.stickers-open') && before('.stickers-open', '.hotspots'); })).toBe(true);
+    if (height < 600) await teas[2].scrollIntoViewIfNeeded();
     await expect(opener(page)).toBeInViewport(); await expect(opener(page)).toHaveAttribute('aria-expanded', 'false');
-    for (const name of [/^tea timer/i, /^join the line/i, /^the first five/i]) await expect(page.getByRole('button', { name })).toBeInViewport();
+    for (const tea of teas) await expect(tea).toBeInViewport();
     await expect(book(page)).toBeHidden();
     // Nothing of the book is in the layout or the keyboard's way, and nothing of it is fetched.
     expect(await page.evaluate(() => [...document.querySelectorAll<HTMLElement>('.book button, .book a, .book summary')].filter((n) => n.offsetWidth > 0 && !n.closest('[inert]')).length)).toBe(0);
@@ -28,7 +34,7 @@ for (const [width, height] of [[1440, 900], [1100, 700], [820, 1180], [390, 844]
   });
 
 for (const [width, height] of [[1440, 900], [1100, 700]] as const)
-  test(`at ${width}×${height} the book opens beside the pot, clear of the pot, the cup and every tea control`, async ({ page }) => {
+  test(`at ${width}×${height} the book opens in the reading column, clear of the pot, the cup and every tea control`, async ({ page }) => {
     await page.setViewportSize({ width, height }); await ready(page); await still(page);
     const closed = await pins(page), size = await potWidth(page);
     await opener(page).focus(); await page.keyboard.press('Enter');
@@ -38,14 +44,16 @@ for (const [width, height] of [[1440, 900], [1100, 700]] as const)
     const panel = await box(page, '.book');
     expect(panel.width).toBeGreaterThanOrEqual(Math.min(360, 0.4 * width) - 1); expect(panel.width).toBeLessThanOrEqual(Math.max(480, 0.4 * width) + 1);
     expect(panel.width).toBeLessThanOrEqual(0.4 * width + 1);
-    // The set slides beside it at the same size.
+    // It takes the entry's place at the left; the set stays exactly where it was, at the same size.
     const open = await pins(page);
-    expect(Math.abs(await potWidth(page) - size) / size, `the pot was ${size}px wide`).toBeLessThanOrEqual(0.03); // the same camera; off-centre perspective shows a little more of its side
-    for (const pin of open) expect(pin.x).toBeLessThan(panel.left);
+    expect(Math.abs(await potWidth(page) - size) / size, `the pot was ${size}px wide`).toBeLessThanOrEqual(0.03);
+    for (const pin of open) expect(pin.x).toBeGreaterThan(panel.right);
+    open.forEach((p, i) => { expect(Math.abs(p.x - closed[i].x)).toBeLessThanOrEqual(2); expect(Math.abs(p.y - closed[i].y)).toBeLessThanOrEqual(2); });
+    const sticker = await box(page, '.stickers-open'); expect(sticker.left).toBeGreaterThanOrEqual(panel.right);
     for (const name of [/^tea timer/i, /^join the line/i, /^the first five/i]) {
       const button = page.getByRole('button', { name }), hit = await button.evaluate((node) => { const r = node.getBoundingClientRect(); return document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)?.closest('button') === node; });
       expect(hit, `${name} is what the pointer hits`).toBe(true);
-      expect((await button.boundingBox())!.x + (await button.boundingBox())!.width).toBeLessThanOrEqual(panel.left);
+      expect((await button.boundingBox())!.x).toBeGreaterThanOrEqual(panel.right);
     }
     await expect(page.getByRole('button', { name: 'Draw' })).toBeVisible(); await expect(closeBook(page)).toBeVisible();
     // Tab goes on into the book; Escape inside it closes it and gives the focus back to the opener.
@@ -146,7 +154,7 @@ test('with the book closed, ink missing from the pot is told beside it and Try a
   await context.close(); await member.close();
 });
 
-test('a resize across the breakpoint turns the sheet into the side panel and back', async ({ page }) => {
+test('a resize across the breakpoint turns the sheet into the reading column and back', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 }); await ready(page); await openBook(page);
   await expect(book(page)).toHaveAttribute('aria-modal', 'true');
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -168,7 +176,7 @@ test('without WebGL the book still opens and closes, and the three teas still wo
   await ready(page, 'failed');
   await openBook(page); await expect(page.locator('.piece').first()).toBeVisible();
   const panel = await box(page, '.book'), row = await box(page, '.hotspots');
-  expect(row.right).toBeLessThanOrEqual(panel.left);
+  expect(row.left).toBeGreaterThanOrEqual(panel.right);
   await closeBook(page).click(); await expect(book(page)).toBeHidden();
   await context.close();
 });

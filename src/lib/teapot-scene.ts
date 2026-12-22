@@ -33,6 +33,23 @@ export type TeapotScene = {
 };
 
 const FOV = 24;
+// A fine, light ceramic grain in the glaze: colour and sheen speckle a little, on the clay's own coordinates, so it
+// turns with the pot. Procedural, so it costs no download.
+const GRAIN = `
+float grainHash(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
+float grainNoise(vec3 x) {
+  vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(mix(grainHash(i), grainHash(i + vec3(1, 0, 0)), f.x), mix(grainHash(i + vec3(0, 1, 0)), grainHash(i + vec3(1, 1, 0)), f.x), f.y),
+    mix(mix(grainHash(i + vec3(0, 0, 1)), grainHash(i + vec3(1, 0, 1)), f.x), mix(grainHash(i + vec3(0, 1, 1)), grainHash(i + vec3(1, 1, 1)), f.x), f.y), f.z);
+}`;
+function addGrain(material: THREE.MeshStandardMaterial) {
+  material.onBeforeCompile = (shader) => {
+    shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vGrain;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvGrain = position;');
+    shader.fragmentShader = shader.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vGrain;${GRAIN}`)
+      .replace('#include <color_fragment>', '#include <color_fragment>\nfloat grain = grainNoise(vGrain * 96.0) * 0.55 + grainNoise(vGrain * 21.0) * 0.45;\ndiffuseColor.rgb *= 0.93 + 0.12 * grain;')
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = clamp(roughnessFactor + (grain - 0.5) * 0.16, 0.0, 1.0);');
+  };
+}
 const partOf = (object: THREE.Object3D): Part => {
   for (let node: THREE.Object3D | null = object; node; node = node.parent) {
     if (node.name.startsWith('Spout') || node.name.startsWith('HitSpout')) return 'spout';
@@ -94,6 +111,7 @@ export async function createTeapotScene(canvas: HTMLCanvasElement, onRender: (se
     object.castShadow = true; object.receiveShadow = true;
     // Each part gets its own material copies, so a hover can light up one part only.
     object.material = (object.material as THREE.MeshStandardMaterial).clone();
+    if (!object.name.endsWith('Tea')) addGrain(object.material as THREE.MeshStandardMaterial);
     if (!object.name.endsWith('Tea')) glow.get(partOf(object))!.push(object.material as THREE.MeshStandardMaterial); // lit tea reads as the wrong drink
   });
   scene.add(model);
@@ -141,7 +159,7 @@ export async function createTeapotScene(canvas: HTMLCanvasElement, onRender: (se
   const outlines: Record<Part, [number[], () => THREE.Matrix4]> = { spout: [spoutPoints, () => spout.matrixWorld], body: [lidPoints, () => lid.matrixWorld], cup: [cupPoints, () => cup.matrixWorld] };
 
   // Landscape screens set the cup beside the pot; tall screens bring it forward, so the set stays large.
-  const CUP_AT = { wide: cup.position.clone(), tall: new THREE.Vector3(1.7, 0, 2.2) };
+  const CUP_AT = { wide: cup.position.clone(), tall: new THREE.Vector3(2.0, 0, 2.4) }; // scripts/build-teapot.mjs checks both clear the pot
   let windowNow: Window | null = null, windowFrom: Window | null = null, windowTo: Window | null = null, insetsTo: Insets | null = null;
   let shift: LidState = { t: 1, v: 0 }; // progress from windowFrom to windowTo when the free area changes (a panel opens or closes)
   let reduced = false, lastSize = { width: 0, height: 0 };
@@ -233,7 +251,7 @@ export async function createTeapotScene(canvas: HTMLCanvasElement, onRender: (se
     anchors() {
       const parts = {} as Record<Part, Anchor>;
       // The cup's spot is the right-hand edge of its rim as seen from the camera, clear of the tea.
-      anchorPoints.cup.position.set(0, rimHeight, 0).addScaledVector(right, 0.64);
+      anchorPoints.cup.position.set(0, rimHeight, 0).addScaledVector(right, 0.62);
       cup.updateMatrixWorld(true);
       const outline = (points: number[], matrix: THREE.Matrix4, box: Box) => {
         const p = new THREE.Vector3();
@@ -252,7 +270,7 @@ export async function createTeapotScene(canvas: HTMLCanvasElement, onRender: (se
         const hidden = !!first && partOf(first.object) !== part && first.distance < camera.position.distanceTo(world) - 0.05;
         const at = project(world), [points, matrix] = outlines[part];
         // The cup can also be labelled from the front of its foot, for when the floor is free below it rather than beside.
-        const spots = part === 'cup' ? [at, project(new THREE.Vector3(0, 0.03, 0).addScaledVector(new THREE.Vector3(view.x, 0, view.z).normalize(), 0.34).applyMatrix4(cup.matrixWorld))] : [at];
+        const spots = part === 'cup' ? [at, project(new THREE.Vector3(0, 0.03, 0).addScaledVector(new THREE.Vector3(view.x, 0, view.z).normalize(), 0.31).applyMatrix4(cup.matrixWorld))] : [at];
         parts[part] = { ...at, spots, box: outline(points, matrix(), { left: at.x, top: at.y, right: at.x, bottom: at.y }), hidden };
       }
       const pot = outline(lidPoints, lid.matrixWorld, outline(bodyPoints, teapot.matrixWorld, empty()));
@@ -265,7 +283,7 @@ export async function createTeapotScene(canvas: HTMLCanvasElement, onRender: (se
       camera.aspect = width / height; camera.updateProjectionMatrix();
       const tanV = Math.tan((FOV * Math.PI) / 360), tanH = tanV * camera.aspect;
       const windowOf = (i: Insets): Window => ({ left: -tanH * (1 - (2 * i.left) / width), right: tanH * (1 - (2 * i.right) / width), bottom: -tanV * (1 - (2 * i.bottom) / height), top: tanV * (1 - (2 * i.top) / height) });
-      const cupFor = (i: Insets) => ((width - i.left - i.right) / (height - i.top - i.bottom) < 1.2 ? CUP_AT.tall : CUP_AT.wide);
+      const cupFor = (i: Insets) => ((width - i.left - i.right) / (height - i.top - i.bottom) < 1.4 ? CUP_AT.tall : CUP_AT.wide);
       // Where the type can leave room in more than one way (above and below, or beside), frame each and keep the
       // arrangement that shows the sculpture largest: the smallest camera distance.
       const list = Array.isArray(candidates) ? candidates : [candidates];

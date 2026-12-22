@@ -8,6 +8,12 @@ export function wheelTurn(deltaY: number, deltaMode: number, pageHeight: number)
   const pixels = deltaMode === 1 ? deltaY * 16 : deltaMode === 2 ? deltaY * pageHeight : deltaY;
   return pixels * RADIANS_PER_PIXEL;
 }
+// The page's own scroll as a turn, where the page scrolls: the distance actually scrolled, so up undoes down exactly.
+// A rubber-band overscroll beyond either end of the page is not a scroll and turns nothing.
+export function scrollTurn(from: number, to: number, max: number): number {
+  const inside = (y: number) => Math.min(max, Math.max(0, y));
+  return wheelTurn(inside(to) - inside(from), 0, 0);
+}
 // Direct manipulation: dragging across the full width turns it half way round.
 export function dragTurn(dx: number, width: number): number {
   return width > 0 ? (dx / width) * Math.PI : 0;

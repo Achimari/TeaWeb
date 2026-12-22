@@ -1,46 +1,43 @@
 'use client';
-import { useEffect, useImperativeHandle, useRef, useState, useSyncExternalStore, type Ref } from 'react';
-import { approach, coast, dragTurn, keyTurn, releaseVelocity, wheelTurn } from '@/lib/rotation';
+import { useEffect, useImperativeHandle, useRef, useState, useSyncExternalStore, type ReactNode, type Ref } from 'react';
+import { approach, coast, dragTurn, keyTurn, releaseVelocity, scrollTurn, wheelTurn } from '@/lib/rotation';
 import { placeCallout, type Rect } from '@/lib/callouts';
 import { FLIGHT_SLICES, flyMark } from '@/lib/transfer';
 import type { Insets, Part, TeapotScene } from '@/lib/teapot-scene';
 import type { Mark } from '@/lib/teapot-art';
 
 const reducedQuery = '(prefers-reduced-motion: reduce)';
-function subscribeReduced(onChange: () => void) {
-  const media = window.matchMedia(reducedQuery);
+const subscribeTo = (query: string) => (onChange: () => void) => {
+  const media = window.matchMedia(query);
   media.addEventListener('change', onChange);
   return () => media.removeEventListener('change', onChange);
-}
-// Room the wall label, the bar and anything open beside the set keep clear of the object, measured from what is
-// rendered so large text or zoom never lets them overlap. Wide, the set has one region of one width whether or not
-// the book (or a tea panel in its place) is open beside it: centred on the floor while nothing is, to the left of
-// whatever is, so opening the book only slides the set and never changes its size. Narrow, the set has a screen of
-// its own, and an open sheet claims the lower part, so the set glides into the space that is left.
+};
+const subscribeReduced = subscribeTo(reducedQuery);
+// The set has a field of its own in the page's grid: the wide screens' right-hand tracks, or its own block between
+// the dictionary entry and the sticker action on narrower ones. Nothing opens over it on wide screens (the book and
+// the tea panels take the reading column to its left), so the camera's frame changes only with the field's size and
+// the lid; stacked, an open tea panel's sheet claims the bottom of the screen and the set glides above it.
+// Insets are measured on the scene itself, from what is rendered, so large text or zoom never lets anything overlap.
 const CAPTION_ROOM = 44; // above the lid, for its caption
 const sheetHeight = (height: number) => Math.min(25 * 16, 0.55 * height) + 12; // matches .panel when stacked
 export const WIDE = '(min-width: 1100px)'; // matches the same query in globals.css
-// What opens beside the set, and the floor's edge beside it: --side and --edge in globals.css.
-function sideRoom(width: number) {
-  const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
-  return Math.min(Math.max(22.5 * rem, 0.33 * width), 30 * rem, 0.4 * width) + Math.min(Math.max(rem, 0.024 * width), 2 * rem);
-}
-export type Layout = { sheet: boolean; side: boolean };
-function insetsFor(stage: HTMLElement, { sheet, side }: Layout): Insets {
-  const box = stage.getBoundingClientRect(), wide = window.matchMedia(WIDE).matches;
-  let left = 20, right = 20;
-  if (wide) {
-    const beside = [...document.querySelectorAll('.book:not([data-closed]), .panel:not([aria-modal="true"])')].map((n) => box.right - n.getBoundingClientRect().left).filter((w) => w > 0 && w < box.width);
-    const reserve = Math.max(sideRoom(box.width), ...beside) + 24, margin = 40;
-    if (side) { left = margin; right = reserve; } else left = right = (margin + reserve) / 2;
-  }
-  const say = (selector: string) => [...document.querySelectorAll(selector)].map((n) => n.getBoundingClientRect()).filter((r) => r.width > 0 && r.right > box.left + left && r.left < box.right - right);
-  const top = Math.max(box.top, ...say('.band-top :is(.say, .book-open), .topbar').map((r) => r.bottom).filter((y) => y < box.top + box.height / 2)) - box.top; // tilts included
+export const PHONE = '(max-width: 699px)'; // the tea actions sit in a row under the set instead of beside its parts
+const subscribePhone = subscribeTo(PHONE);
+export type Layout = { sheet: boolean };
+function insetsFor(scene: HTMLElement, { sheet }: Layout): Insets | Insets[] {
+  const box = scene.getBoundingClientRect(), wide = window.matchMedia(WIDE).matches, floating = !window.matchMedia(PHONE).matches;
   // Stacked, a sheet covers the bottom of the screen and the stage is scrolled to the top of it: the set keeps to the
-  // part of the stage that stays above the sheet. (Measured for where the stage will be, not where it is mid-scroll.)
-  if (sheet && !wide) return { top: top + 8, right: 16, bottom: Math.max(16, box.height - (window.innerHeight - sheetHeight(window.innerHeight))) + 16, left: 16 };
-  const bottom = box.bottom - Math.min(box.bottom, ...say('.band-bottom .say').map((r) => r.top));
-  return { top: top + CAPTION_ROOM, right, bottom: bottom + 12, left };
+  // part of the scene that stays above the sheet. (Measured for where the stage will be, not where it is mid-scroll.)
+  if (sheet && !wide) return { top: floating ? CAPTION_ROOM : 12, right: 16, bottom: Math.max(16, box.height - (window.innerHeight - sheetHeight(window.innerHeight))) + 16, left: 16 };
+  // Wide, the scene runs on past the stage to the screen's right and bottom edges, so the floor and its shadows are
+  // never cut; the set itself keeps to the stage.
+  const field = scene.closest('.stage')!.getBoundingClientRect(), over = (by: number) => Math.max(0, Math.round(by));
+  const base = { top: floating ? CAPTION_ROOM : 12, right: over(box.right - field.right) + (wide ? 24 : 16), bottom: over(box.bottom - field.bottom) + 12, left: wide ? 24 : 16 };
+  // Wide, Add stickers stands at the field's lower left, beside the pot: the set keeps clear of it either by standing
+  // above it or beside it, whichever frames the set larger.
+  const sticker = wide ? scene.closest('.stage')!.querySelector('.stickers')?.getBoundingClientRect() : undefined;
+  if (!sticker?.width || sticker.top >= box.bottom || sticker.right <= box.left) return base;
+  return [{ ...base, bottom: Math.max(base.bottom, box.bottom - sticker.top + 16) }, { ...base, left: Math.max(base.left, sticker.right - box.left + 16) }];
 }
 const PARTS: { part: Part; label: string }[] = [
   { part: 'spout', label: 'Tea timer' },
@@ -50,15 +47,20 @@ const PARTS: { part: Part; label: string }[] = [
 // The resting view: on wide screens a near-profile with the spout to the right; on phones the spout turns toward
 // the viewer, which makes the pot narrower and so larger in a narrow frame.
 const homeYaw = () => (window.innerWidth < 700 ? -0.45 : 0.3);
+// public/still/teapot.webp, rendered from the same model by scripts/build-still.mjs.
+const STILL = { width: 810, height: 463 };
 
 // What the book asks of the pot. transfer() flies a just-saved mark from its preview to its place and says whether
 // there was anything to see: false means the pot is off screen (a phone), and the decal simply appears there.
 export type PotHandle = { transfer(id: string, slot: string, preview: HTMLCanvasElement | null): boolean; show(id: string, slot: string): void };
-// active: the tea panel that is open (its part lit, the pot's lid up for the line); side: anything open beside the set.
-type Props = { ref: Ref<PotHandle>; onOpen: (part: Part, trigger: HTMLElement) => void; active: Part | null; side: boolean; badges: Partial<Record<Part, string>>; marks: Mark[]; inert: boolean; onFlat: (flat: boolean) => void };
+// active: the tea panel that is open (its part lit, the pot's lid up for the line). children: what stands beside the
+// set and opens from it (Add stickers, the book, the tea panels), in reading order between the set and its parts.
+// inert rests the set and its parts only; whatever is passed in looks after its own.
+type Props = { ref: Ref<PotHandle>; onOpen: (part: Part, trigger: HTMLElement) => void; active: Part | null; badges: Partial<Record<Part, string>>; marks: Mark[]; inert: boolean; onFlat: (flat: boolean) => void; children?: ReactNode };
 
-export default function TeapotStage({ ref, onOpen, active, side, badges, marks, inert, onFlat }: Props) {
+export default function TeapotStage({ ref, onOpen, active, badges, marks, inert, onFlat, children }: Props) {
   const reduced = useSyncExternalStore(subscribeReduced, () => window.matchMedia(reducedQuery).matches, () => false);
+  const phone = useSyncExternalStore(subscribePhone, () => window.matchMedia(PHONE).matches, () => false);
   const [status, setStatus] = useState<'loading' | 'ready' | 'failed'>('loading');
   useEffect(() => { onFlat(status === 'failed'); }, [status, onFlat]);
   const [hover, setHover] = useState<Part | null>(null);
@@ -74,7 +76,7 @@ export default function TeapotStage({ ref, onOpen, active, side, badges, marks, 
   const coasting = useRef(0);
   const turnTicket = useRef(0);
   const focused = useRef<Part | null>(null);
-  const layout = useRef<Layout>({ sheet: false, side: false });
+  const layout = useRef<Layout>({ sheet: false });
 
   // Callouts are placed once the scene is still: after a turn ends, and after the lid and the framing finish
   // gliding when a panel opens or closes. Each sits within a short hairline of its part (src/lib/callouts.ts), on
@@ -82,10 +84,12 @@ export default function TeapotStage({ ref, onOpen, active, side, badges, marks, 
   // other callouts, the open book and any panel beside the set. The layout is a pure function of what is on screen, with no memory of earlier placements,
   // so the same pot, angle and viewport always give the same callouts. A callout whose part is behind the pot dims.
   const placeLabels = useRef(() => {
+    // On phones the three are a row of plain buttons under the set: nothing to place.
+    if (window.matchMedia(PHONE).matches) { for (const { part } of PARTS) { const label = labels.current[part]; if (label) label.style.transform = ''; } return; }
     const found = scene.current?.anchors(); if (!found) return;
     const { parts, pot, cup } = found, placed: Rect[] = [], origin = stage.current!.getBoundingClientRect();
     const grow = (b: Rect, by: number): Rect => ({ left: b.left - by, top: b.top - by, right: b.right + by, bottom: b.bottom + by });
-    const around = [...document.querySelectorAll('.say, .book-open, .topbar, .book:not([data-closed]):not([aria-modal="true"]), .panel:not([aria-modal="true"])')].map((node) => node.getBoundingClientRect()).filter((r) => r.width > 0).map((r) => {
+    const around = [...document.querySelectorAll('.entry > *, .stickers > *, .masthead, .book:not([data-closed]):not([aria-modal="true"]), .panel:not([aria-modal="true"])')].map((node) => node.getBoundingClientRect()).filter((r) => r.width > 0).map((r) => {
       // the callouts are placed in the stage's own coordinates, wherever the page is scrolled
       return grow({ left: r.left - origin.left, top: r.top - origin.top, right: r.right - origin.left, bottom: r.bottom - origin.top }, 8);
     });
@@ -126,6 +130,7 @@ export default function TeapotStage({ ref, onOpen, active, side, badges, marks, 
     // While the lid or the framing glides, the callouts step aside (like during a turn) and come back placed for
     // the settled scene, so a transition can't leave them anywhere but where the still scene puts them.
     import('@/lib/teapot-scene').then(({ createTeapotScene }) => createTeapotScene(node, (settled) => {
+      stage.current?.setAttribute('data-yaw', yaw.current.toFixed(4)); // the turn as drawn, for the e2e checks
       if (!settled) { stage.current?.setAttribute('data-moving', 'true'); return; }
       stage.current?.removeAttribute('data-moving');
       if (scene.current) stage.current?.setAttribute('data-gpu', scene.current.resources()); // e2e/book.spec.ts watches it for leaks
@@ -135,9 +140,9 @@ export default function TeapotStage({ ref, onOpen, active, side, badges, marks, 
       if (cancelled) { created.dispose(); return; }
       scene.current = created; yaw.current = target.current = homeYaw(); created.setYaw(yaw.current);
       created.setReducedMotion(window.matchMedia(reducedQuery).matches);
-      observer = new ResizeObserver(() => { settleFlight(); created.resize(insetsFor(stage.current!, layout.current)); }); observer.observe(node);
+      observer = new ResizeObserver(() => { settleFlight(); created.resize(insetsFor(canvas.current!, layout.current)); }); observer.observe(node);
       words = new ResizeObserver(() => placeLabels.current()); for (const { part } of PARTS) words.observe(labels.current[part]!); // the visitor's text size, or a font, changed the callouts
-      document.fonts?.ready.then(() => { if (!cancelled) created.resize(insetsFor(stage.current!, layout.current)); }); // the corner type's size settles once its fonts load
+      document.fonts?.ready.then(() => { if (!cancelled) created.resize(insetsFor(canvas.current!, layout.current)); }); // the corner type's size settles once its fonts load
       setStatus('ready');
     }).catch((error) => { console.error('The 3D teapot could not load.', error); if (!cancelled) setStatus('failed'); });
     return () => { cancelled = true; settleFlight(); observer?.disconnect(); words?.disconnect(); node.removeEventListener('webglcontextlost', lost); cancelAnimationFrame(easing.current); cancelAnimationFrame(coasting.current); scene.current?.dispose(); scene.current = null; };
@@ -178,7 +183,7 @@ export default function TeapotStage({ ref, onOpen, active, side, badges, marks, 
     },
     show(id, slot) {
       settleFlight();
-      stage.current?.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'start' });
+      jumpTo(reduced);
       if (!scene.current) return;
       turnToFace(slot);
       if (!reduced) { scene.current.holdArt(id); scene.current.revealArt(id, true); }
@@ -186,16 +191,16 @@ export default function TeapotStage({ ref, onOpen, active, side, badges, marks, 
   }));
 
   const highlighted = hover ?? active;
-  // Opening the pot lifts its lid as the panel appears; closing sets it back along the same path. Anything opening
-  // beside the set slides it over: a mark in the air lands at once rather than fly to where its place was.
+  // Opening the pot lifts its lid as the panel appears; closing sets it back along the same path. A sheet rising over
+  // the set moves it up: a mark in the air lands at once rather than fly to where its place was.
   useEffect(() => {
-    layout.current = { sheet: active !== null, side };
+    layout.current = { sheet: active !== null };
     settleFlight();
     scene.current?.setLidOpen(active === 'body'); // first, so the framing is chosen for where the lid is going
-    if (stage.current) scene.current?.resize(insetsFor(stage.current, layout.current));
-    // Stacked under the book, the pot has its own screen: bring it all into view beside the sheet that opened.
-    if (active && !window.matchMedia(WIDE).matches) stage.current?.scrollIntoView({ behavior: window.matchMedia(reducedQuery).matches ? 'auto' : 'smooth', block: 'start' });
-  }, [active, side, status]);
+    if (canvas.current) scene.current?.resize(insetsFor(canvas.current, layout.current));
+    // Stacked, a tea panel is a sheet over the bottom of the screen: bring the set into view above it.
+    if (active && !window.matchMedia(WIDE).matches) jumpTo(window.matchMedia(reducedQuery).matches);
+  }, [active, status]);
   // Asking for less motion also ends whatever is moving now: the ink is on the pot, and the pot where it was going.
   useEffect(() => {
     scene.current?.setReducedMotion(reduced);
@@ -236,11 +241,20 @@ export default function TeapotStage({ ref, onOpen, active, side, badges, marks, 
     easing.current = requestAnimationFrame(tick);
   }
 
-  // The wheel turns the teapot instead of the page, unless large text has made the page itself scroll.
+  // Scrolling turns the pot, one way down and back the other way up, by one path at a time. Where the page fits the
+  // screen, the wheel or trackpad over the set turns it and the page stays put. Where the page itself scrolls (a
+  // phone, a short window, large text), it scrolls natively and the distance it actually moves turns the pot while
+  // the pot is on screen: so touch, keys and the scrollbar turn it too. Only scrolling the visitor does counts; a
+  // jump to the pot, focus finding its place, or a book or sheet scrolling inside itself never turns it. Pinch and
+  // ctrl-wheel stay the browser's zoom. Reduced motion leaves scrolling as scrolling; drag and the keys still turn it.
+  const scrolls = () => document.documentElement.scrollHeight > window.innerHeight + 1;
+  const lastInput = useRef(-Infinity), jumping = useRef(false), lastY = useRef(0);
+  const turn = useRef(turnTo); useEffect(() => { turn.current = turnTo; }); // the scroll listener stays put; the turn it calls is this render's
+  function jumpTo(instant: boolean) { jumping.current = true; stage.current?.scrollIntoView({ behavior: instant ? 'auto' : 'smooth', block: 'start' }); }
   useEffect(() => {
     const node = stage.current; if (!node) return;
     const onWheel = (event: WheelEvent) => {
-      if (event.ctrlKey || document.documentElement.scrollHeight > window.innerHeight + 1) return;
+      if (event.ctrlKey || scrolls() || (event.target as Element).closest('.book, .panel, .stickers')) return;
       event.preventDefault(); settleFlight();
       const delta = Math.abs(event.deltaX) > Math.abs(event.deltaY) ? event.deltaX : event.deltaY;
       turnTo(target.current + wheelTurn(delta, event.deltaMode, window.innerHeight));
@@ -248,6 +262,30 @@ export default function TeapotStage({ ref, onOpen, active, side, badges, marks, 
     node.addEventListener('wheel', onWheel, { passive: false });
     return () => node.removeEventListener('wheel', onWheel);
   });
+  useEffect(() => {
+    const KEYS = new Set(['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End', ' ']);
+    // The visitor's own scrolling input, wherever it lands; what scrolls inside the book or a panel stays there.
+    const input = (event: Event) => {
+      const target = event.target as Element | null;
+      if (target?.closest?.('.book, .panel')) return;
+      if (event instanceof KeyboardEvent && (!KEYS.has(event.key) || target?.closest?.('input, textarea, select, button, [contenteditable]'))) return;
+      if (event.type === 'pointerdown' && target !== document.documentElement) return; // the page's own scrollbar
+      lastInput.current = performance.now(); jumping.current = false;
+    };
+    const kinds = ['wheel', 'touchstart', 'touchmove', 'keydown', 'pointerdown'] as const;
+    for (const kind of kinds) window.addEventListener(kind, input, { passive: true, capture: true });
+    lastY.current = window.scrollY;
+    const onScroll = () => {
+      const y = window.scrollY, from = lastY.current, now = performance.now(); lastY.current = y;
+      if (reduced || jumping.current || now - lastInput.current > 600 || !scene.current) return;
+      lastInput.current = now; // a flick's momentum carries on after the finger lifts: it is still the visitor's scroll
+      const box = canvas.current!.getBoundingClientRect(); if (box.bottom <= 0 || box.top >= window.innerHeight) return;
+      const by = scrollTurn(from, y, document.documentElement.scrollHeight - window.innerHeight); if (!by) return;
+      settleFlight(); turn.current(target.current + by);
+    };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => { for (const kind of kinds) window.removeEventListener(kind, input, { capture: true }); window.removeEventListener('scroll', onScroll); };
+  }, [reduced]);
 
   function onPointerDown(event: React.PointerEvent<HTMLCanvasElement>) {
     if (event.button !== 0) return;
@@ -296,17 +334,21 @@ export default function TeapotStage({ ref, onOpen, active, side, badges, marks, 
     turnTo(step === 'reset' ? Math.round((target.current - homeYaw()) / (Math.PI * 2)) * Math.PI * 2 + homeYaw() : target.current + step);
   }
 
-  return <div ref={stage} id="pot" className="stage" data-status={status} inert={inert}>
-    <div className="turntable" onKeyDown={onKeyDown}
+  const floating = status === 'ready' && !phone;
+  return <div ref={stage} id="pot" className="stage" data-status={status}>
+    <div className="turntable" onKeyDown={onKeyDown} inert={inert}
       {...(status !== 'failed' && { 'tabIndex': 0, 'role': 'group', 'aria-roledescription': '3D object', 'aria-label': 'Teapot and cup. Left and right arrow keys turn the teapot; Home faces it forward.' })}>
+      {!phone && <svg className="pencil" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden><path d="M 9 62 A 45 40 0 0 1 58 9"/><path d="M 71 11 A 45 40 0 0 1 93 30"/><path d="M 24 93 A 45 40 0 0 1 8 74"/></svg>}
       <canvas ref={canvas} className="scene" aria-hidden onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={() => { press.current = null; endTurn(); }} onPointerLeave={() => { if (!press.current) setHover(null); }}
         data-hover={hover !== null}/>
+      {/* A still of the same pot and cup, while the scene loads and wherever it can't run. Decoration: the buttons
+          below carry the meaning. */}
+      {/* eslint-disable-next-line @next/next/no-img-element -- a small pre-encoded WebP; the optimiser would only add a request hop */}
+      {status !== 'ready' && <img className="still" src="/still/teapot.webp" alt="" width={STILL.width} height={STILL.height} decoding="async" fetchPriority="high"/>}
+      {status === 'failed' && <p className="stage-note">This device can’t turn the teapot, so its three parts are buttons here.</p>}
     </div>
-    {/* A still of the same pot and cup, while the scene loads and wherever it can't run. Decoration: the buttons below
-        carry the meaning. */}
-    {/* eslint-disable-next-line @next/next/no-img-element -- a 15 kB pre-encoded WebP; the optimiser would only add a request hop */}
-    {status !== 'ready' && <img className="still" src="/still/teapot.webp" alt="" width={709} height={437} decoding="async" fetchPriority="high"/>}
-    <ul className="hotspots" data-floating={status === 'ready'} aria-label="Parts of the teapot">
+    {children}
+    <ul className="hotspots" data-floating={floating} aria-label="Parts of the teapot" inert={inert}>
       {PARTS.map(({ part, label }) => <li key={part}>
         <span ref={(node) => { pins.current[part] = node; }} className="hotspot-pin" data-active={highlighted === part} aria-hidden/>
         <button ref={(node) => { labels.current[part] = node; }} type="button" className={`hotspot hotspot-${part}`} data-active={highlighted === part}
@@ -317,6 +359,5 @@ export default function TeapotStage({ ref, onOpen, active, side, badges, marks, 
         </button>
       </li>)}
     </ul>
-    {status === 'failed' && <p className="stage-note">This device can’t turn the teapot, so its three parts are buttons here.</p>}
   </div>;
 }

@@ -21,7 +21,7 @@ async function guest(browser: Browser, width = 1440, height = 900) {
 async function join(page: Page, name: string) {
   await page.getByRole('button', { name: /^join the line/i }).first().click();
   await page.locator('#display-name').fill(name);
-  await page.getByRole('button', { name: /^join the line$/i }).last().click();
+  await page.getByRole('dialog').getByRole('button', { name: /^join the line$/i }).click();
   await expect(page.locator('.roster li.mine')).toBeVisible();
   await page.keyboard.press('Escape');
 }

@@ -27,59 +27,68 @@ const smoothUnion = (a, b, width) => {
   return Math.min(a, b) - h * h * width * 0.25;
 };
 
-// A single glazed surface removes the overlapping shells that made dark crescents at the roots.
-// The loop is thin and oval; a small smooth union makes each end flow into the body like pulled clay.
-export function unifiedBody(bodyProfile, insideProfile, handlePath, { rimY, teaY }) {
-  const size = 224, halfSpan = 2.15, centreY = 0.76, step = (halfSpan * 2) / size;
-  const world = (i) => (i - size / 2) * step;
-  const worldY = (i) => world(i) + centreY;
-  const outer = radiiAtRows(bodyProfile, size, worldY, step);
-  const inner = radiiAtRows(insideProfile, size, worldY, step);
-  const line = handlePath.getSpacedPoints(180);
-  const near = new Float32Array(size * size), narrow = new Float32Array(size * size), wide = new Float32Array(size * size);
-
+// For every cell of one z = 0 slice, the squared distance to a path lying in that plane and how far along it the
+// nearest point is. A path in the plane means the 3D distance is just hypot(this, z).
+function planarDistances(path, size, world, worldY, box) {
+  const line = path.getSpacedPoints(180), near = new Float32Array(size * size).fill(100), along = new Float32Array(size * size);
   for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
-    const index = y * size + x, px = world(x), py = worldY(y);
-    if (px > -0.68 || px < -2.12 || py < 0.2 || py > 1.36) { near[index] = 100; continue; }
-    let best = Infinity, along = 0;
+    const px = world(x), py = worldY(y);
+    if (px < box.left || px > box.right || py < box.bottom || py > box.top) continue;
+    let best = Infinity, at = 0;
     for (let i = 0; i < line.length - 1; i++) {
       const a = line[i], b = line[i + 1], dx = b.x - a.x, dy = b.y - a.y;
       const t = Math.min(1, Math.max(0, ((px - a.x) * dx + (py - a.y) * dy) / (dx * dx + dy * dy)));
       const d = (px - a.x - t * dx) ** 2 + (py - a.y - t * dy) ** 2;
-      if (d < best) { best = d; along = (i + t) / (line.length - 1); }
+      if (d < best) { best = d; at = (i + t) / (line.length - 1); }
     }
-    near[index] = best;
-    const root = Math.max(0, 1 - Math.min(along, 1 - along) / 0.18);
-    narrow[index] = 0.079 + root * 0.023;
-    wide[index] = 0.108 + root * 0.018;
+    near[y * size + x] = best; along[y * size + x] = at;
   }
+  return { near, along };
+}
 
-  const cubes = new MarchingCubes(size, new THREE.MeshBasicMaterial(), false, false, 350000);
+// A single glazed surface removes the overlapping shells that made dark crescents at the roots. The handle is a
+// flat ribbon (thin in its own plane, broad across it) whose ends flow into the body like pulled clay; the spout's
+// root is filleted into the belly the same way, and its open tube (a separate mesh) carries on from inside the fillet.
+// ribbon(t) gives the ribbon's [half thickness, half breadth] along the handle; spout(t) the spout's radius.
+export function unifiedBody(bodyProfile, insideProfile, { handlePath, ribbon, spoutPath, spout, spoutReach = 0.34 }, { rimY, teaY }) {
+  const size = 256, halfSpan = 2.36, centreY = 0.8, step = (halfSpan * 2) / size;
+  const world = (i) => (i - size / 2) * step;
+  const worldY = (i) => world(i) + centreY;
+  const outer = radiiAtRows(bodyProfile, size, worldY, step);
+  const inner = radiiAtRows(insideProfile, size, worldY, step);
+  const handle = planarDistances(handlePath, size, world, worldY, { left: -2.34, right: -0.6, bottom: 0.2, top: 1.75 });
+  const root = planarDistances(spoutPath, size, world, worldY, { left: 0.7, right: 2.0, bottom: 0.05, top: 1.3 });
+
+  const cubes = new MarchingCubes(size, new THREE.MeshBasicMaterial(), false, false, 420000);
   cubes.isolation = 0;
   for (let z = 0; z < size; z++) {
     const pz = world(z), z2 = pz * pz, zOffset = z * size * size;
     for (let y = 0; y < size; y++) {
-      const py = worldY(y), base = zOffset + y * size;
+      const py = worldY(y), base = zOffset + y * size, row = y * size;
       for (let x = 0; x < size; x++) {
         const px = world(x), radial = Math.hypot(px, pz);
         const outside = Math.max(radial - outer[y], 0.012 - py, py - rimY);
         // Keep the cobalt inner wall behind the separately glazed cream interior. A small gap
         // prevents the two surfaces from fighting for the same pixels when the lid lifts.
         const cavity = Math.max(radial - Math.max(0.05, inner[y] + 0.02), teaY - 0.03 - py);
-        const body = Math.max(outside, -cavity);
-        const handleIndex = y * size + x;
-        let joined = body;
-        if (near[handleIndex] < 1) {
-          const a = narrow[handleIndex], b = wide[handleIndex];
-          const handle = (Math.sqrt(near[handleIndex] / (a * a) + z2 / (b * b)) - 1) * a;
-          joined = smoothUnion(body, handle, 0.105);
+        let joined = Math.max(outside, -cavity);
+        const cell = row + x;
+        if (handle.near[cell] < 1) {
+          const [a, b] = ribbon(handle.along[cell]);
+          joined = smoothUnion(joined, (Math.sqrt(handle.near[cell] / (a * a) + z2 / (b * b)) - 1) * a, 0.12);
+        }
+        // Only the root: a capsule a hair inside the tube, so beyond the fillet the tube's own surface shows. Past
+        // spoutReach it shrinks away steadily rather than stopping, so the field has no seam.
+        if (root.near[cell] < 1) {
+          const t = root.along[cell], fade = Math.max(0, t - spoutReach) * 3;
+          joined = smoothUnion(joined, Math.sqrt(root.near[cell] + z2) - (spout(t) - 0.012) + fade, 0.16);
         }
         cubes.field[base + x] = -joined;
       }
     }
   }
   cubes.update();
-  if (cubes.count / 3 >= 350000) throw new Error('Unified body exceeded its mesh budget');
+  if (cubes.count / 3 >= 420000) throw new Error('Unified body exceeded its mesh budget');
   const position = cubes.geometry.getAttribute('position').array.slice(0, cubes.count * 3);
   const normal = cubes.geometry.getAttribute('normal').array.slice(0, cubes.count * 3);
   const geometry = new THREE.BufferGeometry();

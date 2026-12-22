@@ -50,8 +50,8 @@ export async function register(page: Page, username = newName()) {
 }
 export const makeAdmin = (username: string) => sql(`UPDATE users SET role = 'admin' WHERE username = $1`, [username]);
 export const ART = { v: 1, strokes: [{ ink: 0, nib: 2, points: [0.2, 0.2, 0.5, 0.2, 0.8, 0.5] }, { ink: 1, nib: 1, points: [0.2, 0.2, 0.5, 0.7, 0.2, 0.5] }] };
-// The book starts closed; this opens it (if it isn't already) from its one opener.
-export const opener = (page: Page) => page.getByRole('button', { name: 'Open graffiti book' });
+// The book starts closed; this opens it (if it isn't already) from its one opener, Add stickers.
+export const opener = (page: Page) => page.getByRole('button', { name: 'Add stickers' });
 export async function openBook(page: Page) {
   if (await opener(page).getAttribute('aria-expanded') !== 'true') await opener(page).click(); // its state, not its looks: it fades
   await expect(page.locator('.book')).toBeVisible();

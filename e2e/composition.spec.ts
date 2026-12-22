@@ -88,7 +88,7 @@ for (const [width, height] of [[1440, 900], [390, 844], [320, 568]]) {
 
     test('opening and closing the book gives back the same composition, at the same size while it is open', async ({ page }) => {
       const before = await load(page, width, height);
-      await page.getByRole('button', { name: 'Open graffiti book' }).click(); await expect(page.locator('.book')).toBeVisible();
+      await page.getByRole('button', { name: 'Add stickers' }).click(); await expect(page.locator('.book')).toBeVisible();
       if (width >= 1100) expectSameSize(await settled(page), before, 'with the book open');
       await page.getByRole('button', { name: 'Close graffiti book' }).click(); await expect(page.locator('.book')).toBeHidden();
       expectSame(await settled(page), before, 'after closing the book');

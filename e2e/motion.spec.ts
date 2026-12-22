@@ -86,7 +86,9 @@ test('after several page turns nothing keeps drawing', async ({ browser }) => {
 test('a callout reached while the pot turns can be seen', async ({ browser }) => {
   const { context, page } = await visitor(browser);
   await page.locator('.turntable').focus(); await page.clock.install(); await page.clock.pauseAt(Date.now() + 1000); // the turn can't end
-  await page.keyboard.press('ArrowLeft'); await page.clock.runFor(32); await page.keyboard.press('Tab');
+  await page.keyboard.press('ArrowLeft'); await page.clock.runFor(32);
+  await page.keyboard.press('Tab'); await expect(page.getByRole('button', { name: 'Add stickers' })).toBeFocused(); // the pot, Add stickers, then its parts
+  await page.keyboard.press('Tab');
   await expect(page.locator('.stage')).toHaveAttribute('data-turning', 'true');
   await expect(page.locator('.hotspot-spout')).toBeFocused();
   const opacity = () => page.evaluate(() => { let o = 1; for (let n = document.activeElement; n; n = n.parentElement) o *= Number(getComputedStyle(n).opacity); return o; });

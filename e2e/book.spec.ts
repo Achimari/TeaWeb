@@ -5,7 +5,7 @@ import { ADMIN_KEY, ART, PASSWORD, add, api, lookAfter, marks, newName, openBook
 
 test('the book is in the first HTML, closed, with its first page; without scripts it is simply open', async ({ browser, request }) => {
   const html = await (await request.get('/')).text();
-  expect(html).toMatch(/<section[^>]*id="book"[^>]*data-closed/); expect(html).toContain('Open graffiti book'); expect(html).toContain('class="book-place"'); expect(html).not.toMatch(/<section[^>]*id="book"[^>]*inert/);
+  expect(html).toMatch(/<section[^>]*id="book"[^>]*data-closed/); expect(html).toContain('Add stickers'); expect(html).toContain('class="book-place"'); expect(html).not.toMatch(/<section[^>]*id="book"[^>]*inert/);
   const context = await browser.newContext({ javaScriptEnabled: false }), page = await context.newPage();
   await page.goto('/');
   await expect(page.getByRole('heading', { name: 'The graffiti book' })).toBeVisible();

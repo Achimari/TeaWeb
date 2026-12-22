@@ -3,17 +3,19 @@
 
 export const OPENING_R = 0.5; // inner radius of the body's opening
 export const RIM_OUTER_R = 0.6;
-// The lid's outline as [radius, height], revolved: a skirt that drops inside the opening, a flange that
-// rests on the rim with a hairline gap, and a low dome.
+// The lid's outline as [radius, height], revolved: a skirt that drops inside the opening, then a separate shallow
+// disc whose flange rests on the rim with a hairline gap and overhangs the shoulder, with a softly rounded edge.
 export const LID_PROFILE: [number, number][] = [
   [0, -0.05], [0.3, -0.07], [0.44, -0.08], [0.46, -0.06], [0.465, 0.012],
-  [0.6, 0.014], [0.632, 0.028], [0.62, 0.05], [0.52, 0.115], [0.36, 0.19], [0.18, 0.232], [0, 0.242],
+  [0.7, 0.014], [0.748, 0.03], [0.764, 0.066], [0.748, 0.104], [0.68, 0.136], [0.45, 0.172], [0.2, 0.19], [0, 0.195],
 ];
-export const KNOB_PROFILE: [number, number][] = [[0, 0.232], [0.075, 0.244], [0.12, 0.29], [0.13, 0.35], [0.1, 0.41], [0.05, 0.44], [0, 0.447]];
-// Everything of the handle lies outside this radius and below this height.
-export const HANDLE_REACH = { radius: 0.9, top: -0.06 };
+// A flattened ivory pebble sitting on the disc.
+export const KNOB_PROFILE: [number, number][] = [[0, 0.188], [0.1, 0.194], [0.18, 0.216], [0.228, 0.26], [0.238, 0.31], [0.214, 0.36], [0.155, 0.395], [0.08, 0.412], [0, 0.416]];
+// Everything of the handle lies outside this radius, or below this height. The ribbon rises a little over the
+// shoulder, but only well outside the lid's edge.
+export const HANDLE_REACH = { radius: 0.86, top: 0.1 };
 
-const HINGE = { radius: 0.632, y: 0.02 }; // the far edge of the flange, where a hand would tip it
+const HINGE = { radius: 0.76, y: 0.03 }; // the far edge of the disc, where a hand would tip it
 const LIFT = 0.16; // more than the skirt is deep, so the lid is clear of the rim before it tilts
 const TILT = (58 * Math.PI) / 180; // open far enough to show the tea, not so far that it reads as a loose saucer
 const smooth = (x: number) => { const t = Math.min(1, Math.max(0, x)); return t * t * (3 - 2 * t); };

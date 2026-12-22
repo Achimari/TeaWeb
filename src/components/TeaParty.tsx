@@ -1,6 +1,6 @@
 'use client';
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { BookOpen, X } from 'lucide-react';
+import { StickyNote, X } from 'lucide-react';
 import AccountPanel, { preferredMode, type AccountMode } from './AccountPanel';
 import Book from './Book';
 import TeapotStage, { WIDE, type PotHandle } from './TeapotStage';
@@ -84,7 +84,7 @@ export default function TeaParty({ book }: { book: BookState }) {
   // closes. So does everything behind the book's sheet. The tea panels stay beside a live pot.
   const modal = open === 'account', resting = modal || bookModal;
   const [flat, setFlat] = useState(false); // no 3D on this device: the book says what is on the pot instead of pointing at it
-  // Marks on the pot whose ink didn't come. The open book says so itself; closed, the wall label does, beside the pot.
+  // Marks on the pot whose ink didn't come. The open book says so itself; closed, the note under Add stickers does.
   const faintOnPot = flat || bookShown ? [] : graffiti.book.placements.map((p) => p.id).filter((id) => graffiti.faint.has(id));
   // Focus returns to the part's label after the panel has gone (on phones the labels reappear only then).
   useEffect(() => {
@@ -116,38 +116,38 @@ export default function TeaParty({ book }: { book: BookState }) {
   };
 
   return <main className="tea">
-    {/* A small utility bar: the name, and the one account control. Everything else on the page is the work. */}
-    <header className="topbar" inert={resting}>
-      <h1 className="mark">The Tea Party</h1>
+    {/* A quiet utility masthead: the name, and the one account control. */}
+    <header className="masthead" inert={resting}>
+      <p className="mark">The Tea Party<svg className="slashes" viewBox="0 0 24 12" aria-hidden><path d="M2 11 7 1M9 11l5-10M16 11l5-10"/></svg></p>
       <button type="button" className="account" onClick={(event) => { setReason(''); setMode('sign-in'); resume.current = null; openPart('account', event.currentTarget); }}>{!graffiti.sure ? 'Account' : viewer ? viewer.name : 'Sign in'}</button>
     </header>
-    {/* The installation's wall label: one statement, the one instruction and the book, closed, beside them. The stage
-        measures all of it so the sculpture keeps clear. */}
-    <div className="band band-top label" inert={resting}>
-      <p className="say headline">The pot’s <span className="accent">on.</span></p>
-      <div className="label-row">
-        <p className="say hint">Turn it. Tap the spout, the pot or the cup.</p>
-        <button ref={opener} type="button" className="book-open" aria-expanded={bookShown} aria-controls="book" aria-haspopup={wide ? undefined : 'dialog'}
-          onClick={(event) => (bookShown ? closeBook() : openBook(event.currentTarget))}>
-          <BookOpen size={18} aria-hidden/>Open graffiti book<span className="book-open-count"><span className="sr-only">, </span>{graffiti.book.total} marks</span>
-        </button>
-      </div>
-      {faintOnPot.length > 0 && <p className="say pot-note">{faintOnPot.length === 1 ? 'A mark' : `${faintOnPot.length} marks`} on the teapot didn’t load. <button type="button" className="link inline" onClick={() => { graffiti.retryInk(faintOnPot); opener.current?.focus(); }}>Try again</button></p>}
-    </div>
+    {/* The feature: one dictionary entry, set as real text. The stage measures it so the sculpture keeps clear. */}
+    <article className="entry" aria-labelledby="headword" inert={resting}>
+      <h1 id="headword" className="headword">Tea.</h1>
+      <p className="pron">[tee] noun.</p>
+      <p className="definition">a hot beverage made by infusing the dried crushed leaves of the tea plant in boiling water.<br/>the ultimate comfort drink.</p>
+    </article>
     {/* Without scripts the opener can do nothing, so the book is simply open, in the page's flow. */}
-    <noscript><style>{'.book-open{display:none}.tea .book[data-closed]{display:flex;position:relative;inset:auto;width:auto;max-width:none;margin-top:1rem;opacity:1;translate:none;pointer-events:auto;overflow:visible}'}</style></noscript>
-    <Book graffiti={graffiti} pot={pot} announce={setAnnouncement} askToSignIn={askToSignIn} inert={modal} flat={flat} onShow={showMark} open={bookShown} modal={bookModal} onClose={closeBook} root={bookRoot}/>
-    <TeapotStage ref={pot} onOpen={openPart} active={teaPanel ? open : null} side={bookShown || teaPanel} badges={badges} marks={graffiti.marks} inert={resting} onFlat={setFlat}/>
-    {returnTo && <div className="band band-bottom" inert={resting}>
-      <p className="say return"><button ref={back} type="button" className="button quiet back" onClick={backToMark}>Back to “{returnTo.title}”</button></p>
-    </div>}
-    {open && <section ref={panel} className={`panel panel-${open}`} role="dialog" aria-modal={modal} aria-label={TITLES[open]} tabIndex={-1}>
-      <button type="button" className="close" onClick={close} aria-label={`Close ${TITLES[open].toLowerCase()}`}><X size={18} aria-hidden/></button>
-      {open === 'spout' && <TimerPanel tea={tea}/>}
-      {open === 'body' && <LinePanel tea={tea} announce={setAnnouncement}/>}
-      {open === 'account' && <AccountPanel graffiti={graffiti} reason={reason} mode={mode} announce={setAnnouncement} close={close} signedIn={signedIn} toBook={toBook}/>}
-      {open === 'cup' && <CupPanel timeZone={tea.state?.timeZone ?? 'Europe/Riga'}/>}
-    </section>}
+    <noscript><style>{'.stickers-open{display:none}.tea .book[data-closed]{display:flex;position:relative;inset:auto;width:auto;max-width:none;margin-top:1rem;opacity:1;translate:none;pointer-events:auto;overflow:visible}'}</style></noscript>
+    <TeapotStage ref={pot} onOpen={openPart} active={teaPanel ? open : null} badges={badges} marks={graffiti.marks} inert={resting} onFlat={setFlat}>
+      {/* The way into the book: right beside the pot on wide screens, directly under the set on narrow ones. */}
+      <div className="stickers" inert={resting}>
+        <button ref={opener} type="button" className="stickers-open" aria-expanded={bookShown} aria-controls="book" aria-haspopup={wide ? undefined : 'dialog'}
+          onClick={(event) => (bookShown ? closeBook() : openBook(event.currentTarget))}>
+          <StickyNote size={22} strokeWidth={2.25} aria-hidden/>Add stickers
+        </button>
+        {faintOnPot.length > 0 && <p className="pot-note">{faintOnPot.length === 1 ? 'A mark' : `${faintOnPot.length} marks`} on the teapot didn’t load. <button type="button" className="link inline" onClick={() => { graffiti.retryInk(faintOnPot); opener.current?.focus(); }}>Try again</button></p>}
+        {returnTo && <button ref={back} type="button" className="button quiet back" onClick={backToMark}>Back to “{returnTo.title}”</button>}
+      </div>
+      <Book graffiti={graffiti} pot={pot} announce={setAnnouncement} askToSignIn={askToSignIn} inert={modal} flat={flat} onShow={showMark} open={bookShown} modal={bookModal} onClose={closeBook} root={bookRoot}/>
+      {open && <section ref={panel} className={`panel panel-${open}`} role="dialog" aria-modal={modal} aria-label={TITLES[open]} tabIndex={-1}>
+        <button type="button" className="close" onClick={close} aria-label={`Close ${TITLES[open].toLowerCase()}`}><X size={18} aria-hidden/></button>
+        {open === 'spout' && <TimerPanel tea={tea}/>}
+        {open === 'body' && <LinePanel tea={tea} announce={setAnnouncement}/>}
+        {open === 'account' && <AccountPanel graffiti={graffiti} reason={reason} mode={mode} announce={setAnnouncement} close={close} signedIn={signedIn} toBook={toBook}/>}
+        {open === 'cup' && <CupPanel timeZone={tea.state?.timeZone ?? 'Europe/Riga'}/>}
+      </section>}
+    </TeapotStage>
     <p className="sr-only" role="status" aria-live="polite">{announcement}</p>
     <p className="sr-only" role="status" aria-live="assertive">{timer.status === 'ready' ? 'The pot’s ready.' : ''}</p>
   </main>;

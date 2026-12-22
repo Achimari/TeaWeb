@@ -2,11 +2,18 @@ import type { Metadata, Viewport } from 'next';
 import localFont from 'next/font/local';
 import './globals.css';
 
-// One variable family for every display role (weight 200–800, width 75–100%, optical size 12–96), self-hosted.
-const display = localFont({ src: './fonts/bricolage-grotesque-latin.woff2', variable: '--font-display', weight: '200 800', display: 'swap', adjustFontFallback: 'Arial' });
+// Chakra Petch: strict, upright and chamfered, for the dictionary entry and every label. Self-hosted, Latin.
+const display = localFont({
+  src: [
+    { path: './fonts/chakra-petch-400-latin.woff2', weight: '400' },
+    { path: './fonts/chakra-petch-500-latin.woff2', weight: '500' },
+    { path: './fonts/chakra-petch-700-latin.woff2', weight: '700' },
+  ],
+  variable: '--font-display', display: 'swap', adjustFontFallback: 'Arial',
+});
 
-export const metadata: Metadata = { title: 'The Tea Party', description: 'Spin the pot, put the shared tea timer on, and join today’s line with just a name.' };
-export const viewport: Viewport = { width: 'device-width', initialScale: 1, viewportFit: 'cover', themeColor: '#f3f0ea' };
+export const metadata: Metadata = { title: 'The Tea Party', description: 'Tea. A hot beverage, a sculptural teapot to turn and decorate, one shared tea timer and today’s line.' };
+export const viewport: Viewport = { width: 'device-width', initialScale: 1, viewportFit: 'cover', themeColor: '#f1e8d8' };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return <html lang="en" className={display.variable}><body>{children}</body></html>;

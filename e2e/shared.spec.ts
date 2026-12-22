@@ -21,7 +21,7 @@ test('two devices share one ordered line, and nobody holds two places', async ({
   for (const [d, name] of [[a, `Ada ${RUN}`], [b, `Ben ${RUN}`]] as const) {
     await d.page.getByRole('button', { name: /^join the line/i }).first().click();
     await d.page.locator('#display-name').fill(name);
-    await d.page.getByRole('button', { name: /^join the line$/i }).last().click();
+    await d.page.getByRole('dialog').getByRole('button', { name: /^join the line$/i }).click();
     await expect(d.page.locator('.roster li.mine')).toContainText(name);
   }
   const [sa, sb] = [await state(a.page), await state(b.page)];

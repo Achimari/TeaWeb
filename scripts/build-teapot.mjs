@@ -1,4 +1,5 @@
-// Editable source for public/models/teapot.glb: an abstract, rounded cobalt teapot with a lifting lid, and its cup.
+// Editable source for public/models/teapot.glb: a squat, sculptural cobalt teapot with a separate disc lid, a
+// folded ribbon handle and a tapered hollow spout, and its small flared cup (design/tea-editorial/ceramic-model-sheet.png).
 // Run: node scripts/build-teapot.mjs   (re-run after changing any shape or glaze below)
 //
 // Named nodes are the interaction contract with the page:
@@ -20,22 +21,24 @@ import { unifiedBody } from './unified-body.mjs';
 const TAU = Math.PI * 2;
 
 // ---- Glazes ---------------------------------------------------------------------------------
-// Satin, not gloss: broad soft highlights instead of sharp window reflections.
-const cobalt = new THREE.MeshPhysicalMaterial({ name: 'CobaltGlaze', color: '#2846b0', roughness: 0.46, clearcoat: 0.3, clearcoatRoughness: 0.42 });
+// A satin, slightly dry cobalt: broad soft highlights rather than sharp reflections. The page adds the fine grain.
+const cobalt = new THREE.MeshPhysicalMaterial({ name: 'CobaltGlaze', color: '#2a47b2', roughness: 0.56, clearcoat: 0.16, clearcoatRoughness: 0.5 });
 // The spout is an open tube; its bore must render from inside too.
 const cobaltBore = cobalt.clone(); cobaltBore.name = 'CobaltGlazeBore'; cobaltBore.side = THREE.DoubleSide;
-const cream = new THREE.MeshPhysicalMaterial({ name: 'CreamGlaze', color: '#efe5d1', roughness: 0.5, clearcoat: 0.2, clearcoatRoughness: 0.5 });
-const tea = new THREE.MeshPhysicalMaterial({ name: 'Tea', color: '#5a2c0a', roughness: 0.18, clearcoat: 0.5, envMapIntensity: 0.4 });
+// Warm ivory: the inside of the pot and cup, the lid's underside, the pebble and the spout's lip.
+const cream = new THREE.MeshPhysicalMaterial({ name: 'CreamGlaze', color: '#eee2c8', roughness: 0.6, clearcoat: 0.1, clearcoatRoughness: 0.6 });
+const tea = new THREE.MeshPhysicalMaterial({ name: 'Tea', color: '#8a3c05', roughness: 0.42, clearcoat: 0, envMapIntensity: 0.12 });
 const hit = new THREE.MeshBasicMaterial({ name: 'Hit', transparent: true, opacity: 0 });
 
 // A smooth surface of revolution through [radius, height] points. Normals are averaged across the seam and
-// pointed straight up or down on the axis, so nothing pinches or shows a line.
-function revolve(points, { segments = 160, rows = 72 } = {}) {
+// pointed straight up or down on the axis, so nothing pinches or shows a line. shape(x, y, theta) may push a
+// vertex out or in (the cup's fluting).
+function revolve(points, { segments = 160, rows = 72, shape } = {}) {
   const curve = new THREE.SplineCurve(points.map(([x, y]) => new THREE.Vector2(x, y)));
   const position = [], index = [];
   for (let j = 0; j <= segments; j++) {
     const theta = (j / segments) * TAU;
-    for (let i = 0; i <= rows; i++) { const p = curve.getPointAt(i / rows); position.push(Math.sin(theta) * p.x, p.y, Math.cos(theta) * p.x); }
+    for (let i = 0; i <= rows; i++) { const p = curve.getPointAt(i / rows), r = shape ? shape(p.x, p.y, theta) : p.x; position.push(Math.sin(theta) * r, p.y, Math.cos(theta) * r); }
   }
   for (let j = 0; j < segments; j++) for (let i = 0; i < rows; i++) {
     const a = j * (rows + 1) + i, b = a + rows + 1;
@@ -81,19 +84,18 @@ function sweep(curve, radius, tubular = 120, radial = 40) {
 }
 const mesh = (name, geometry, material) => Object.assign(new THREE.Mesh(geometry, material), { name });
 const marker = (name, x, y, z) => { const node = new THREE.Object3D(); node.name = name; node.position.set(x, y, z); return node; };
+const curve = (points, type = 'centripetal') => new THREE.CatmullRomCurve3(points.map(([x, y]) => new THREE.Vector3(x, y, 0)), false, type);
 
-// ---- Teapot: one full, low, rounded body; base at y = 0, spout toward +x, handle toward −x -------------
+// ---- Teapot: one squat body; base at y = 0, spout toward +x, handle toward −x -------------------------
 const RIM_Y = 1.5;
 const teapot = new THREE.Group(); teapot.name = 'Teapot';
-const BODY = BODY_PROFILE;
-// The outer wall and handle are built together below, after the interior and handle path are defined.
 // The rim turns over into a finished cream interior, down to the tea.
 const TEA_Y = 1.06;
 const INSIDE = [[0.56, RIM_Y], [0.52, RIM_Y - 0.004], [OPENING_R, 1.48], [OPENING_R, 1.43], [0.62, 1.34], [0.86, 1.22], [1.0, TEA_Y + 0.02], [1.04, TEA_Y - 0.06]];
 teapot.add(mesh('BodyInside', revolve(INSIDE, { rows: 40 }), cream));
 teapot.add(mesh('BodyTea', new THREE.CircleGeometry(1.0, 128).rotateX(-Math.PI / 2).translate(0, TEA_Y, 0), tea));
 
-// Lid: a separate assembly seated on the rim with a hairline gap, origin at the rim's centre.
+// Lid: a separate shallow disc seated on the rim with a hairline gap, origin at the rim's centre, and a pebble.
 const lid = new THREE.Group(); lid.name = 'Lid'; lid.position.set(0, RIM_Y, 0);
 // The underside is glazed cream like the inside of the pot, so the open lid looks finished from below.
 const SKIRT = LID_PROFILE.findIndex(([r, y]) => r > 0.45 && y > -0.07);
@@ -103,43 +105,53 @@ lid.add(mesh('LidKnob', revolve(KNOB_PROFILE, { segments: 96, rows: 40 }), cream
 lid.add(marker('KnobTop', 0, KNOB_PROFILE.at(-1)[1], 0));
 teapot.add(lid);
 
-// Spout: one clean tapering curve from low on the belly, ending in a rounded lip just above the rim.
-const spoutPath = new THREE.CatmullRomCurve3([[0.86, 0.46], [1.28, 0.6], [1.56, 0.92], [1.72, 1.28], [1.84, 1.5], [1.92, 1.58]].map(([x, y]) => new THREE.Vector3(x, y, 0)));
-const spoutRadius = (t) => 0.1 + (0.32 - 0.1) * Math.pow(1 - t, 1.5);
+// Spout: a broad root low on the belly, tapering in one clean rise to a small open tip above the rim, finished
+// with an ivory lip. Its root is filleted into the body field below.
+const spoutPath = curve([[0.95, 0.66], [1.4, 0.73], [1.78, 0.95], [2.0, 1.24], [2.13, 1.48], [2.22, 1.66]], 'catmullrom');
+const spoutRadius = (t) => 0.13 + (0.36 - 0.13) * Math.pow(1 - t, 1.3);
 teapot.add(mesh('Spout', sweep(spoutPath, spoutRadius, 96, 40), cobaltBore));
-const lip = mesh('SpoutLip', new THREE.TorusGeometry(spoutRadius(1), 0.022, 20, 72), cobalt);
+const lip = mesh('SpoutLip', new THREE.TorusGeometry(spoutRadius(1) - 0.006, 0.024, 20, 72), cream);
 lip.position.copy(spoutPath.getPointAt(1)); lip.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), spoutPath.getTangentAt(1));
 teapot.add(lip);
 teapot.add(mesh('HitSpout', sweep(spoutPath, (t) => Math.max(0.32, spoutRadius(t) + 0.2), 24, 12), hit));
 // The tube is open at the tip, so a sphere covers the lip itself: the most natural place to click the "nose".
 const tipHit = mesh('HitSpoutTip', new THREE.SphereGeometry(0.4, 16, 12), hit); tipHit.position.copy(spoutPath.getPointAt(1)); teapot.add(tipHit);
 
-// A restrained oval loop, pulled directly out of the body. The body and handle are one surface,
-// so neither root can show an intersection crease or a separate shadow shell.
-const handlePath = new THREE.CatmullRomCurve3([
-  [-0.96, 1.08], [-1.2, 1.09], [-1.47, 1.08], [-1.72, 0.97], [-1.87, 0.75],
-  [-1.79, 0.51], [-1.56, 0.4], [-1.23, 0.41], [-0.96, 0.45],
-].map(([x, y]) => new THREE.Vector3(x, y, 0)), false, 'centripetal');
-const handleRadius = () => 0.126;
-teapot.add(mesh('BodyGlaze', unifiedBody(BODY, INSIDE, handlePath, { rimY: RIM_Y, teaY: TEA_Y }), cobalt));
+// A generous folded ribbon: it leaves the shoulder flat and broad, rises a little over it well outside the lid,
+// loops wide and turns back into the lower belly. Thin in its own plane, broad across it, widest at the turn.
+const handlePath = curve([
+  [-0.84, 1.36], [-1.12, 1.48], [-1.5, 1.55], [-1.88, 1.47], [-2.12, 1.22], [-2.17, 0.94],
+  [-2.05, 0.68], [-1.8, 0.5], [-1.5, 0.44], [-1.22, 0.46],
+]);
+const ribbon = (t) => { const bow = Math.sin(t * Math.PI); return [0.085 + 0.02 * (1 - bow), 0.2 + 0.06 * bow]; };
+teapot.add(mesh('BodyGlaze', unifiedBody(BODY_PROFILE, INSIDE, { handlePath, ribbon, spoutPath, spout: spoutRadius }, { rimY: RIM_Y, teaY: TEA_Y }), cobalt));
 
-// ---- Cup: handleless and round, cream inside, with tea ------------------------------------------
-const cup = new THREE.Group(); cup.name = 'Cup'; cup.position.set(2.6, 0, 1.1);
-const CUP_RIM = 0.755;
-cup.add(mesh('CupGlaze', revolve([[0, 0.01], [0.28, 0.01], [0.33, 0.025], [0.34, 0.07], [0.42, 0.14], [0.56, 0.3], [0.64, 0.5], [0.665, 0.68], [0.655, 0.74], [0.635, CUP_RIM]]), cobalt));
-cup.add(mesh('CupInside', revolve([[0.635, CUP_RIM], [0.612, 0.735], [0.6, 0.56], [0.575, 0.48], [0.5, 0.32], [0.3, 0.19], [0, 0.16]], { rows: 48 }), cream));
-cup.add(mesh('CupTea', new THREE.CircleGeometry(0.574, 96).rotateX(-Math.PI / 2).translate(0, 0.5, 0), tea)); // below the rim, so a cream band shows all round
+// ---- Cup: small, upright and flared, on a fluted foot; ivory inside, open amber tea -------------------------
+const cup = new THREE.Group(); cup.name = 'Cup'; cup.position.set(2.7, 0, 1.45);
+const CUP_RIM = 0.78, FOOT = [0.035, 0.175]; // the fluted band
+const flute = (r, y, theta) => (y < FOOT[0] || y > FOOT[1] || r < 0.25 ? r : r * (1 - 0.035 * Math.sin(((y - FOOT[0]) / (FOOT[1] - FOOT[0])) * Math.PI) * (0.5 - 0.5 * Math.cos(36 * theta))));
+cup.add(mesh('CupGlaze', revolve([[0, 0.012], [0.27, 0.012], [0.296, 0.036], [0.3, 0.11], [0.304, 0.17], [0.33, 0.2], [0.41, 0.31], [0.5, 0.45], [0.58, 0.6], [0.625, 0.72], [0.636, 0.76], [0.624, CUP_RIM]], { segments: 216, rows: 72, shape: flute }), cobalt));
+cup.add(mesh('CupInside', revolve([[0.624, CUP_RIM], [0.6, 0.77], [0.588, 0.72], [0.54, 0.61], [0.47, 0.48], [0.38, 0.35], [0.22, 0.245], [0, 0.23]], { segments: 128, rows: 48 }), cream));
+cup.add(mesh('CupTea', new THREE.CircleGeometry(0.552, 96).rotateX(-Math.PI / 2).translate(0, 0.62, 0), tea)); // open, well below the rim, so the ivory wall shows all round
 cup.add(marker('CupRim', 0, CUP_RIM, 0));
-cup.add(mesh('HitCup', new THREE.CylinderGeometry(0.8, 0.55, 0.95, 24).translate(0, 0.46, 0), hit));
+cup.add(mesh('HitCup', new THREE.CylinderGeometry(0.8, 0.48, 0.98, 24).translate(0, 0.48, 0), hit));
 
-// The handle stays below the lid's moving edge; its roots are buried in the body field.
-const handleTop = Math.max(...handlePath.getSpacedPoints(200).map((p) => p.y + handleRadius()));
-if (handleTop - RIM_Y > HANDLE_REACH.top) throw new Error(`Handle top ${handleTop.toFixed(3)} rises into the lid's path`);
-for (const [name, at, reach] of [['spout', spoutPath, spoutRadius], ['handle', handlePath, handleRadius]]) {
+// The handle stays out of the lid's path: anything of it above HANDLE_REACH.top lies outside HANDLE_REACH.radius.
+for (const [i, p] of handlePath.getSpacedPoints(200).entries()) {
+  const [a] = ribbon(i / 200), r = Math.max(0, Math.abs(p.x) - a);
+  if (p.y + a - RIM_Y > HANDLE_REACH.top && r < HANDLE_REACH.radius) throw new Error(`The handle at (${p.x.toFixed(2)}, ${p.y.toFixed(2)}) rises into the lid's path`);
+}
+// The cup must stay clear of whatever of the pot comes round at its height. far(p, t) is how far from the axis
+// the part reaches there, and how low it hangs.
+const parts = [
+  ['spout', spoutPath, (p, t) => [Math.hypot(p.x, p.z) + spoutRadius(t), p.y - spoutRadius(t)]],
+  ['handle', handlePath, (p, t) => { const [a, b] = ribbon(t); return [Math.hypot(Math.abs(p.x) + a, b), p.y - a]; }],
+];
+for (const [name, at, far] of parts) {
   // Only the parts low enough to meet the cup matter; the spout's tip passes high above it.
-  const far = Math.max(0, ...at.getSpacedPoints(200).map((p, i) => (p.y - reach(i / 200) < CUP_RIM ? Math.hypot(p.x, p.z) + reach(i / 200) : 0)));
-  // The page also sets the cup at (1.7, 0, 2.2) on tall screens (CUP_AT.tall in src/lib/teapot-scene.ts).
-  if (far + 0.665 + 0.05 > Math.min(Math.hypot(cup.position.x, cup.position.z), Math.hypot(1.7, 2.2))) throw new Error(`The cup is close enough for the ${name} to hit it as the pot turns`);
+  const reach = Math.max(0, ...at.getSpacedPoints(200).map((p, i) => { const [r, low] = far(p, i / 200); return low < CUP_RIM ? r : 0; }));
+  // The page also sets the cup at CUP_AT.tall on tall screens (src/lib/teapot-scene.ts).
+  if (reach + 0.64 + 0.05 > Math.min(Math.hypot(cup.position.x, cup.position.z), Math.hypot(2.0, 2.4))) throw new Error(`The cup is close enough for the ${name} to hit it as the pot turns`);
 }
 
 const scene = new THREE.Scene(); scene.add(teapot, cup);
@@ -159,4 +171,5 @@ mkdirSync('public/models', { recursive: true });
 const out = await io.writeBinary(document);
 writeFileSync('public/models/teapot.glb', out);
 let meshes = 0; scene.traverse((o) => { if (o.isMesh) meshes++; });
-console.log(`public/models/teapot.glb ${(out.byteLength / 1024).toFixed(0)} KB, ${meshes} meshes`);
+const triangles = document.getRoot().listMeshes().flatMap((m) => m.listPrimitives()).reduce((sum, p) => sum + p.getIndices().getCount() / 3, 0);
+console.log(`public/models/teapot.glb ${(out.byteLength / 1024).toFixed(0)} KB, ${meshes} meshes, ${triangles} triangles`);
