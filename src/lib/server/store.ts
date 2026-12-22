@@ -4,9 +4,10 @@
 // rollover, and conditional single-statement updates for the timer.
 import type { PrismaClient } from '../../generated/prisma/client.ts';
 import { businessDate, previousDate } from '../day.ts';
-import type { Archive, SharedTimer, Snapshot } from '../tea.ts';
+import type { Archive, LastFive, SharedTimer, Snapshot } from '../tea.ts';
 
 export class LineFullError extends Error { constructor() { super('The line is full for today.'); } }
+export class TimerForbiddenError extends Error { constructor() { super('Only an admin can start the timer.'); } }
 
 type Options = { timeZone: string; capacity: number; now?: () => Date };
 type Rule = { limit: number; windowMs: number };
@@ -55,6 +56,14 @@ export function createTeaStore(db: PrismaClient, { timeZone, capacity, now = () 
       if (await tx.queueEntry.findUnique({ where: { guestKey_businessDate: { guestKey, businessDate: day } }, select: { id: true } })) return;
       if ((await tx.queueEntry.count({ where: { businessDate: day } })) >= capacity) throw new LineFullError();
       await tx.queueEntry.create({ data: { guestKey, displayName, businessDate: day, joinedAt } });
+      // Last five: a join while a timer runs counts for that run, once per guest. The window is [start, deadline),
+      // matching the timer, which is Ready (not running) at its deadline.
+      await tx.$executeRaw`
+        INSERT INTO "timer_run_joins" ("run_version", "guest_key", "display_name", "joined_at")
+        SELECT "version", ${guestKey}, ${displayName}, ${joinedAt} FROM "timer_runs"
+        WHERE "started_at" <= ${joinedAt} AND "deadline" > ${joinedAt} AND "cancelled_at" IS NULL
+        ORDER BY "version" DESC LIMIT 1
+        ON CONFLICT ("run_version", "guest_key") DO NOTHING`;
       await tx.$executeRaw`SELECT pg_notify(${CHANNEL}, 'line')`;
     }, TX);
     return snapshot(guestKey);
@@ -82,28 +91,57 @@ export function createTeaStore(db: PrismaClient, { timeZone, capacity, now = () 
     return { version: row.version, status, label: row.label, durationMs: row.durationMs, startedAt: row.startedAt?.toISOString() ?? null, deadline: row.deadline?.toISOString() ?? null };
   }
 
-  // Starts only when idle or finished. Postgres re-checks the condition after waiting on the row lock,
-  // so of simultaneous starts exactly one updates; the others get the timer that won.
-  async function startTimer(label: string, durationMs: number): Promise<{ started: boolean; timer: SharedTimer }> {
+  // Starts only when idle or finished, and only for an admin: the role is read from the database in the same
+  // transaction, so a role taken away stops working at once. Postgres re-checks the condition after waiting on the
+  // row lock, so of simultaneous starts exactly one updates; the others get the timer that won. The run is recorded
+  // with it, for Last five.
+  async function startTimer(adminId: string | null, label: string, durationMs: number): Promise<{ started: boolean; timer: SharedTimer }> {
     if (!Number.isInteger(durationMs) || durationMs < 1_000 || durationMs > 3_600_000) throw new RangeError('The timer runs from 1 second to 60 minutes.');
     const at = now(), deadline = new Date(at.getTime() + durationMs);
-    const { count } = await db.sharedTimer.updateMany({
-      where: { id: 1, OR: [{ deadline: null }, { deadline: { lte: at } }] },
-      data: { version: { increment: 1 }, label, durationMs, startedAt: at, deadline, updatedAt: at },
-    });
-    if (count) await db.$executeRaw`SELECT pg_notify(${CHANNEL}, 'timer')`;
-    return { started: count === 1, timer: await timer() };
+    const started = await db.$transaction(async (tx) => {
+      if (adminId === null || (await tx.user.findUnique({ where: { id: adminId }, select: { role: true } }))?.role !== 'admin') throw new TimerForbiddenError();
+      const { count } = await tx.sharedTimer.updateMany({
+        where: { id: 1, OR: [{ deadline: null }, { deadline: { lte: at } }] },
+        data: { version: { increment: 1 }, label, durationMs, startedAt: at, deadline, updatedAt: at },
+      });
+      if (!count) return false;
+      const { version } = await tx.sharedTimer.findUniqueOrThrow({ where: { id: 1 }, select: { version: true } });
+      await tx.timerRun.create({ data: { version, label, durationMs, startedAt: at, deadline } });
+      await tx.$executeRaw`SELECT pg_notify(${CHANNEL}, 'timer')`;
+      return true;
+    }, TX);
+    return { started, timer: await timer() };
   }
 
   // Stops only the timer the caller saw: a Stop carrying an older version leaves a newer timer running.
+  // A stop before the deadline cancels the run (it never gets a Last five); clearing a finished one keeps its result.
   async function stopTimer(version: number): Promise<{ stopped: boolean; timer: SharedTimer }> {
     const at = now();
-    const { count } = await db.sharedTimer.updateMany({
-      where: { id: 1, version, deadline: { not: null } },
-      data: { version: { increment: 1 }, label: null, durationMs: null, startedAt: null, deadline: null, updatedAt: at },
+    const stopped = await db.$transaction(async (tx) => {
+      const { count } = await tx.sharedTimer.updateMany({
+        where: { id: 1, version, deadline: { not: null } },
+        data: { version: { increment: 1 }, label: null, durationMs: null, startedAt: null, deadline: null, updatedAt: at },
+      });
+      if (!count) return false;
+      await tx.timerRun.updateMany({ where: { version, deadline: { gt: at } }, data: { cancelledAt: at } });
+      await tx.$executeRaw`SELECT pg_notify(${CHANNEL}, 'timer')`;
+      return true;
+    }, TX);
+    return { stopped, timer: await timer() };
+  }
+
+  // Up to five of the most recent distinct people who joined the line while the most recent finished timer ran,
+  // newest first (ties by insertion order). Names and times only.
+  async function lastFive(): Promise<LastFive> {
+    const run = await db.timerRun.findFirst({
+      where: { cancelledAt: null, deadline: { lte: now() } }, orderBy: [{ deadline: 'desc' }, { version: 'desc' }],
+      select: { version: true, label: true, startedAt: true, deadline: true, joins: { orderBy: [{ joinedAt: 'desc' }, { id: 'desc' }], take: 5, select: { displayName: true, joinedAt: true } } },
     });
-    if (count) await db.$executeRaw`SELECT pg_notify(${CHANNEL}, 'timer')`;
-    return { stopped: count === 1, timer: await timer() };
+    if (!run) return { run: null, entries: [] };
+    return {
+      run: { version: run.version, label: run.label, startedAt: run.startedAt.toISOString(), deadline: run.deadline.toISOString() },
+      entries: run.joins.map((j) => ({ name: j.displayName, joinedAt: j.joinedAt.toISOString() })),
+    };
   }
 
   // A fixed-window counter in the database, so every server process shares one count per key.
@@ -122,6 +160,6 @@ export function createTeaStore(db: PrismaClient, { timeZone, capacity, now = () 
     return (await db.rateLimit.deleteMany({ where: { windowStart: { lt: new Date(now().getTime() - 86_400_000) } } })).count;
   }
 
-  return { rollover, snapshot, join, leave, archive, timer, startTimer, stopTimer, allow, sweep };
+  return { rollover, snapshot, join, leave, archive, timer, startTimer, stopTimer, lastFive, allow, sweep };
 }
 export type TeaStore = ReturnType<typeof createTeaStore>;

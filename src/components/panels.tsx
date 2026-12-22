@@ -6,14 +6,14 @@ import { ChevronLeft, ChevronRight, LoaderCircle, Play, RotateCw } from 'lucide-
 import { PRESETS, durationMs, formatClock } from '@/lib/timer';
 import { FIELD, displayNameSchema } from '@/lib/validation';
 import { rowsThatFit, windowStart } from '@/lib/line';
-import type { Archive } from '@/lib/tea';
+import type { LastFive } from '@/lib/tea';
 import type { Tea } from './useTeaState';
 
 const ordinals = new Intl.PluralRules('en', { type: 'ordinal' });
 const suffix: Record<string, string> = { one: 'st', two: 'nd', few: 'rd', other: 'th' };
 export const ordinal = (n: number) => `${n}${suffix[ordinals.select(n)]}`;
 const clockTime = (iso: string, timeZone: string) => new Date(iso).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit', timeZone });
-const longDate = (date: string) => new Date(`${date}T12:00:00Z`).toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' });
+const dayAndTime = (iso: string, timeZone: string) => new Date(iso).toLocaleString(undefined, { weekday: 'long', hour: 'numeric', minute: '2-digit', timeZone });
 const Loading = ({ children }: { children: string }) => <p className="loading"><LoaderCircle className="spin" size={18} aria-hidden/> {children}</p>;
 const Unavailable = ({ message, id, retry }: { message: string; id?: string; retry?: () => void }) => <div className="unavailable">
   <p id={id} className="form-error" role="alert">{message}</p>
@@ -23,7 +23,8 @@ const Unavailable = ({ message, id, retry }: { message: string; id?: string; ret
 export const cityOf = (timeZone: string) => timeZone.split('/').at(-1)!.replaceAll('_', ' ');
 
 // ---- The shared tea timer ----------------------------------------------------------------------------
-export function TimerPanel({ tea }: { tea: Tea }) {
+// admin: only an admin may start a timer (the server checks again). Everyone sees it, and anyone can stop or clear it.
+export function TimerPanel({ tea, admin }: { tea: Tea; admin: boolean }) {
   const [minutes, setMinutes] = useState('3'), [seconds, setSeconds] = useState('0');
   const [problem, setProblem] = useState(''), [busy, setBusy] = useState(false), [note, setNote] = useState('');
   const [permission, setPermission] = useState<NotificationPermission | 'unsupported'>(() => ('Notification' in globalThis ? Notification.permission : 'unsupported'));
@@ -68,6 +69,7 @@ export function TimerPanel({ tea }: { tea: Tea }) {
     {permission === 'denied' && <p className="note">Notifications are blocked for this site in your browser settings.</p>}
   </>;
   const label = timer.label === 'Custom' ? 'Custom pour' : timer.label ?? 'The tea';
+  const adminsOnly = <p className="note admin-only" role="note">Only an admin can start the timer.</p>;
   const feedback = <>{note && <p className="note" role="status">{note}</p>}{(problem || error) && <Unavailable message={problem || error!} retry={problem ? undefined : tea.refresh}/>}</>;
 
   if (!state) return <div className="panel-body" ref={body}><h2 className="panel-title">Tea timer</h2>{error ? <Unavailable message={error} retry={tea.refresh}/> : <Loading>Checking the pot…</Loading>}</div>;
@@ -76,9 +78,9 @@ export function TimerPanel({ tea }: { tea: Tea }) {
     <p className="panel-lede" role="status">{label} has steeped for {formatClock(timer.durationMs ?? 0)}. Pour up.</p>
     <div className="actions">
       <button type="button" className="button primary" data-autofocus onClick={stop} disabled={busy || offline}>Clear the timer</button>
-      {timer.label && timer.label !== 'Custom' && <button type="button" className="button quiet" onClick={() => start(timer.label!)} disabled={busy || offline}>Brew another {timer.label}</button>}
+      {admin && timer.label && timer.label !== 'Custom' && <button type="button" className="button quiet" onClick={() => start(timer.label!)} disabled={busy || offline}>Brew another {timer.label}</button>}
     </div>
-    <div className="panel-foot">{feedback}<p className="note">Everyone here sees Ready until someone clears it or puts the next pot on.</p></div>
+    <div className="panel-foot">{feedback}{!admin && adminsOnly}<p className="note">Everyone here sees Ready until someone clears it or an admin puts the next pot on.</p></div>
   </div>;
   if (timer.status === 'running') return <div className="panel-body" ref={body}>
     <h2 className="panel-title">{label}</h2>
@@ -86,6 +88,11 @@ export function TimerPanel({ tea }: { tea: Tea }) {
     <p className="panel-lede">One pot for the whole party: every screen here counts down to {timer.deadline && clockTime(timer.deadline, state?.timeZone ?? 'Europe/Riga')}. Anyone can stop it.</p>
     <div className="actions"><button type="button" className="button quiet" data-autofocus onClick={stop} disabled={busy || offline}>Stop the timer</button></div>
     <div className="panel-foot">{notifyControl}{feedback}</div>
+  </div>;
+  if (!admin) return <div className="panel-body" ref={body}>
+    <h2 className="panel-title">Tea timer</h2>
+    <p className="panel-lede">One timer for the whole party. When an admin puts the pot on, everyone here watches it count down.</p>
+    <div className="panel-foot">{adminsOnly}{feedback}</div>
   </div>;
   return <div className="panel-body" ref={body}>
     <h2 className="panel-title">Tea timer</h2>
@@ -193,28 +200,41 @@ export function LinePanel({ tea, announce }: { tea: Tea; announce: (message: str
   </div>;
 }
 
-// ---- The first five ------------------------------------------------------------------------------
-export function CupPanel({ timeZone }: { timeZone: string }) {
-  const [archive, setArchive] = useState<Archive | null>(null);
+// ---- Last five ------------------------------------------------------------------------------------
+// Who joined the line while the last finished timer ran, newest first. It changes only when a timer reaches its
+// deadline, which no server event announces, so an open cup reads it again when this page sees the timer go Ready
+// (once per timer, and once more if the server hadn't reached the deadline yet by its own clock).
+export function LastFivePanel({ timeZone, timer }: { timeZone: string; timer: Tea['timer'] }) {
+  const [result, setResult] = useState<LastFive | null>(null);
   const [error, setError] = useState(''), [attempt, setAttempt] = useState(0);
+  const finished = timer.status === 'ready' ? timer.version : null;
   useEffect(() => {
-    let current = true;
-    fetch('/api/archive', { cache: 'no-store', signal: AbortSignal.timeout(15_000) })
-      .then(async (r) => { const data = await r.json().catch(() => ({})); if (!r.ok) throw new Error(data.error || UNREACHABLE); if (current) setArchive(data); })
+    let current = true, again = 0;
+    const read = (late: boolean) => fetch('/api/last-five', { cache: 'no-store', signal: AbortSignal.timeout(15_000) })
+      .then(async (r) => {
+        const data = await r.json().catch(() => ({})); if (!r.ok) throw new Error(data.error || UNREACHABLE); if (!current) return;
+        setResult(data); setError('');
+        if (!late && finished !== null && (data as LastFive).run?.version !== finished) again = window.setTimeout(() => read(true), 1_500);
+      })
       .catch((e: Error) => { if (current) setError(e.name === 'TimeoutError' || e.name === 'TypeError' ? UNREACHABLE : e.message); });
-    return () => { current = false; };
-  }, [attempt]);
+    read(false);
+    return () => { current = false; window.clearTimeout(again); };
+  }, [attempt, finished]);
   const retry = () => { setError(''); setAttempt((n) => n + 1); };
-  if (!archive) return <div className="panel-body"><h2 className="panel-title">The first five</h2>{error ? <Unavailable message={error} retry={retry}/> : <Loading>Finding yesterday’s list…</Loading>}</div>;
+  if (!result) return <div className="panel-body"><h2 className="panel-title">Last five</h2>{error ? <Unavailable message={error} retry={retry}/> : <Loading>Finding the last five…</Loading>}</div>;
+  const { run, entries } = result, label = run?.label === 'Custom' ? 'a custom pour' : run?.label;
   return <div className="panel-body">
-    <h2 className="panel-title">The first five</h2>
-    <p className="archive-date"><time dateTime={archive.date}>{longDate(archive.date)}</time></p>
-    <p className="panel-lede">The first to pull up a chair that day, in the order they joined the line.</p>
-    {archive.entries.length === 0
-      ? <p className="empty" data-autofocus tabIndex={-1}>The table was quiet that day. Nobody joined the line.</p>
-      : <ol className="first-five">{archive.entries.map((entry) => <li key={entry.position}><span className="place">{entry.position}</span><span className="name">{entry.name}</span><time dateTime={entry.joinedAt}>{clockTime(entry.joinedAt, timeZone)}</time></li>)}</ol>}
-    {archive.entries.length > 0 && archive.entries.length < 5 && <p className="note">Just {archive.entries.length} {archive.entries.length === 1 ? 'person' : 'people'} joined that day.</p>}
-    <p className="note panel-foot">The first five are kept at midnight, {cityOf(timeZone)} time, and stay here until the next midnight. Times are {cityOf(timeZone)} time.</p>
+    <h2 className="panel-title">Last five</h2>
+    {run
+      ? <p className="archive-date">{label}, ready <time dateTime={run.deadline}>{dayAndTime(run.deadline, timeZone)}</time></p>
+      : null}
+    <p className="panel-lede">{run ? 'The most recent people to join the line while the last timer ran, newest first.' : 'No timer has finished yet. When one does, the last five people who joined the line while it ran appear here.'}</p>
+    {error && <Unavailable message={error} retry={retry}/>}
+    {run && (entries.length === 0
+      ? <p className="empty" data-autofocus tabIndex={-1}>Nobody joined the line while that timer ran.</p>
+      : <ol className="first-five" aria-label="Last five, newest first">{entries.map((entry, i) => <li key={`${entry.joinedAt}-${i}`}><span className="place">{i + 1}</span><span className="name">{entry.name}</span><time dateTime={entry.joinedAt}>{clockTime(entry.joinedAt, timeZone)}</time></li>)}</ol>)}
+    {run && entries.length > 0 && entries.length < 5 && <p className="note">Just {entries.length} {entries.length === 1 ? 'person' : 'people'} joined while it ran.</p>}
+    <p className="note panel-foot">It changes when the next timer reaches its deadline. A timer stopped early doesn’t count. Times are {cityOf(timeZone)} time.</p>
   </div>;
 }
-const UNREACHABLE = 'The first five can’t be reached right now.';
+const UNREACHABLE = 'The last five can’t be reached right now.';

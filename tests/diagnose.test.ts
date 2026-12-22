@@ -6,9 +6,9 @@ import { PrismaClient } from '../src/generated/prisma/client.ts';
 import { classify, readiness } from '../src/lib/server/diagnose.ts';
 import { testDatabase } from './helpers/database.ts';
 
-let current: Awaited<ReturnType<typeof testDatabase>>, old: Awaited<ReturnType<typeof testDatabase>>;
-before(async () => { [current, old] = await Promise.all([testDatabase(), testDatabase({ upTo: '20261021190003' })]); });
-after(async () => { await Promise.all([current.drop(), old.drop()]); });
+let current: Awaited<ReturnType<typeof testDatabase>>, old: Awaited<ReturnType<typeof testDatabase>>, previous: Awaited<ReturnType<typeof testDatabase>>;
+before(async () => { [current, old, previous] = await Promise.all([testDatabase(), testDatabase({ upTo: '20261021190003' }), testDatabase({ upTo: '20261216210000' })]); });
+after(async () => { await Promise.all([current.drop(), old.drop(), previous.drop()]); });
 const release = 'abc123';
 
 test('a current database with accounts configured is ready on every layer', async () => {
@@ -19,11 +19,15 @@ test('accounts switched off by configuration read as config, while the line and 
   assert.deepEqual(await readiness(current.client(), { release, accountsOpen: false }), { release, line: true, book: true, accounts: 'config' });
 });
 
-test('a database still on the line-and-timer migration: line healthy, book and accounts not (the audit signature)', async () => {
+test('a database still on the line-and-timer migration: nothing is ready (joins and starts now record Last five)', async () => {
   const db = old.client();
-  assert.deepEqual(await readiness(db, { release, accountsOpen: true }), { release, line: true, book: false, accounts: 'data' });
+  assert.deepEqual(await readiness(db, { release, accountsOpen: true }), { release, line: false, book: false, accounts: 'data' });
   const error = await db.artwork.findFirst().then(() => null, (e: unknown) => e);
   assert.equal(classify(error), 'data', 'a missing table is a data failure');
+});
+
+test('a database one migration behind (no Last five tables, no deleted stickers) is not ready either', async () => {
+  assert.deepEqual(await readiness(previous.client(), { release, accountsOpen: true }), { release, line: false, book: false, accounts: 'data' });
 });
 
 test('an unreachable database is a data failure on every layer; anything else is unexpected', async () => {

@@ -62,15 +62,20 @@ export function useTeaState(onArt: () => void) {
   useEffect(() => {
     // The old browser-only preview kept a private line and timer here; they mean nothing now, so they go.
     try { for (const key of ['tea-demo-line', 'tea-demo-guest', 'tea-timer']) localStorage.removeItem(key); } catch { /* storage blocked */ }
-    refresh();
+    // The first state is read once the stream is open: it is subscribed by then, so nothing that happens between the
+    // read and the subscription can be missed, and the page asks once rather than twice. The book came with the HTML,
+    // so the first open doesn't reread it; every reopen catches both up. If the stream can't open (an error, or a
+    // proxy that holds it), the state is read anyway.
+    let events: EventSource | null = null, retry = 0, delay = 3_000, stopped = false, opened = false;
+    const first = window.setTimeout(() => { if (!opened) refresh(); }, 2_000);
     // EventSource retries a dropped stream by itself, but gives up for good after an error response (the
     // server answers 503 while the database is away), so a closed stream is reopened here with backoff.
-    let events: EventSource | null = null, retry = 0, delay = 3_000, stopped = false;
     const open = () => {
       events = new EventSource('/api/events');
       events.addEventListener('change', ({ data }) => { if (data !== 'art') refresh(); if (data === 'art' || data === 'all') artChanged.current(); });
-      events.addEventListener('open', () => { delay = 3_000; refresh(); artChanged.current(); }); // catch up after a reconnect
+      events.addEventListener('open', () => { delay = 3_000; refresh(); if (opened) artChanged.current(); opened = true; });
       events.addEventListener('error', () => {
+        if (!opened) refresh(); // say what's wrong instead of waiting
         if (events?.readyState !== EventSource.CLOSED || stopped) return;
         retry = window.setTimeout(open, delay); delay = Math.min(delay * 2, 60_000);
       });
@@ -79,7 +84,7 @@ export function useTeaState(onArt: () => void) {
     const onVisible = () => { if (document.visibilityState === 'visible') { refresh(); artChanged.current(); } };
     document.addEventListener('visibilitychange', onVisible);
     const net = window.setInterval(() => { if (document.visibilityState === 'visible') refresh(); }, SAFETY_NET_MS);
-    return () => { stopped = true; events?.close(); window.clearTimeout(retry); document.removeEventListener('visibilitychange', onVisible); window.clearInterval(net); };
+    return () => { stopped = true; events?.close(); window.clearTimeout(retry); window.clearTimeout(first); document.removeEventListener('visibilitychange', onVisible); window.clearInterval(net); };
   }, [refresh]);
 
   // The visible clock: tick each second while the timer runs, and wake exactly at the deadline.
@@ -121,6 +126,7 @@ export function useTeaState(onArt: () => void) {
     timer: { ...timer, version, label: state?.timer.label ?? null, durationMs: state?.timer.durationMs ?? null, deadline: state?.timer.deadline ?? null },
     join: (name: string) => write('/api/queue', 'POST', { name }),
     leave: () => write('/api/queue', 'DELETE'),
+    // Admins only: the server refuses everyone else (401/403), and the panel doesn't offer it to them.
     startTimer: (tea: string, durationMs?: number) => write('/api/timer', 'POST', durationMs === undefined ? { tea } : { tea, durationMs }),
     stopTimer: (version: number) => write('/api/timer', 'DELETE', { version }),
   };

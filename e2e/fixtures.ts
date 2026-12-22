@@ -10,7 +10,8 @@ export async function sql(text: string, values?: unknown[]) {
   await client.connect();
   try { return (await client.query(text, values)).rows; } finally { await client.end(); }
 }
-const RESET = `DELETE FROM placements; DELETE FROM artworks WHERE kind = 'community'; UPDATE artworks SET hidden_at = NULL;
+const RESET = `DELETE FROM placements; DELETE FROM artworks WHERE kind = 'community'; UPDATE artworks SET hidden_at = NULL, deleted_at = NULL;
+  DELETE FROM timer_run_joins; DELETE FROM timer_runs;
   DELETE FROM admin_claims; DELETE FROM users; DELETE FROM queue_entries; DELETE FROM daily_archive; DELETE FROM rate_limits;
   UPDATE shared_timer SET version = version + 1, label = NULL, duration_ms = NULL, started_at = NULL, deadline = NULL;`;
 const byte = () => Math.floor(Math.random() * 254) + 1;
@@ -49,6 +50,12 @@ export async function register(page: Page, username = newName()) {
   return username;
 }
 export const makeAdmin = (username: string) => sql(`UPDATE users SET role = 'admin' WHERE username = $1`, [username]);
+// A new member made admin, with the page read again so it shows an admin's controls.
+export async function becomeAdmin(page: Page) {
+  const status = (await page.locator('.stage').getAttribute('data-status'))!, username = await register(page);
+  await makeAdmin(username); await ready(page, status);
+  return username;
+}
 export const ART = { v: 1, strokes: [{ ink: 0, nib: 2, points: [0.2, 0.2, 0.5, 0.2, 0.8, 0.5] }, { ink: 1, nib: 1, points: [0.2, 0.2, 0.5, 0.7, 0.2, 0.5] }] };
 // The book starts closed; this opens it (if it isn't already) from its one opener, Add stickers.
 export const opener = (page: Page) => page.getByRole('button', { name: 'Add stickers' });

@@ -6,7 +6,11 @@ import { LineFullError, createTeaStore, type TeaStore } from '../src/lib/server/
 
 const key = (n: number) => n.toString(16).padStart(64, '0');
 let db: Awaited<ReturnType<typeof testDatabase>>;
-before(async () => { db = await testDatabase(); });
+const ADMIN = '00000000-0000-4000-8000-000000000001'; // only an admin starts the timer (tests/last-five.test.ts covers who can't)
+before(async () => {
+  db = await testDatabase();
+  await db.client().user.create({ data: { id: ADMIN, name: 'Host', username: 'host', email: 'host@members.invalid', role: 'admin' } });
+});
 after(async () => { await db.drop(); });
 
 // A store with its own clock. Each test uses its own day, so tests never see each other's lines.
@@ -120,7 +124,7 @@ test('one shared timer: started anywhere, seen everywhere, stopped by anyone', a
   const { store, at } = storeAt('2026-11-13T08:00:00Z');
   const other = createTeaStore(db.client(), { timeZone: 'Europe/Riga', capacity: 500, now: () => new Date('2026-11-13T08:00:30Z') });
   assert.equal((await store.timer()).status, 'idle');
-  const started = await store.startTimer('Oolong', 180_000);
+  const started = await store.startTimer(ADMIN, 'Oolong', 180_000);
   assert.equal(started.started, true);
   assert.equal(started.timer.status, 'running');
   assert.equal(started.timer.deadline, '2026-11-13T08:03:00.000Z');
@@ -135,8 +139,8 @@ test('one shared timer: started anywhere, seen everywhere, stopped by anyone', a
 test('starting while a timer runs gives you the running timer, not a second one', async () => {
   const { store } = storeAt('2026-11-14T08:00:00Z');
   await resetTimer(store);
-  const first = await store.startTimer('Green', 120_000);
-  const second = await store.startTimer('Black', 240_000);
+  const first = await store.startTimer(ADMIN, 'Green', 120_000);
+  const second = await store.startTimer(ADMIN, 'Black', 240_000);
   assert.equal(second.started, false);
   assert.deepEqual([second.timer.label, second.timer.version], ['Green', first.timer.version]);
 });
@@ -145,7 +149,7 @@ test('simultaneous starts while idle: exactly one wins and everyone gets that ti
   const { store } = storeAt('2026-11-15T08:00:00Z');
   await resetTimer(store);
   const stores = [store, ...Array.from({ length: 5 }, () => createTeaStore(db.client(), { timeZone: 'Europe/Riga', capacity: 500, now: () => new Date('2026-11-15T08:00:00Z') }))];
-  const results = await Promise.all(stores.map((s, i) => s.startTimer(['Green', 'Oolong', 'Black', 'Herbal', 'Green', 'Black'][i], (i + 1) * 60_000)));
+  const results = await Promise.all(stores.map((s, i) => s.startTimer(ADMIN, ['Green', 'Oolong', 'Black', 'Herbal', 'Green', 'Black'][i], (i + 1) * 60_000)));
   assert.equal(results.filter((r) => r.started).length, 1);
   const winner = results.find((r) => r.started)!.timer;
   for (const r of results) assert.deepEqual([r.timer.version, r.timer.label, r.timer.deadline], [winner.version, winner.label, winner.deadline]);
@@ -154,10 +158,10 @@ test('simultaneous starts while idle: exactly one wins and everyone gets that ti
 test('a stale stop cannot end a newer timer', async () => {
   const { store, at } = storeAt('2026-11-16T08:00:00Z');
   await resetTimer(store);
-  const old = (await store.startTimer('Green', 60_000)).timer;
+  const old = (await store.startTimer(ADMIN, 'Green', 60_000)).timer;
   await store.stopTimer(old.version);
   at('2026-11-16T08:00:10Z');
-  const fresh = (await store.startTimer('Black', 240_000)).timer;
+  const fresh = (await store.startTimer(ADMIN, 'Black', 240_000)).timer;
   const stale = await store.stopTimer(old.version); // a second device still showing the first timer presses Stop
   assert.equal(stale.stopped, false);
   assert.deepEqual([stale.timer.status, stale.timer.label, stale.timer.version], ['running', 'Black', fresh.version]);
@@ -166,19 +170,19 @@ test('a stale stop cannot end a newer timer', async () => {
 test('at the deadline everyone sees Ready until someone stops it or starts the next pot', async () => {
   const { store, at } = storeAt('2026-11-17T08:00:00Z');
   await resetTimer(store);
-  await store.startTimer('Green', 120_000);
+  await store.startTimer(ADMIN, 'Green', 120_000);
   at('2026-11-17T08:01:59Z'); assert.equal((await store.timer()).status, 'running');
   at('2026-11-17T08:02:00Z'); assert.equal((await store.timer()).status, 'ready');
   at('2026-11-17T09:00:00Z'); assert.equal((await store.timer()).status, 'ready', 'Ready stays until someone acts');
-  const next = await store.startTimer('Herbal', 300_000);
+  const next = await store.startTimer(ADMIN, 'Herbal', 300_000);
   assert.equal(next.started, true); assert.equal(next.timer.status, 'running');
 });
 
 test('the timer refuses durations outside 1 second to 60 minutes, in the database too', async () => {
   const { store } = storeAt('2026-11-18T08:00:00Z');
   await resetTimer(store);
-  await assert.rejects(store.startTimer('Green', 0));
-  await assert.rejects(store.startTimer('Green', 3_600_001));
+  await assert.rejects(store.startTimer(ADMIN, 'Green', 0));
+  await assert.rejects(store.startTimer(ADMIN, 'Green', 3_600_001));
 });
 
 // ---- Shared abuse protection ---------------------------------------------------------------------

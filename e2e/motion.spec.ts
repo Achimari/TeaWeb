@@ -106,7 +106,7 @@ test('without WebGL: the pot’s status is told, not offered; nothing dead in th
   await expect(piece(page, id).locator('[data-see]')).toBeFocused(); // the button went; the focus is on what took its place
   expect(await page.locator('.turntable').getAttribute('tabindex')).toBeNull();
   expect(await page.locator('.turntable').getAttribute('aria-label')).toBeNull();
-  for (const [label, title] of [['Tea timer', 'Tea timer'], ['Join the line', 'Join the line'], ['The first five', 'The first five']]) {
+  for (const [label, title] of [['Tea timer', 'Tea timer'], ['Join the line', 'Join the line'], ['Last five', 'Last five']]) {
     const button = page.locator('.hotspots').getByRole('button', { name: label });
     await button.focus(); await page.keyboard.press('Enter'); await expect(page.getByRole('dialog', { name: title })).toBeVisible();
     await page.keyboard.press('Escape'); await expect(button).toBeFocused();

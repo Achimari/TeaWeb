@@ -1,6 +1,6 @@
 // The shared line and the shared timer, seen from two isolated browsers (two guests with separate cookies).
 import { expect, type Browser, type Page } from '@playwright/test';
-import { test } from './fixtures';
+import { becomeAdmin, test } from './fixtures';
 
 const RUN = String(Date.now() % 100000);
 async function device(browser: Browser) {
@@ -41,6 +41,7 @@ test('two devices share one ordered line, and nobody holds two places', async ({
 
 test('one timer for both devices: either can stop it, and a stale stop cannot end a newer timer', async ({ browser }) => {
   const a = await device(browser), b = await device(browser);
+  await becomeAdmin(a.page); // only an admin starts it; anyone stops it
   const now = await state(a.page);
   if (now.timer.status !== 'idle') await api(a.page, 'DELETE', '/api/timer', { version: now.timer.version });
   await a.page.getByRole('button', { name: /^tea timer/i }).click();

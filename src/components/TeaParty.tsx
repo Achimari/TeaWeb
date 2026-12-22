@@ -4,7 +4,7 @@ import { StickyNote, X } from 'lucide-react';
 import AccountPanel, { preferredMode, type AccountMode } from './AccountPanel';
 import Book from './Book';
 import TeapotStage, { WIDE, type PotHandle } from './TeapotStage';
-import { CupPanel, LinePanel, TimerPanel, ordinal } from './panels';
+import { LastFivePanel, LinePanel, TimerPanel, ordinal } from './panels';
 import { useGraffiti } from './useGraffiti';
 import { useTeaState } from './useTeaState';
 import type { BookState } from '@/lib/graffiti';
@@ -12,7 +12,7 @@ import { formatClock } from '@/lib/timer';
 import type { Part } from '@/lib/teapot-scene';
 
 type Panel = Part | 'account';
-const TITLES: Record<Panel, string> = { spout: 'Tea timer', body: 'Join the line', cup: 'The first five', account: 'Your account' };
+const TITLES: Record<Panel, string> = { spout: 'Tea timer', body: 'Join the line', cup: 'Last five', account: 'Your account' };
 const subscribeWide = (onChange: () => void) => { const media = window.matchMedia(WIDE); media.addEventListener('change', onChange); return () => media.removeEventListener('change', onChange); };
 // What Tab can reach inside a layer: one radio per group (the arrows move within it), nothing folded away or resting.
 const STOPS = 'button:not(:disabled), input:not(:disabled):not([type=radio]), input[type=radio]:checked, summary, a[href]';
@@ -73,6 +73,12 @@ export default function TeaParty({ book }: { book: BookState }) {
     }
     shownBefore.current = bookShown;
   }, [bookShown, bookModal]);
+  // A wide book that becomes the sheet (the window narrowed) is modal from then on and everything behind it rests, so
+  // focus left outside it would fall to the page: it moves into the sheet. Focus already inside stays where it is.
+  useEffect(() => {
+    const book = bookRoot.current;
+    if (bookModal && shownBefore.current && book && !book.contains(document.activeElement)) book.focus();
+  }, [bookModal]);
   // From the account card to the book, for an admin about to look after it: the first mark's own controls.
   const toBook = () => openBook(null, ['[data-id] .moderate summary', '.book-head button']);
   // The way back from the pot to the mark the visitor came from (narrow screens, where the sheet was over the pot).
@@ -118,13 +124,14 @@ export default function TeaParty({ book }: { book: BookState }) {
   return <main className="tea">
     {/* A quiet utility masthead: the name, and the one account control. */}
     <header className="masthead" inert={resting}>
-      <p className="mark">The Tea Party<svg className="slashes" viewBox="0 0 24 12" aria-hidden><path d="M2 11 7 1M9 11l5-10M16 11l5-10"/></svg></p>
+      <p className="mark">The Tea Party</p>
       <button type="button" className="account" onClick={(event) => { setReason(''); setMode('sign-in'); resume.current = null; openPart('account', event.currentTarget); }}>{!graffiti.sure ? 'Account' : viewer ? viewer.name : 'Sign in'}</button>
     </header>
-    {/* The feature: one dictionary entry, set as real text. The stage measures it so the sculpture keeps clear. */}
+    {/* The feature: one dictionary entry, set as real text like the framed print: the headword, the pronunciation with a
+        true bold italic "noun.", one fine rule, the definition. The stage measures it so the sculpture keeps clear. */}
     <article className="entry" aria-labelledby="headword" inert={resting}>
       <h1 id="headword" className="headword">Tea.</h1>
-      <p className="pron">[tee] noun.</p>
+      <p className="pron">[tee] <b><i>noun.</i></b></p>
       <p className="definition">a hot beverage made by infusing the dried crushed leaves of the tea plant in boiling water.<br/>the ultimate comfort drink.</p>
     </article>
     {/* Without scripts the opener can do nothing, so the book is simply open, in the page's flow. */}
@@ -142,12 +149,15 @@ export default function TeaParty({ book }: { book: BookState }) {
       <Book graffiti={graffiti} pot={pot} announce={setAnnouncement} askToSignIn={askToSignIn} inert={modal} flat={flat} onShow={showMark} open={bookShown} modal={bookModal} onClose={closeBook} root={bookRoot}/>
       {open && <section ref={panel} className={`panel panel-${open}`} role="dialog" aria-modal={modal} aria-label={TITLES[open]} tabIndex={-1}>
         <button type="button" className="close" onClick={close} aria-label={`Close ${TITLES[open].toLowerCase()}`}><X size={18} aria-hidden/></button>
-        {open === 'spout' && <TimerPanel tea={tea}/>}
+        {open === 'spout' && <TimerPanel tea={tea} admin={Boolean(viewer?.admin)}/>}
         {open === 'body' && <LinePanel tea={tea} announce={setAnnouncement}/>}
         {open === 'account' && <AccountPanel graffiti={graffiti} reason={reason} mode={mode} announce={setAnnouncement} close={close} signedIn={signedIn} toBook={toBook}/>}
-        {open === 'cup' && <CupPanel timeZone={tea.state?.timeZone ?? 'Europe/Riga'}/>}
+        {open === 'cup' && <LastFivePanel timeZone={tea.state?.timeZone ?? 'Europe/Riga'} timer={timer}/>}
       </section>}
     </TeapotStage>
+    {/* Stacked, the set holds its place at the top of the screen for this stretch of scrolling, so the scroll turns it
+        while it is in view (globals.css, .runway). */}
+    <div className="runway" aria-hidden/>
     <p className="sr-only" role="status" aria-live="polite">{announcement}</p>
     <p className="sr-only" role="status" aria-live="assertive">{timer.status === 'ready' ? 'The pot’s ready.' : ''}</p>
   </main>;

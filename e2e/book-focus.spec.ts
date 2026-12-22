@@ -17,7 +17,7 @@ for (const [width, height] of [[1440, 900], [1100, 700], [820, 1180], [390, 844]
     await seed(2); // community marks: their ink is only asked for once the book is open
     const inks: string[] = []; page.on('request', (r) => { if (r.url().includes('/api/graffiti/ink')) inks.push(r.url()); });
     await page.setViewportSize({ width, height }); await ready(page);
-    const teas = [/^tea timer/i, /^join the line/i, /^the first five/i].map((name) => page.getByRole('button', { name }));
+    const teas = [/^tea timer/i, /^join the line/i, /^last five/i].map((name) => page.getByRole('button', { name }));
     // The entry, the set, Add stickers, then the teas. All in the first view, except on the smallest phone, where the
     // page scrolls in that same order.
     expect(await page.evaluate(() => { const at = (s: string) => document.querySelector(s)!; const before = (a: string, b: string) => Boolean(at(a).compareDocumentPosition(at(b)) & Node.DOCUMENT_POSITION_FOLLOWING); return before('.entry', '.scene') && before('.scene', '.stickers-open') && before('.stickers-open', '.hotspots'); })).toBe(true);
@@ -50,7 +50,7 @@ for (const [width, height] of [[1440, 900], [1100, 700]] as const)
     for (const pin of open) expect(pin.x).toBeGreaterThan(panel.right);
     open.forEach((p, i) => { expect(Math.abs(p.x - closed[i].x)).toBeLessThanOrEqual(2); expect(Math.abs(p.y - closed[i].y)).toBeLessThanOrEqual(2); });
     const sticker = await box(page, '.stickers-open'); expect(sticker.left).toBeGreaterThanOrEqual(panel.right);
-    for (const name of [/^tea timer/i, /^join the line/i, /^the first five/i]) {
+    for (const name of [/^tea timer/i, /^join the line/i, /^last five/i]) {
       const button = page.getByRole('button', { name }), hit = await button.evaluate((node) => { const r = node.getBoundingClientRect(); return document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)?.closest('button') === node; });
       expect(hit, `${name} is what the pointer hits`).toBe(true);
       expect((await button.boundingBox())!.x).toBeGreaterThanOrEqual(panel.right);
@@ -87,7 +87,7 @@ test('a tea panel borrows the book’s place and gives it back without taking th
   await expect(book(page)).toBeVisible(); await expect(page.locator('.hotspot-spout')).toBeFocused();
   // The opener takes the place back from a tea panel too.
   await page.locator('.hotspot-cup').click(); await opener(page).click();
-  await expect(page.getByRole('dialog', { name: 'The first five' })).toHaveCount(0); await expect(book(page)).toBeVisible(); await expect(opener(page)).toBeFocused();
+  await expect(page.getByRole('dialog', { name: 'Last five' })).toHaveCount(0); await expect(book(page)).toBeVisible(); await expect(opener(page)).toBeFocused();
 });
 
 test.describe('on a phone', () => {

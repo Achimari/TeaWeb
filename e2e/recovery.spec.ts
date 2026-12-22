@@ -146,7 +146,7 @@ test('a model that fails to load leaves a still of the pot and three working but
   await expect(still).toBeVisible(); await expect(still).toHaveAttribute('alt', '');
   expect(await still.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0)).toBe(true);
   await expect(page.locator('.turntable')).not.toHaveAttribute('tabindex');
-  for (const name of [/^tea timer/i, /^join the line/i, /^the first five/i]) {
+  for (const name of [/^tea timer/i, /^join the line/i, /^last five/i]) {
     await page.getByRole('button', { name }).click(); await expect(page.getByRole('dialog')).toBeVisible(); await page.keyboard.press('Escape');
   }
 });

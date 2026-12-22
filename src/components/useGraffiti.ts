@@ -18,7 +18,7 @@ const INK_BATCH = 24; // drawings per ink request, the route's limit
 
 export function useGraffiti(initial: BookState) {
   const [book, setBook] = useState(initial), [ink, setInk] = useState<Record<string, Art>>({});
-  const [error, setError] = useState<string | null>(null), [more, setMore] = useState<'idle' | 'loading' | 'failed'>('idle');
+  const [error, setError] = useState<string | null>(initial.unavailable ? UNAVAILABLE : null), [more, setMore] = useState<'idle' | 'loading' | 'failed'>('idle');
   const [faint, setFaint] = useState<ReadonlySet<string>>(new Set()); // drawings whose ink didn't arrive
   const [sure, setSure] = useState(true); // false: a sign-in or sign-out went out and nothing has said what came of it
   const latest = useRef(book);
@@ -99,6 +99,8 @@ export function useGraffiti(initial: BookState) {
       });
     }
   }, []);
+  // The first HTML couldn't read the book: ask straight away rather than show a catalogue nobody vouched for.
+  useEffect(() => { if (initial.unavailable) refresh(); }, [initial.unavailable, refresh]);
   const retryInk = useCallback((ids: string[]) => { setFaint((now) => new Set([...now].filter((id) => !ids.includes(id)))); need(ids); }, [need]);
   useEffect(() => { need(book.placements.map((p) => p.id)); }, [book, need]);
 
@@ -137,6 +139,12 @@ export function useGraffiti(initial: BookState) {
       patch(id, { slot: placement.slot }, (now) => [...now.filter((p) => p.id !== id && p.slot !== placement.slot), placement]);
     }),
     unplace: (id: string) => write(`/api/graffiti/${id}/placement`, 'DELETE', undefined, () => patch(id, { slot: null }, (now) => now.filter((p) => p.id !== id))),
+    // Permanent: gone from the book and the pot. The page drops it at once; the server's announcement tells the others.
+    remove: (id: string) => write(`/api/graffiti/${id}`, 'DELETE', undefined, () => {
+      const now = latest.current, had = now.entries.some((e) => e.id === id);
+      asked.current.delete(id); setInk((known) => Object.fromEntries(Object.entries(known).filter(([key]) => key !== id)));
+      put({ ...now, entries: now.entries.filter((e) => e.id !== id), total: now.total - (had ? 1 : 0), placements: now.placements.filter((p) => p.id !== id) });
+    }),
     setHidden: (id: string, hidden: boolean) => write(`/api/graffiti/${id}`, 'PATCH', { hidden }, () => patch(id, hidden ? { hidden, slot: null } : { hidden }, (now) => (hidden ? now.filter((p) => p.id !== id) : now))),
     // register | sign-in | sign-out | claim-admin. Says who this device is afterwards, or throws: the server's own
     // refusal, or code 'unsure' when the request went out and nobody can say what came of it.

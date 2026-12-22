@@ -1,31 +1,33 @@
 @import 'tailwindcss';
 
-/* An abstract magazine opened at one dictionary entry: Tea. Cream ruled paper, strict angular type, and a sculptural
-   cobalt teapot and cup that the visitor turns, decorates and uses. */
+/* One dictionary entry, set like the framed print: Tea. A plain off-white page, dark serif type, and a sculptural
+   cobalt teapot and cup that the visitor turns, decorates and uses. Space, the grid and the pot's own shadows do the
+   composing; nothing is drawn on the page itself. */
 :root {
   color-scheme: light;
-  --canvas: #f1e8d8; /* the paper field */
+  --canvas: #fbfaf7; /* the page: a barely warm white */
   --ink: #18181c;
   --muted: #55524c;
-  --line: #ddd2bf;
-  --paper: #fbf7ef; /* the book's pages and the panels: a lighter sheet on the field */
+  --line: #e3e0d9;
+  --paper: #ffffff; /* the book's pages and the panels: a sheet on the page */
   --cobalt: #263b84; /* editorial cobalt: type, controls, focus */
   --cobalt-deep: #1a2a62;
   --cobalt-wash: #e3e3ec;
   --wash-edge: #c4c7dc;
-  --hover: #ece3d2;
-  --quiet-edge: #cfc3ae;
-  --rule: #a55a50; /* the warm-red margin */
-  --ruling: rgb(38 59 132 / 0.085); /* the paper's faint lines */
+  --hover: #efede8;
+  --quiet-edge: #cdc9c0;
   --cream: #f6edd7; /* the cream paint, for words on the glaze */
   --glaze: #2a49ad; /* the pot's glaze as the scene lights it: what every mark in the book sits on */
   --field-edge: #8b8578;
   --error: #9a2a1d;
   --spray: #df6448; /* the teapot's vermilion paint: fills only (the sticker); ink on it is 5.1:1 */
   --spray-ink: #b33f27; /* vermilion for text on the canvas, 5.05:1 */
-  --display: var(--font-display), 'Arial Narrow', Arial, sans-serif;
+  /* The entry's serif (Source Serif 4, self-hosted), then serifs every system has, so a failed font stays a serif. */
+  --serif: var(--font-serif), 'Iowan Old Style', Georgia, 'Times New Roman', serif;
+  --display: var(--serif); /* panel and book titles */
   --sans: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
-  /* Made things have cut corners, not rounded ones (DESIGN.md, Shapes). */
+  /* Plain shapes: controls share one modest radius; the book and its tiles keep theirs (DESIGN.md, Shapes). */
+  --radius: 0.375rem;
   --cut-page: 0.25rem;
   --cut-glaze: 0.375rem;
   --cut-cover: 0.5rem;
@@ -54,38 +56,29 @@ button:disabled { cursor: default; }
   display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); column-gap: var(--gap); row-gap: calc(2 * var(--u)); align-content: start;
   padding: max(calc(2 * var(--u)), env(safe-area-inset-top)) max(var(--inset), env(safe-area-inset-right)) max(calc(4 * var(--u)), env(safe-area-inset-bottom)) max(var(--inset), env(safe-area-inset-left));
 }
-/* The paper: faint horizontal ruling on a 32px rhythm and the warm-red margin rule, behind everything. */
-.tea::before {
-  content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none;
-  background:
-    linear-gradient(to right, transparent calc(var(--inset) * 0.55 - 0.5px), rgb(165 90 80 / 0.5) calc(var(--inset) * 0.55 - 0.5px) calc(var(--inset) * 0.55 + 0.5px), transparent calc(var(--inset) * 0.55 + 0.5px)),
-    repeating-linear-gradient(to bottom, transparent 0 calc(4 * var(--u) - 1px), var(--ruling) calc(4 * var(--u) - 1px) calc(4 * var(--u)));
-}
-.masthead, .entry, .stage { grid-column: 1 / -1; }
+.masthead, .entry, .stage, .runway { grid-column: 1 / -1; }
 
 /* The utility masthead: the name, quiet, and the account. */
 .masthead { position: relative; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: calc(2 * var(--u)); min-height: var(--tap); }
-.mark { margin: 0; font: 700 0.875rem/1 var(--display); letter-spacing: 0.22em; text-transform: uppercase; }
-.slashes { display: inline-block; width: 1.75rem; height: 0.875rem; margin-left: 1rem; vertical-align: -0.05em; fill: none; stroke: var(--cobalt); stroke-width: 1.6; stroke-linecap: round; } /* a pen's three strokes on the margin */
-.account { flex: none; min-height: var(--tap); padding: 0 1rem; margin-right: -0.25rem; border: 1px solid var(--quiet-edge); background: transparent; color: var(--cobalt); font: 700 0.875rem/1 var(--display); letter-spacing: 0.1em; text-transform: uppercase; max-width: 14rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; clip-path: polygon(0.375rem 0, 100% 0, 100% calc(100% - 0.375rem), calc(100% - 0.375rem) 100%, 0 100%, 0 0.375rem); transition: background-color 120ms ease-out, border-color 120ms ease-out; }
-.account:hover { background: var(--cobalt-wash); color: var(--cobalt-deep); }
-.account:focus-visible { outline-offset: -5px; }
+.mark { margin: 0; font: 600 0.75rem/1 var(--sans); letter-spacing: 0.16em; text-transform: uppercase; color: var(--muted); }
+/* Secondary: an outlined button, quiet beside the entry and the sticker action. */
+.account { flex: none; min-height: var(--tap); padding: 0 1rem; margin-right: -0.25rem; border: 1px solid var(--quiet-edge); border-radius: var(--radius); background: transparent; color: var(--ink); font: 600 0.875rem/1 var(--sans); max-width: 14rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; transition: background-color 120ms ease-out, border-color 120ms ease-out; }
+.account:hover { background: var(--hover); border-color: var(--field-edge); }
 
-/* The entry: Tea. in large upright cut-corner type, the pronunciation with it, a thin rule, then the definition.
-   The headword is sized from the entry's own width, so it fills its tracks at every size. */
-.entry { position: relative; z-index: 1; container: entry / inline-size; min-width: 0; display: flex; flex-direction: column; }
+/* The entry, as in the print: "Tea." in a quiet serif, "[tee]" upright with "noun." in true bold italic, one fine dark
+   rule, then the definition in an upright serif, its second sentence on a line of its own. Flat: no effects. */
+.entry { position: relative; z-index: 1; min-width: 0; display: flex; flex-direction: column; font-family: var(--serif); font-synthesis: none; color: var(--ink); }
 .entry > * { margin: 0; }
-.headword { font: 700 clamp(5.5rem, 50cqi, 15rem)/0.8 var(--display); letter-spacing: -0.035em; margin-left: -0.055em; padding-top: 0.06em; color: var(--ink); }
-.pron { margin-top: calc(2 * var(--u)); font: 500 clamp(1.25rem, 0.95rem + 1.1vw, 1.875rem)/1.2 var(--display); letter-spacing: 0.01em; word-spacing: 0.35em; }
-.definition {
-  margin-top: calc(2 * var(--u)); padding-top: calc(2 * var(--u)); border-top: 1px solid rgb(24 24 28 / 0.55); max-width: 34ch;
-  font: 500 clamp(1.125rem, 0.98rem + 0.62vw, 1.625rem)/1.32 var(--display); text-wrap: pretty;
-}
+.headword { font: 400 clamp(2.75rem, 2.1rem + 3vw, 4.75rem)/1 var(--serif); letter-spacing: -0.01em; margin-left: -0.04em; }
+.pron { margin-top: 0.35rem; padding-bottom: 0.7rem; border-bottom: 1px solid var(--ink); font: 400 clamp(1.125rem, 1rem + 0.5vw, 1.5rem)/1.3 var(--serif); }
+.pron b { font-weight: 700; }
+.pron i { font-style: italic; }
+.definition { margin-top: 0.75rem; max-width: 36ch; font: 400 clamp(1.0625rem, 0.98rem + 0.35vw, 1.3125rem)/1.45 var(--serif); text-wrap: pretty; }
 
 /* The set's field. Stacked, the scene has its own block and what stands beside it (Add stickers, the parts) follows
    in the page's flow; wide, it takes the right-hand tracks. svh: a phone's collapsing address bar must not resize it. */
 .stage { position: relative; min-width: 0; margin-inline: calc(-1 * var(--inset)); }
-.turntable { position: relative; height: clamp(15rem, min(54svh, 78vw), 30rem); }
+.turntable { position: relative; height: clamp(13rem, min(46svh, 80vw), 28rem); }
 .turntable:focus-visible { outline-offset: -0.75rem; }
 .scene { display: block; width: 100%; height: 100%; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
 .scene { cursor: grab; }
@@ -95,21 +88,15 @@ button:disabled { cursor: default; }
 .still { position: absolute; left: 50%; top: 50%; width: min(88%, 44rem, calc((100% - 3rem) * 1.75)); height: auto; transform: translate(-50%, -50%); pointer-events: none; user-select: none; }
 .stage-note { position: absolute; z-index: 2; left: 50%; bottom: var(--u); transform: translateX(-50%); width: min(26rem, calc(100% - 2rem)); margin: 0; text-align: center; color: var(--muted); font-size: 0.875rem; }
 .stage[data-status='failed'] .still { top: 44%; }
-/* A pencil's orbit round the set: quiet marks on the empty paper, never on the copy. */
-.pencil { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
-.pencil path { fill: none; stroke: var(--cobalt); stroke-width: 1.25; stroke-linecap: round; stroke-dasharray: 5 7; opacity: 0.5; vector-effect: non-scaling-stroke; }
-
-/* Add stickers: the one strong action, the way into the book. Cut corners, like the type. */
+/* Add stickers: the one strong action, the way into the book. A plain filled button. */
 .stickers { position: relative; z-index: 2; display: flex; flex-direction: column; align-items: stretch; gap: var(--u); padding: var(--u) var(--inset) 0; }
 .stickers-open {
-  display: inline-flex; align-items: center; justify-content: center; gap: 0.75rem; min-height: 3.5rem; padding: 0 1.75rem; box-sizing: border-box; max-width: 100%;
-  border: 0; background: var(--cobalt); color: var(--paper); font: 700 1.375rem/1 var(--display); letter-spacing: 0.01em;
-  clip-path: polygon(0.75rem 0, calc(100% - 0.75rem) 0, 100% 0.75rem, 100% calc(100% - 0.75rem), calc(100% - 0.75rem) 100%, 0.75rem 100%, 0 calc(100% - 0.75rem), 0 0.75rem);
+  display: inline-flex; align-items: center; justify-content: center; gap: 0.625rem; min-height: 3rem; padding: 0 1.375rem; box-sizing: border-box; max-width: 100%;
+  border: 0; border-radius: var(--radius); background: var(--cobalt); color: #fff; font: 600 1.0625rem/1.1 var(--sans);
   transition: background-color 120ms ease-out, transform 100ms ease-out;
 }
 .stickers-open:hover, .stickers-open[aria-expanded='true'] { background: var(--cobalt-deep); }
 .stickers-open:active { transform: scale(0.97); }
-.stickers-open:focus-visible { outline: 2px solid var(--paper); outline-offset: -6px; } /* inside the cut, where it can't be clipped */
 .pot-note { margin: 0; max-width: 40ch; font: 500 0.875rem/1.35 var(--sans); color: var(--ink); } /* the one thing the closed book has to say: the pot's own ink */
 .button.back { align-self: flex-start; background: var(--paper); max-width: min(22rem, calc(100vw - 2rem)); overflow: hidden; text-overflow: ellipsis; }
 
@@ -123,13 +110,11 @@ button:disabled { cursor: default; }
 .hotspots[data-floating='false'] .hotspot { flex: 1 1 auto; justify-content: center; }
 .hotspots[data-floating='false'] .hotspot-pin { display: none; }
 .hotspot {
-  display: inline-flex; align-items: center; gap: 0.5rem; min-height: var(--tap); padding: 0 0.875rem; white-space: nowrap; border: 1px solid var(--quiet-edge);
-  background: var(--paper); box-shadow: 0 8px 18px -12px rgb(22 24 31 / 0.4);
-  font: 600 1rem/1 var(--display); letter-spacing: 0.01em; color: var(--ink);
-  clip-path: polygon(0.375rem 0, 100% 0, 100% calc(100% - 0.375rem), calc(100% - 0.375rem) 100%, 0 100%, 0 0.375rem);
+  display: inline-flex; align-items: center; gap: 0.5rem; min-height: var(--tap); padding: 0 0.875rem; white-space: nowrap; border: 1px solid var(--quiet-edge); border-radius: var(--radius);
+  background: var(--paper); box-shadow: 0 6px 14px -10px rgb(22 24 31 / 0.35);
+  font: 600 0.9375rem/1 var(--sans); color: var(--ink);
   transition: opacity 160ms ease-out, background-color 160ms ease-out, border-color 160ms ease-out, color 160ms ease-out;
 }
-.hotspot:focus-visible { outline-offset: -5px; }
 .hotspot[data-active='true'], .hotspot:hover, .hotspot:focus-visible { color: var(--cobalt-deep); background: var(--cobalt-wash); border-color: var(--wash-edge); }
 .hotspot[data-hidden='true'], .hotspot-pin[data-hidden='true'] { opacity: 0.4; }
 /* They step aside while the pot turns or reframes, then fade back in their new places. The one with the keyboard's
@@ -137,7 +122,7 @@ button:disabled { cursor: default; }
 .stage:is([data-turning], [data-moving]) .hotspots[data-floating='true'] :is(.hotspot, .hotspot-pin) { opacity: 0; pointer-events: none; transition: none; }
 .stage:is([data-turning], [data-moving]) .hotspots[data-floating='true'] .hotspot:focus-visible { opacity: 1; }
 .hotspot[data-compact='true'] { flex-direction: column; justify-content: center; gap: 0.15rem; padding: 0.25rem 0.625rem; line-height: 1.1; } /* tight spots: the badge sits under the name */
-.hotspot-badge { padding: 0.15rem 0.45rem; background: var(--cobalt); color: var(--paper); font-variant-numeric: tabular-nums; letter-spacing: 0.02em; }
+.hotspot-badge { padding: 0.15rem 0.45rem; border-radius: 0.25rem; background: var(--cobalt); color: var(--paper); font-variant-numeric: tabular-nums; letter-spacing: 0.02em; }
 .hotspot-pin { width: 0; height: 0; pointer-events: none; transition: opacity 160ms ease-out; }
 .hotspot-pin::before { /* the hairline, drawn from the part toward its tag */
   content: ''; position: absolute; left: 0; top: -0.5px; width: var(--leader, 0px); height: 1px; background: rgb(38 59 132 / 0.55);
@@ -153,8 +138,7 @@ button:disabled { cursor: default; }
 @media (min-width: 700px) {
   .tea { grid-template-columns: repeat(8, minmax(0, 1fr)); row-gap: calc(3 * var(--u)); }
   .entry { grid-column: 1 / 7; }
-  .headword { font-size: clamp(7rem, 46cqi, 15rem); }
-  .turntable { height: clamp(22rem, min(50svh, 78vw), 42rem); }
+  .turntable { height: clamp(20rem, min(48svh, 76vw), 40rem); }
   .stickers { flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: center; gap: var(--u) calc(3 * var(--u)); }
 }
 
@@ -174,7 +158,8 @@ button:disabled { cursor: default; }
 @starting-style { .book:not([data-closed]) { opacity: 0; translate: 0 1.5rem; } }
 .book:focus { outline: none; }
 .book-head { position: sticky; top: 0; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem; margin: 0 -0.25rem; padding: clamp(0.75rem, 2vw, 1rem) 3.25rem 0.25rem 0.25rem; background: var(--paper); }
-.book-title { flex: 1 1 5rem; margin: 0; font: 700 1.375rem/1 var(--display); text-transform: uppercase; letter-spacing: 0.01em; text-wrap: balance; }
+.book-title { flex: 1 1 5rem; margin: 0; font: 400 1.5rem/1.1 var(--display); text-wrap: balance; }
+.book-title:focus { outline: none; }
 .book-close { position: absolute; top: clamp(0.75rem, 2vw, 1rem); right: -0.25rem; color: var(--muted); } /* always at the top right, however the head wraps */
 .spread { position: relative; flex: 1 0 auto; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); border-radius: var(--cut-cover); background: var(--paper); }
 .page { list-style: none; margin: 0; padding: clamp(0.75rem, 1.4vw, 1.125rem); min-width: 0; min-height: 0; display: grid; grid-template-rows: repeat(2, minmax(12rem, 1fr)); gap: clamp(0.875rem, 1.6vw, 1.25rem); background: var(--paper); }
@@ -230,7 +215,7 @@ button:disabled { cursor: default; }
 .pad { box-sizing: border-box; height: 100%; display: grid; grid-template-columns: minmax(0, 1fr) 14rem; grid-template-areas: 'sheet tools' 'help publish'; column-gap: 1.125rem; row-gap: 0.75rem; padding: 0.25rem 0 0.5rem; border-radius: var(--cut-cover); background: var(--paper); align-content: start; }
 .pad-sheet { grid-area: sheet; position: relative; align-self: start; }
 .pad-sheet canvas { display: block; width: 100%; aspect-ratio: 4 / 3; touch-action: none; cursor: crosshair; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
-.pad-empty { position: absolute; inset: 0; display: grid; place-items: center; margin: 0; pointer-events: none; color: var(--cream); font: 700 2rem/1 var(--display); text-transform: uppercase; }
+.pad-empty { position: absolute; inset: 0; display: grid; place-items: center; margin: 0; pointer-events: none; color: var(--cream); font: 400 2rem/1 var(--display); }
 .pad-tools { grid-area: tools; display: flex; flex-direction: column; gap: 0.5rem; }
 .pad-pens { display: flex; flex-wrap: wrap; gap: 0.5rem 1rem; }
 .tool-now { margin: 0; font-size: 0.8125rem; font-weight: 600; color: var(--ink); }
@@ -273,7 +258,7 @@ button:disabled { cursor: default; }
 }
 .panel:focus { outline: none; }
 /* Signing in is the one modal card: the floor's light comes up over everything behind it. */
-.panel[aria-modal='true'] { box-shadow: 0 30px 60px -24px rgb(22 24 31 / 0.35), 0 0 0 200vmax rgb(243 240 234 / 0.55); }
+.panel[aria-modal='true'] { box-shadow: 0 30px 60px -24px rgb(22 24 31 / 0.35), 0 0 0 200vmax rgb(251 250 247 / 0.6); }
 .panel-body { display: flex; flex-direction: column; gap: 0.75rem; flex: 1 1 auto; }
 /* The last block of every panel rests at its foot, so short content reads as composed, not abandoned half way. */
 .panel-body > .panel-foot { margin-top: auto; }
@@ -284,15 +269,15 @@ div.panel-foot:not(.line-foot) { display: flex; flex-direction: column; gap: 0.5
 @keyframes panel-in { from { opacity: 0; transform: scale(0.97) translateY(-4px); } }
 .close { position: absolute; top: 0.5rem; right: 0.5rem; width: var(--tap); height: var(--tap); display: grid; place-items: center; border: 0; background: none; border-radius: 50%; color: var(--muted); }
 .close:hover { background: var(--hover); }
-.panel-title { margin: 0; padding-right: 2.5rem; font: 700 1.75rem/1 var(--display); text-transform: uppercase; letter-spacing: -0.005em; text-wrap: balance; }
+.panel-title { margin: 0; padding-right: 2.5rem; font: 400 1.75rem/1.1 var(--display); text-wrap: balance; }
 .panel-lede { margin: 0; color: var(--muted); font-size: 0.9375rem; }
-.clock { margin: 0; font: 700 clamp(3.5rem, 2.5rem + 4vw, 5.25rem)/0.9 var(--display); font-variant-numeric: tabular-nums; letter-spacing: -0.02em; color: var(--cobalt); }
+.clock { margin: 0; font: 600 clamp(3.25rem, 2.4rem + 4vw, 5rem)/0.95 var(--sans); font-variant-numeric: tabular-nums; letter-spacing: -0.02em; color: var(--cobalt); }
 .loading { display: flex; align-items: center; gap: 0.5rem; color: var(--muted); margin: 0; }
 .note { margin: 0; font-size: 0.8125rem; line-height: 1.4; color: var(--muted); }
 .empty { margin: 0; padding: 0.75rem 0; color: var(--muted); }
 
 .presets { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; }
-.preset { min-height: 3.25rem; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; padding: 0.4rem 0.85rem; border: 1px solid var(--line); border-radius: 0.75rem; background: var(--paper); text-align: left; font-weight: 600; transition: background-color 120ms ease-out, transform 100ms ease-out; }
+.preset { min-height: 3.25rem; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; padding: 0.4rem 0.85rem; border: 1px solid var(--line); border-radius: 0.5rem; background: var(--paper); text-align: left; font-weight: 600; transition: background-color 120ms ease-out, transform 100ms ease-out; }
 .preset:hover { background: var(--cobalt-wash); border-color: var(--wash-edge); }
 .preset:active { transform: scale(0.98); }
 .preset-time { font-weight: 400; font-size: 0.8125rem; color: var(--muted); }
@@ -300,7 +285,7 @@ div.panel-foot:not(.line-foot) { display: flex; flex-direction: column; gap: 0.5
 
 .button {
   min-height: var(--tap); display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem;
-  padding: 0 1.125rem; border-radius: 999px; border: 1px solid transparent; font-weight: 600; font-size: 0.9375rem; white-space: nowrap;
+  padding: 0 1.125rem; border-radius: var(--radius); border: 1px solid transparent; font-weight: 600; font-size: 0.9375rem; white-space: nowrap;
   transition: background-color 120ms ease-out, transform 100ms ease-out;
 }
 .button:active:not(:disabled) { transform: scale(0.97); }
@@ -334,7 +319,7 @@ div.panel-foot:not(.line-foot) { display: flex; flex-direction: column; gap: 0.5
 .first-five { border-top: 1px solid var(--line); }
 .first-five li:first-child .place { color: var(--cobalt); }
 .roster li.mine { background: var(--cobalt-wash); font-weight: 600; }
-.place { font-variant-numeric: tabular-nums; color: var(--muted); font-family: var(--display); font-weight: 700; font-size: 1.125rem; }
+.place { font-variant-numeric: tabular-nums; color: var(--muted); font-family: var(--sans); font-weight: 700; font-size: 1rem; }
 .mine .place, .you { color: var(--cobalt); }
 .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .roster time, .first-five time { font-size: 0.8125rem; color: var(--muted); font-variant-numeric: tabular-nums; }
@@ -346,16 +331,15 @@ div.panel-foot:not(.line-foot) { display: flex; flex-direction: column; gap: 0.5
   .tea:has(.panel) .hotspots { visibility: hidden; }
   /* The book's sheet: nearly the whole screen, the page's edge showing above it, and the paper's light over the rest. */
   .book { top: max(1.5rem, calc(env(safe-area-inset-top) + 0.75rem)); bottom: 0; left: 0; right: 0; width: auto; max-width: 40rem; margin: 0 auto; border-radius: 1rem 1rem 0 0; }
-  .book[aria-modal='true'] { box-shadow: 0 -12px 40px -20px rgb(22 24 31 / 0.4), 0 0 0 200vmax rgb(241 232 216 / 0.72); }
+  .book[aria-modal='true'] { box-shadow: 0 -12px 40px -20px rgb(22 24 31 / 0.4), 0 0 0 200vmax rgb(251 250 247 / 0.78); }
 }
 
 /* Wide: twelve tracks. The entry in the five at the left, the set in the seven at the right, one screen high.
    Whatever opens (the book, a tea panel) takes the reading column in the entry's place, so the set never moves. */
 @media (min-width: 1100px) {
   .tea { grid-template-columns: repeat(12, minmax(0, 1fr)); grid-template-rows: auto minmax(0, 1fr); height: 100dvh; min-height: 36rem; padding-bottom: max(calc(3 * var(--u)), env(safe-area-inset-bottom)); }
-  .entry { grid-column: 1 / 6; grid-row: 2; align-self: center; padding-bottom: calc(6 * var(--u)); }
-  .headword { font-size: clamp(8rem, 49cqi, 17rem); }
-  .definition { max-width: none; }
+  .entry { grid-column: 1 / 5; grid-row: 2; align-self: center; padding-bottom: calc(6 * var(--u)); }
+  .runway { display: none; }
   .stage { grid-column: 6 / 13; grid-row: 2; margin: 0 calc(-1 * var(--gap)) 0 0; min-height: 0; }
   .turntable { position: absolute; inset: 0 calc(var(--gap) - var(--inset)) calc(-1 * max(calc(3 * var(--u)), env(safe-area-inset-bottom))) 0; height: auto; }
   .stickers { position: absolute; left: 0; bottom: 0; padding: 0; align-items: flex-start; max-width: 60%; }
@@ -399,8 +383,8 @@ div.panel-foot:not(.line-foot) { display: flex; flex-direction: column; gap: 0.5
 @media (min-width: 1100px) and (max-height: 820px) { .page { padding: 0.875rem; gap: 0.625rem; } }
 
 /* The account card's two modes, side by side: explicit, one tap apart. */
-.modes { display: grid; grid-template-columns: 1fr 1fr; gap: 0.25rem; padding: 0.25rem; margin-right: 2.75rem; border-radius: 999px; background: var(--hover); }
-.mode { min-height: var(--tap); border: 0; border-radius: 999px; background: none; font-weight: 600; font-size: 0.875rem; color: var(--muted); }
+.modes { display: grid; grid-template-columns: 1fr 1fr; gap: 0.25rem; padding: 0.25rem; margin-right: 2.75rem; border-radius: 0.5rem; background: var(--hover); }
+.mode { min-height: var(--tap); border: 0; border-radius: var(--radius); background: none; font-weight: 600; font-size: 0.875rem; color: var(--muted); }
 .mode[aria-pressed='true'] { background: var(--paper); color: var(--ink); box-shadow: 0 1px 3px rgb(22 24 31 / 0.16); }
 .mode:focus-visible { outline-offset: 1px; }
 .submit { align-self: stretch; }
@@ -412,7 +396,14 @@ div.panel-foot:not(.line-foot) { display: flex; flex-direction: column; gap: 0.5
 .custom { padding-top: 0.75rem; border-top: 1px solid var(--line); }
 .preset-name { display: inline-flex; align-items: center; gap: 0.375rem; }
 .preset-name svg { color: var(--cobalt); }
-.archive-date { margin: -0.25rem 0 0; font: 700 1.125rem/1.2 var(--display); color: var(--cobalt); }
+.archive-date { margin: -0.25rem 0 0; font: 600 1rem/1.3 var(--sans); color: var(--cobalt); }
+.admin-only { padding: 0.75rem 0; border-top: 1px solid var(--line); font-size: 0.9375rem; color: var(--ink); }
+/* Deleting a sticker: one destructive action, said plainly, asked for in place. */
+.link.danger { color: var(--error); }
+.button.danger { background: var(--error); color: #fff; }
+.button.danger:hover:not(:disabled) { background: #7d2015; }
+.confirm { display: flex; flex-direction: column; gap: 0.5rem; margin-top: 0.5rem; padding: 0.75rem; border: 1px solid rgb(154 42 29 / 0.35); border-radius: var(--radius); background: #fdf6f4; color: var(--ink); font-size: 0.875rem; line-height: 1.4; }
+.confirm p { margin: 0; }
 .unavailable { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.75rem; }
 
 @media (prefers-reduced-motion: reduce) {
@@ -425,5 +416,34 @@ div.panel-foot:not(.line-foot) { display: flex; flex-direction: column; gap: 0.5
   :root { --muted: #3d3c42; --line: #8c8478; }
 }
 
-/* A phone on its side: the headword is sized from the screen's height too, so the set starts in the first view. */
-@media (orientation: landscape) and (max-height: 520px) { .headword { font-size: clamp(5.5rem, 34svh, 10rem); } }
+/* Stacked (under 1100px): a stretch of scrolling after the set during which the set holds still at the top of the
+   screen, so the page's own scroll turns the pot while it stays in view, both ways (MOT-01). Only where the whole set
+   fits the screen; with large text or a short window the page simply scrolls. */
+.runway { height: 34svh; pointer-events: none; }
+@media (max-width: 1099px) and (min-height: 540px) { .stage { position: sticky; top: 0; align-self: start; z-index: 1; } }
+@media (max-width: 1099px) and (max-height: 539px) { .runway { display: none; } }
+
+/* Small phones: the entry tightens so the set and Add stickers arrive in the first view. */
+@media (max-width: 699px) {
+  .tea { row-gap: calc(1.5 * var(--u)); }
+  .definition { font-size: 1rem; line-height: 1.4; }
+}
+@media (max-width: 699px) and (max-height: 640px) {
+  .masthead { min-height: 2.5rem; }
+  .headword { font-size: 2.5rem; }
+  .pron { padding-bottom: 0.5rem; font-size: 1.0625rem; }
+  .definition { margin-top: 0.5rem; font-size: 0.9375rem; }
+  .turntable { height: clamp(12rem, min(42svh, 78vw), 22rem); }
+}
+/* A phone on its side: the entry and the set side by side, so the set and Add stickers start in the first view. */
+@media (orientation: landscape) and (max-height: 520px) and (min-width: 560px) and (max-width: 1099px) {
+  .tea { grid-template-columns: repeat(8, minmax(0, 1fr)); grid-template-rows: auto 1fr; }
+  .masthead { grid-column: 1 / 4; grid-row: 1; }
+  .entry { grid-column: 1 / 4; grid-row: 2; align-self: start; }
+  .headword { font-size: 2.5rem; }
+  .definition { font-size: 0.9375rem; }
+  .stage { grid-column: 4 / -1; grid-row: 1 / span 2; margin-inline: 0 calc(-1 * var(--inset)); }
+  .turntable { height: max(11rem, calc(100svh - 7rem)); }
+  .stickers { padding-inline: 0 var(--inset); }
+  .hotspots[data-floating='false'] { padding-inline: 0 var(--inset); }
+}

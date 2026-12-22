@@ -88,9 +88,5 @@ export type Viewer = { username: string; name: string; admin: boolean; canClaim:
 // entries: one stretch of the book, newest first. next: the cursor for the stretch after it, or null at the end.
 export type Book = { entries: Entry[]; total: number; next: number | null; placements: Placement[] };
 export type Session = { viewer: Viewer | null; accounts: boolean };
-export type BookState = Book & Session;
-// What the book shows before the server has answered, or while it can't: the originals, nothing placed.
-export const ORIGINAL_BOOK: Book = {
-  entries: ORIGINALS.map((o, i) => ({ id: o.id, seq: ORIGINALS.length - i, title: o.title, author: null, original: true, slot: null, hidden: false })),
-  total: ORIGINALS.length, next: null, placements: [],
-};
+// unavailable: the first HTML couldn't read the book, so the page shows that rather than a catalogue it can't vouch for.
+export type BookState = Book & Session & { unavailable?: boolean };

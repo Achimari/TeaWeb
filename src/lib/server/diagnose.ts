@@ -25,9 +25,11 @@ export const logFailure = (route: string, error: unknown) =>
 export type Readiness = { release: string; line: boolean; book: boolean; accounts: 'open' | Failure; bootstrap?: 'claimable' | 'off' };
 export async function readiness(db: PrismaClient | null, { release, accountsOpen, bootstrap }: { release: string; accountsOpen: boolean; bootstrap?: () => Promise<boolean> }): Promise<Readiness> {
   const ok = async (...reads: (() => Promise<unknown>)[]) => { try { await Promise.all(reads.map((r) => r())); return true; } catch { return false; } };
-  const line = db ? await ok(() => db.queueEntry.findFirst({ select: { id: true } }), () => db.sharedTimer.findFirst({ select: { id: true } })) : false;
+  // Last five's tables too, so a release whose migration didn't run is not ready.
+  const line = db ? await ok(() => db.queueEntry.findFirst({ select: { id: true } }), () => db.sharedTimer.findFirst({ select: { id: true } }),
+    () => db.timerRun.findFirst({ select: { version: true } }), () => db.timerRunJoin.findFirst({ select: { id: true } })) : false;
   // Every table a member's visit reads or writes: the book, the pot, the accounts and their sessions, the admin claim.
-  const book = db ? await ok(() => db.artwork.findFirst({ select: { id: true } }), () => db.placement.findFirst({ select: { slot: true } }), () => db.user.findFirst({ select: { id: true, role: true } }),
+  const book = db ? await ok(() => db.artwork.findFirst({ select: { id: true, deletedAt: true } }), () => db.placement.findFirst({ select: { slot: true } }), () => db.user.findFirst({ select: { id: true, role: true } }),
     () => db.session.findFirst({ select: { id: true } }), () => db.account.findFirst({ select: { id: true } }), () => db.adminClaim.findFirst({ select: { keyDigest: true } })) : false;
   const result: Readiness = { release, line, book, accounts: !accountsOpen ? 'config' : book ? 'open' : 'data' };
   if (bootstrap) result.bootstrap = (await bootstrap().catch(() => false)) ? 'claimable' : 'off';

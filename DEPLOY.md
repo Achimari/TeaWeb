@@ -152,8 +152,8 @@ Open the site over HTTPS and check, ideally in two browsers (or one normal and o
 1. The teapot and cup render; turning works.
 2. `/api/state` returns JSON with a `line` and a `timer`, not a 503.
 3. Join from both browsers with different names: both show the same ordered line and total.
-4. Start the timer in one: the other shows the same countdown within a moment. Stop it in the other: the first clears.
-5. Open the cup: the previous day's first five (or the honest empty state).
+4. As the admin, start the timer in one: the other (a guest) shows the same countdown within a moment and "Only an admin can start the timer." in its timer panel. Stop it in the other: the first clears.
+5. Open the cup: Last five, the people who joined while the last finished timer ran (or "No timer has finished yet").
 6. The book opens on its first two pages. Create an account, publish a drawing and add it to the teapot: the other browser shows it within a moment, and both still show it after a reload.
 
 7. `node scripts/check-release.mjs https://tea.achimari.top <commit>` passes (CI runs it after every deploy).

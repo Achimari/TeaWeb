@@ -1,7 +1,7 @@
 // Server-only helpers shared by the API routes: JSON responses, the full state a page needs, and limits.
 import { NextResponse } from 'next/server';
 import { allowRequest } from '@/lib/guest';
-import { ORIGINAL_BOOK, type BookState, type Session, type Viewer } from '@/lib/graffiti';
+import { type BookState, type Session, type Viewer } from '@/lib/graffiti';
 import { sameOrigin } from '@/lib/request-security';
 import type { TeaState } from '@/lib/tea';
 import { clientAddress, guestKey } from './guest';
@@ -66,10 +66,11 @@ export async function bookState(headers: Headers, page: { before?: number; limit
   return { ...await graffiti().book(member?.id ?? null, page), accounts: accountsOpen, viewer: await viewerOf(member) };
 }
 export const BOOK_PAGE = 40;
-// The first frame's book. Without a database it is still a book: the originals, nothing placed.
+// The first frame's book. Without a database nobody can say which stickers still exist (an admin may have deleted
+// some), so it is an empty book that says it can't be reached, and the page asks again.
 export async function firstBook(headers: Headers): Promise<BookState> {
   if (configured()) try { return await bookState(headers, { limit: BOOK_PAGE }); } catch (error) { logFailure('book', error); }
-  return { ...ORIGINAL_BOOK, viewer: null, accounts: false };
+  return { entries: [], total: 0, next: null, placements: [], viewer: null, accounts: false, unavailable: true };
 }
 
 // Every change to the book goes through here: from this site's page, by a signed-in member, within their limits.

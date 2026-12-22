@@ -15,7 +15,7 @@ before(async () => { db = await testDatabase(); prisma = db.client(); store = cr
 after(async () => { await db.drop(); });
 beforeEach(async () => {
   await prisma.placement.deleteMany(); await prisma.artwork.deleteMany({ where: { kind: 'community' } });
-  await prisma.artwork.updateMany({ data: { hiddenAt: null } }); await prisma.adminClaim.deleteMany();
+  await prisma.artwork.updateMany({ data: { hiddenAt: null, deletedAt: null } }); await prisma.adminClaim.deleteMany();
 });
 
 async function member(role: 'member' | 'admin' = 'member') {
@@ -134,6 +134,66 @@ test('members and strangers cannot moderate; a revoked admin loses it at once', 
   }
   await prisma.user.update({ where: { id: admin }, data: { role: 'member' } });
   await refuses(store.setHidden(admin, mark.id, true), 'forbidden');
+});
+
+// ---- Permanent deletion ---------------------------------------------------------------------------------
+test('deleting a placed drawing removes it from the book, the ink and the pot for everyone, and frees its place', async () => {
+  const author = await member(), admin = await member('admin'), mark = await draw(author, 'Gone'), kept = await draw(author, 'Kept');
+  const { slot } = await store.place(author, mark.id);
+  await store.remove(admin, mark.id);
+  for (const viewer of [null, author, admin]) assert.equal((await ids(viewer)).includes(mark.id), false);
+  assert.deepEqual(await store.ink(admin, [mark.id]), {});
+  assert.deepEqual((await store.book(null, { limit: 100 })).placements, []);
+  assert.equal((await store.book(null, { limit: 100 })).total, 21, 'the other drawing and the originals stay');
+  assert.equal((await store.place(author, kept.id)).slot, slot, 'the freed place is used again');
+  assert.equal((await prisma.artwork.findUnique({ where: { id: mark.id }, select: { art: true } }))?.art, null, 'the strokes are erased');
+  await refuses(store.place(author, mark.id), 'missing');
+  await refuses(store.setHidden(admin, mark.id, false), 'missing');
+});
+
+test('deleting an unplaced original survives delivering the originals again; a retry is safe', async () => {
+  const admin = await member('admin'), id = ORIGINALS[5].id;
+  await store.remove(admin, id);
+  await store.remove(admin, id); // a retry after a lost answer
+  const dir = readdirSync('prisma/migrations').find((d) => d.endsWith('_graffiti'))!;
+  await prisma.$executeRawUnsafe(readFileSync(`prisma/migrations/${dir}/migration.sql`, 'utf8').match(/INSERT INTO "artworks"[\s\S]*?;/)![0]);
+  assert.equal((await ids()).includes(id), false);
+  assert.equal((await store.book(null, { limit: 100 })).total, 19);
+  await refuses(store.remove(admin, 'original-nothing'), 'missing');
+});
+
+test('an earlier publish retry cannot bring a deleted drawing back', async () => {
+  const author = await member(), admin = await member('admin'), key = randomUUID();
+  const mark = await store.publish(author, { key, title: 'Once', art });
+  await store.remove(admin, mark.id);
+  await refuses(store.publish(author, { key, title: 'Once', art }), 'missing');
+  assert.equal((await ids()).includes(mark.id), false);
+});
+
+test('only an admin can delete; a revoked admin cannot', async () => {
+  const user = await member(), admin = await member('admin'), mark = await draw(user);
+  for (const actor of [user, randomUUID()]) await refuses(store.remove(actor, mark.id), 'forbidden');
+  await prisma.user.update({ where: { id: admin }, data: { role: 'member' } });
+  await refuses(store.remove(admin, mark.id), 'forbidden');
+  assert.equal((await ids()).includes(mark.id), true);
+});
+
+test('placing and deleting at once never leaves a deleted mark on the pot, and announces each commit', async () => {
+  const author = await member(), admin = await member('admin');
+  for (let i = 0; i < 6; i++) {
+    const mark = await draw(author);
+    await Promise.allSettled([store.place(author, mark.id), other.remove(admin, mark.id)]);
+    assert.equal(await prisma.placement.count({ where: { artworkId: mark.id } }), 0);
+  }
+  const listener = new pg.Client({ connectionString: db.connectionString }), heard: string[] = [];
+  await listener.connect(); await listener.query('LISTEN tea_changes');
+  listener.on('notification', (m) => heard.push(m.payload!));
+  const mark = await draw(author);
+  await listener.query('SELECT 1'); heard.length = 0;
+  await store.remove(admin, mark.id); await store.remove(admin, mark.id);
+  await listener.query('SELECT 1');
+  assert.deepEqual(heard, ['art'], 'one announcement for the deletion, none for the retry');
+  await listener.end();
 });
 
 test('the admin key works once, for one of many simultaneous claims', async () => {

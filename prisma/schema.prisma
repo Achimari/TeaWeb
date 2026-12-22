@@ -51,6 +51,37 @@ model SharedTimer {
   @@map("shared_timer")
 }
 
+/// Every start of the shared timer, kept after it ends: the cup shows who joined the line while the last finished
+/// one ran. version is the shared timer's version that start produced. cancelledAt: stopped before its deadline.
+/// shared_timer stays the one truth about the timer now; these rows are its history, written in the same transaction.
+model TimerRun {
+  version     Int            @id
+  label       String         @db.VarChar(24)
+  durationMs  Int            @map("duration_ms")
+  startedAt   DateTime       @map("started_at") @db.Timestamptz(3)
+  deadline    DateTime       @db.Timestamptz(3)
+  cancelledAt DateTime?      @map("cancelled_at") @db.Timestamptz(3)
+  joins       TimerRunJoin[]
+
+  @@index([deadline])
+  @@map("timer_runs")
+}
+
+/// Someone who joined the line while a timer ran, once per guest per run. Kept apart from queue_entries so the
+/// midnight rollover, a restart or the next timer can't erase a finished run's result.
+model TimerRunJoin {
+  id          BigInt   @id @default(autoincrement())
+  runVersion  Int      @map("run_version")
+  guestKey    String   @map("guest_key") @db.Char(64)
+  displayName String   @map("display_name") @db.VarChar(24)
+  joinedAt    DateTime @map("joined_at") @db.Timestamptz(3)
+  run         TimerRun @relation(fields: [runVersion], references: [version], onDelete: Cascade)
+
+  @@unique([runVersion, guestKey])
+  @@index([runVersion, joinedAt, id])
+  @@map("timer_run_joins")
+}
+
 /// Fixed-window request counters, shared by every server process. Old windows are swept at rollover.
 model RateLimit {
   key         String   @db.VarChar(120)
@@ -140,6 +171,8 @@ model Verification {
 /// A page in the graffiti book. The twenty originals have fixed ids and no strokes (the browser paints them);
 /// a member's drawing keeps its strokes in art (src/lib/graffiti.ts). seq is the book's order and its cursor.
 /// submissionKey makes a retried publish a no-op. A hidden artwork is invisible to everyone but admins.
+/// A deleted one (deletedAt) is gone for everyone: its strokes are erased and the row stays only as a tombstone, so
+/// neither a retried publish nor delivering the originals again can bring it back.
 model Artwork {
   id            String     @id @db.VarChar(36)
   seq           Int        @unique @default(autoincrement())
@@ -149,6 +182,7 @@ model Artwork {
   submissionKey String?    @map("submission_key") @db.VarChar(36)
   art           Json?
   hiddenAt      DateTime?  @map("hidden_at") @db.Timestamptz(3)
+  deletedAt     DateTime?  @map("deleted_at") @db.Timestamptz(3)
   createdAt     DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
   author        User?      @relation(fields: [authorId], references: [id], onDelete: Restrict)
   placement     Placement?

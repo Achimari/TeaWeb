@@ -105,12 +105,25 @@ export default function Book({ graffiti, pot, announce, askToSignIn, inert, flat
 
   // A button that does its work can take itself away, at once or when the server's answer comes. In that same render
   // the focus goes to what is left of its mark, or to the pages.
-  const leaving = useRef<{ from: HTMLElement; id?: string } | null>(null);
-  const keepFocus = (from: HTMLElement, id?: string) => { leaving.current = { from, id }; };
+  const leaving = useRef<{ from: HTMLElement; id?: string; otherwise?: string } | null>(null);
+  const keepFocus = (from: HTMLElement, id?: string, otherwise = '.book-nav button:last-child') => { leaving.current = { from, id, otherwise }; };
   useEffect(() => {
     const was = leaving.current; if (!was || was.from.isConnected) return;
     leaving.current = null; if (document.activeElement !== document.body) return;
-    (root.current?.querySelector<HTMLElement>(`[data-id="${was.id}"] :is(button, [data-see])`) ?? root.current?.querySelector<HTMLElement>('.book-nav button:last-child'))?.focus({ preventScroll: true });
+    const near = was.id ? root.current?.querySelector<HTMLElement>(`[data-id="${CSS.escape(was.id)}"] :is(button, [data-see])`) : null;
+    (near ?? root.current?.querySelector<HTMLElement>(was.otherwise!))?.focus({ preventScroll: true });
+  });
+  // Deleting asks first, in place under the mark: Cancel takes the focus, so Enter can't delete by accident.
+  const [confirming, setConfirming] = useState<string | null>(null), asking = useRef<HTMLElement | null>(null);
+  useEffect(() => { if (confirming) root.current?.querySelector<HTMLElement>(`[data-id="${CSS.escape(confirming)}"] .confirm [data-cancel]`)?.focus(); }, [confirming, root]);
+  const cancelDelete = () => { setConfirming(null); requestAnimationFrame(() => asking.current?.focus()); };
+  // Afterwards the focus goes to the sticker beside it on this spread, or to the book's heading if it was the last.
+  const remove = (entry: Entry, from: HTMLElement) => act(entry.id, 'Sign in again to look after the book.', from, async () => {
+    const at = book.entries.findIndex((e) => e.id === entry.id), near = book.entries[at + 1] ?? book.entries[at - 1];
+    keepFocus(from, near?.id, '#book-title');
+    await graffiti.remove(entry.id);
+    setConfirming(null);
+    announce(`“${entry.title}” is deleted.`);
   });
   // Runs a gated action. Guests are asked to sign in; once they have, the same button is pressed again for them.
   async function act(id: string, reason: string, from: HTMLElement, run: () => Promise<void>) {
@@ -173,7 +186,15 @@ export default function Book({ graffiti, pot, announce, askToSignIn, inert, flat
         <div className="moderate-actions">
           {entry.slot && <button type="button" className="link" onClick={(e) => moderate(entry, e.currentTarget, () => graffiti.unplace(entry.id), `“${entry.title}” is off the teapot.`)}>Take off the teapot<span className="sr-only">: {entry.title}</span></button>}
           <button type="button" className="link" onClick={(e) => moderate(entry, e.currentTarget, () => graffiti.setHidden(entry.id, !entry.hidden), entry.hidden ? `“${entry.title}” is back in the book.` : `“${entry.title}” is hidden.`)}>{entry.hidden ? 'Put back in the book' : 'Hide from everyone'}<span className="sr-only">: {entry.title}</span></button>
+          <button type="button" className="link danger" aria-expanded={confirming === entry.id} onClick={(e) => { asking.current = e.currentTarget; setProblem(null); setConfirming(entry.id); }}>Delete sticker<span className="sr-only">: {entry.title}</span></button>
         </div>
+        {confirming === entry.id && <div className="confirm" role="group" aria-labelledby={`delete-${entry.id}`} onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); cancelDelete(); } }}>
+          <p id={`delete-${entry.id}`}>Delete “{entry.title}”? This permanently removes it from the book{entry.slot ? ' and from the teapot' : ''} for everyone. It can’t be undone.</p>
+          <div className="actions">
+            <button type="button" className="button danger small" aria-busy={working} disabled={working} onClick={(e) => remove(entry, e.currentTarget)}>{working && <LoaderCircle className="spin" size={16} aria-hidden/>}Delete permanently</button>
+            <button type="button" className="button quiet small" data-cancel onClick={cancelDelete}>Cancel</button>
+          </div>
+        </div>}
       </details>}
       {problem?.id === entry.id && <p className="form-error" role="alert">{problem.message}</p>}
     </li>;
@@ -182,7 +203,7 @@ export default function Book({ graffiti, pot, announce, askToSignIn, inert, flat
   return <section ref={root} id="book" className="book" aria-labelledby="book-title" data-closed={!isOpen || undefined} inert={inert || (hydrated && !isOpen)} onKeyDown={onKeyDown}
     role={modal ? 'dialog' : undefined} aria-modal={modal || undefined} tabIndex={-1}>
     <div className="book-head">
-      <h2 id="book-title" className="book-title">{drawing ? 'Your mark' : 'The graffiti book'}</h2>
+      <h2 id="book-title" className="book-title" tabIndex={-1}>{drawing ? 'Your mark' : 'The graffiti book'}</h2>
       {drawing
         ? <button type="button" className="button quiet" onClick={() => setDrawing(false)}>Back to the book</button>
         : <button type="button" className="button primary" onClick={draw}><Pencil size={17} aria-hidden/>Draw</button>}

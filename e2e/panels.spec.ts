@@ -1,7 +1,10 @@
 // Panel usability in a real browser, against the shared PostgreSQL line and timer. Two isolated contexts are two
 // separate guests (separate cookies). Tests leave the shared timer idle when they finish.
 import { expect, type Browser, type Page } from '@playwright/test';
-import { test } from './fixtures';
+import { becomeAdmin, test } from './fixtures';
+
+// Only an admin starts the timer: the page becomes one (a member, then the role in the database).
+const asAdmin = async (page: Page) => { await becomeAdmin(page); await page.evaluate(() => document.fonts.ready); };
 
 // Names unique to this run, so guests left in the shared line by an earlier, interrupted run can't confuse a check.
 const RUN = String(Date.now() % 100000);
@@ -46,8 +49,7 @@ for (const [width, height] of [[1440, 900], [390, 844], [320, 568]]) {
 
 test('on a short phone the custom time and Start are within the sheet, without scrolling it', async ({ page }) => {
   await load(page, 320, 568);
-  await idleTimer(page);
-  await page.reload(); await page.waitForSelector('.stage[data-status="ready"]');
+  await idleTimer(page); await asAdmin(page);
   await page.getByRole('button', { name: /^tea timer/i }).click();
   const panel = page.getByRole('dialog');
   await expect(panel.getByRole('button', { name: /^start$/i })).toBeVisible();
@@ -60,7 +62,7 @@ test('on a short phone the custom time and Start are within the sheet, without s
 test('desktop panels use their height: the last content sits at the foot, not half way down', async ({ page }) => {
   await load(page, 1440, 900);
   await idleTimer(page);
-  for (const name of [/^tea timer/i, /^join the line/i, /^the first five/i]) {
+  for (const name of [/^tea timer/i, /^join the line/i, /^last five/i]) {
     await page.getByRole('button', { name }).first().click();
     await expect(page.locator('.panel .loading')).toHaveCount(0);
     const gap = await page.evaluate(() => {
@@ -87,7 +89,7 @@ test('before joining you can see who is already in today’s line', async ({ bro
 
 test('live updates from other people never move your focus', async ({ browser }) => {
   const other = await guest(browser), me = await guest(browser);
-  await idleTimer(me.page);
+  await idleTimer(me.page); await asAdmin(me.page);
   await join(other.page, named('Otto'));
   await join(me.page, named('Mia')); // Mia is behind Otto
 
@@ -117,7 +119,7 @@ test('live updates from other people never move your focus', async ({ browser })
 
 test('an action you take moves focus to what replaced it; closing returns focus to the callout', async ({ page }) => {
   await load(page, 1440, 900);
-  await idleTimer(page);
+  await idleTimer(page); await asAdmin(page);
   await page.getByRole('button', { name: /^tea timer/i }).click();
   await expect(page.getByRole('button', { name: /^green/i })).toBeFocused(); // first open
   await page.getByRole('button', { name: /^green/i }).click();
@@ -129,9 +131,10 @@ test('an action you take moves focus to what replaced it; closing returns focus 
 });
 
 // UI-06: every panel has its own way back from an outage, and says the business day's own city.
-test('the timer and the first five recover in place with Try again; the archive names its date and city', async ({ page }) => {
+test('the timer and Last five recover in place with Try again; Last five names its city', async ({ page }) => {
+  await load(page, 390, 844); await asAdmin(page);
   await page.route('**/api/state', (route) => route.fulfill({ status: 503, json: { error: 'The line and the timer are unavailable right now. Try again in a little while.' } }));
-  await page.route('**/api/archive', (route) => route.fulfill({ status: 503, json: { error: 'The first five can’t be reached right now.' } }));
+  await page.route('**/api/last-five', (route) => route.fulfill({ status: 503, json: { error: 'The last five can’t be reached right now.' } }));
   await load(page, 390, 844);
   await page.getByRole('button', { name: /^tea timer/i }).click();
   const panel = page.getByRole('dialog');
@@ -141,10 +144,10 @@ test('the timer and the first five recover in place with Try again; the archive 
   await expect(panel.getByRole('button', { name: /green/i })).toBeVisible();
   await expect(panel.getByText('Start a tea now')).toBeVisible(); await expect(panel.getByText('Or set your own time')).toBeVisible();
   await page.keyboard.press('Escape');
-  await page.getByRole('button', { name: /^the first five/i }).click();
-  await expect(panel.getByRole('alert')).toHaveText('The first five can’t be reached right now.');
-  await page.unroute('**/api/archive');
+  await page.getByRole('button', { name: /^last five/i }).click();
+  await expect(panel.getByRole('alert')).toHaveText('The last five can’t be reached right now.');
+  await page.unroute('**/api/last-five');
   await panel.getByRole('button', { name: 'Try again' }).click();
-  await expect(panel.locator('.archive-date time')).toHaveAttribute('datetime', /^\d{4}-\d{2}-\d{2}$/);
-  await expect(panel).toContainText('midnight, Riga time');
+  await expect(panel.getByText(/no timer has finished yet/i)).toBeVisible();
+  await expect(panel).toContainText('Riga time');
 });

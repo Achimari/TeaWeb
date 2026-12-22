@@ -7,7 +7,7 @@ import { test } from './fixtures';
 
 type Layout = { pins: number[][]; labels: number[][]; pot: number };
 const TOLERANCE = 2; // px: rounding of projected points
-const PANELS = [{ part: 'Tea timer', name: /^tea timer/i }, { part: 'Join the line', name: /^join the line/i }, { part: 'The first five', name: /^the first five/i }];
+const PANELS = [{ part: 'Tea timer', name: /^tea timer/i }, { part: 'Join the line', name: /^join the line/i }, { part: 'Last five', name: /^last five/i }];
 
 async function layout(page: Page): Promise<Layout> {
   return page.evaluate(() => {

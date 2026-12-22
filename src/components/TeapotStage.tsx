@@ -42,11 +42,25 @@ function insetsFor(scene: HTMLElement, { sheet }: Layout): Insets | Insets[] {
 const PARTS: { part: Part; label: string }[] = [
   { part: 'spout', label: 'Tea timer' },
   { part: 'body', label: 'Join the line' },
-  { part: 'cup', label: 'The first five' },
+  { part: 'cup', label: 'Last five' },
 ];
 // The resting view: on wide screens a near-profile with the spout to the right; on phones the spout turns toward
 // the viewer, which makes the pot narrower and so larger in a narrow frame.
 const homeYaw = () => (window.innerWidth < 700 ? -0.45 : 0.3);
+export const MODEL = '/models/teapot.glb';
+// A throwaway context says whether this browser can draw WebGL at all, before anything is downloaded for it.
+function canRender(): boolean {
+  try {
+    const probe = document.createElement('canvas'), gl = probe.getContext('webgl2') ?? probe.getContext('webgl');
+    gl?.getExtension('WEBGL_lose_context')?.loseContext();
+    return Boolean(gl);
+  } catch { return false; }
+}
+// The same request GLTFLoader makes (same-origin fetch), so the browser hands it the preloaded response.
+function preloadModel() {
+  if (document.querySelector(`link[rel="preload"][href="${MODEL}"]`)) return;
+  document.head.append(Object.assign(document.createElement('link'), { rel: 'preload', as: 'fetch', href: MODEL, crossOrigin: 'anonymous' }));
+}
 // public/still/teapot.webp, rendered from the same model by scripts/build-still.mjs.
 const STILL = { width: 810, height: 463 };
 
@@ -72,7 +86,7 @@ export default function TeapotStage({ ref, onOpen, active, badges, marks, inert,
   useEffect(() => { badgeOf.current = badges; });
   const scene = useRef<TeapotScene | null>(null);
   const yaw = useRef(0), target = useRef(0), easing = useRef(0), last = useRef(0);
-  const press = useRef<{ x: number; y: number; from: number; dragging: boolean; samples: { t: number; x: number }[] } | null>(null);
+  const press = useRef<{ x: number; y: number; from: number; dragging: boolean; touch: boolean; samples: { t: number; x: number }[] } | null>(null);
   const coasting = useRef(0);
   const turnTicket = useRef(0);
   const focused = useRef<Part | null>(null);
@@ -129,14 +143,19 @@ export default function TeapotStage({ ref, onOpen, active, badges, marks, inert,
     node.addEventListener('webglcontextlost', lost);
     // While the lid or the framing glides, the callouts step aside (like during a turn) and come back placed for
     // the settled scene, so a transition can't leave them anywhere but where the still scene puts them.
-    import('@/lib/teapot-scene').then(({ createTeapotScene }) => createTeapotScene(node, (settled) => {
+    // Only a browser that can draw WebGL pays for three.js and the model: the rest keep the still and the buttons
+    // and fetch neither. The model's request starts with the scene's code, not after it.
+    if (!canRender()) { Promise.resolve().then(() => { if (!cancelled) setStatus('failed'); }); return () => { cancelled = true; node.removeEventListener('webglcontextlost', lost); }; }
+    performance.mark('tea:capable');
+    preloadModel();
+    import('@/lib/teapot-scene').then(({ createTeapotScene }) => { performance.mark('tea:imported'); return createTeapotScene(node, (settled) => {
       stage.current?.setAttribute('data-yaw', yaw.current.toFixed(4)); // the turn as drawn, for the e2e checks
       if (!settled) { stage.current?.setAttribute('data-moving', 'true'); return; }
       stage.current?.removeAttribute('data-moving');
       if (scene.current) stage.current?.setAttribute('data-gpu', scene.current.resources()); // e2e/book.spec.ts watches it for leaks
       const pot = scene.current?.anchors()?.pot; if (pot) stage.current?.setAttribute('data-pot', String(Math.round(pot.right - pot.left))); // the set's size on screen, for the e2e checks
       if (!stage.current?.hasAttribute('data-turning')) placeLabels.current();
-    })).then((created) => {
+    }); }).then((created) => {
       if (cancelled) { created.dispose(); return; }
       scene.current = created; yaw.current = target.current = homeYaw(); created.setYaw(yaw.current);
       created.setReducedMotion(window.matchMedia(reducedQuery).matches);
@@ -144,6 +163,7 @@ export default function TeapotStage({ ref, onOpen, active, badges, marks, inert,
       words = new ResizeObserver(() => placeLabels.current()); for (const { part } of PARTS) words.observe(labels.current[part]!); // the visitor's text size, or a font, changed the callouts
       document.fonts?.ready.then(() => { if (!cancelled) created.resize(insetsFor(canvas.current!, layout.current)); }); // the corner type's size settles once its fonts load
       setStatus('ready');
+      performance.mark('tea:ready'); performance.measure('tea:startup', 'tea:capable', 'tea:ready');
     }).catch((error) => { console.error('The 3D teapot could not load.', error); if (!cancelled) setStatus('failed'); });
     return () => { cancelled = true; settleFlight(); observer?.disconnect(); words?.disconnect(); node.removeEventListener('webglcontextlost', lost); cancelAnimationFrame(easing.current); cancelAnimationFrame(coasting.current); scene.current?.dispose(); scene.current = null; };
   }, []);
@@ -253,8 +273,9 @@ export default function TeapotStage({ ref, onOpen, active, badges, marks, inert,
   function jumpTo(instant: boolean) { jumping.current = true; stage.current?.scrollIntoView({ behavior: instant ? 'auto' : 'smooth', block: 'start' }); }
   useEffect(() => {
     const node = stage.current; if (!node) return;
+    // Reduced motion: no ambient turning, and a scene that can't render has nothing to turn; either way the wheel is the browser's.
     const onWheel = (event: WheelEvent) => {
-      if (event.ctrlKey || scrolls() || (event.target as Element).closest('.book, .panel, .stickers')) return;
+      if (reduced || !scene.current || event.ctrlKey || scrolls() || (event.target as Element).closest('.book, .panel, .stickers')) return;
       event.preventDefault(); settleFlight();
       const delta = Math.abs(event.deltaX) > Math.abs(event.deltaY) ? event.deltaX : event.deltaY;
       turnTo(target.current + wheelTurn(delta, event.deltaMode, window.innerHeight));
@@ -294,16 +315,19 @@ export default function TeapotStage({ ref, onOpen, active, badges, marks, inert,
     cancelAnimationFrame(coasting.current); coasting.current = 0; // a touch catches a coasting pot
     cancelAnimationFrame(easing.current); easing.current = 0; target.current = yaw.current; // and catches a wheel turn
     endTurn();
-    press.current = { x: event.clientX, y: event.clientY, from: yaw.current, dragging: false, samples: [] };
+    press.current = { x: event.clientX, y: event.clientY, from: yaw.current, dragging: false, touch: event.pointerType === 'touch', samples: [] };
   }
   function onPointerMove(event: React.PointerEvent<HTMLCanvasElement>) {
     const start = press.current;
     if (!start) { setHover(scene.current?.pick(event.clientX, event.clientY) ?? null); return; }
     const dx = event.clientX - start.x, dy = event.clientY - start.y;
     if (!start.dragging && Math.hypot(dx, dy) < 6) return; // a press that barely moves is a click
+    // A finger moving up or down is scrolling the page (touch-action: pan-y), and that scroll turns the pot already:
+    // counting it as a drag too would turn it twice. On touch only the sideways part drags.
+    const along = start.touch ? dx : Math.abs(dx) >= Math.abs(dy) ? dx : -dy;
+    if (start.touch && !start.dragging && Math.abs(dx) < Math.abs(dy)) return;
     start.dragging = true; setHover(null);
     beginTurn();
-    const along = Math.abs(dx) >= Math.abs(dy) ? dx : -dy;
     start.samples.push({ t: event.timeStamp, x: along }); if (start.samples.length > 12) start.samples.shift();
     turnTo(start.from + dragTurn(along, event.currentTarget.clientWidth), true);
   }
@@ -312,7 +336,7 @@ export default function TeapotStage({ ref, onOpen, active, badges, marks, inert,
     if (start?.dragging) {
       // Let go while moving and the pot keeps turning, slowing to a stop (not under reduced motion).
       // The release itself is the last sample, so a finger held still before lifting throws nothing.
-      const dx = event.clientX - start.x, dy = event.clientY - start.y, release = { t: event.timeStamp, x: Math.abs(dx) >= Math.abs(dy) ? dx : -dy };
+      const dx = event.clientX - start.x, dy = event.clientY - start.y, release = { t: event.timeStamp, x: start.touch ? dx : Math.abs(dx) >= Math.abs(dy) ? dx : -dy };
       let velocity = reduced ? 0 : releaseVelocity([...start.samples, release], event.currentTarget.clientWidth), last = performance.now();
       const glide = (now: number) => {
         const step = coast(velocity, now - last); last = now; velocity = step.velocity;
@@ -338,7 +362,6 @@ export default function TeapotStage({ ref, onOpen, active, badges, marks, inert,
   return <div ref={stage} id="pot" className="stage" data-status={status}>
     <div className="turntable" onKeyDown={onKeyDown} inert={inert}
       {...(status !== 'failed' && { 'tabIndex': 0, 'role': 'group', 'aria-roledescription': '3D object', 'aria-label': 'Teapot and cup. Left and right arrow keys turn the teapot; Home faces it forward.' })}>
-      {!phone && <svg className="pencil" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden><path d="M 9 62 A 45 40 0 0 1 58 9"/><path d="M 71 11 A 45 40 0 0 1 93 30"/><path d="M 24 93 A 45 40 0 0 1 8 74"/></svg>}
       <canvas ref={canvas} className="scene" aria-hidden onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={() => { press.current = null; endTurn(); }} onPointerLeave={() => { if (!press.current) setHover(null); }}
         data-hover={hover !== null}/>
       {/* A still of the same pot and cup, while the scene loads and wherever it can't run. Decoration: the buttons

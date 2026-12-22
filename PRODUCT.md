@@ -12,10 +12,10 @@ English-speaking visitors to a small, playful tea gathering. They come to leaf t
 
 ## Product Purpose
 
-The Tea Party is one page at `/`: an abstract magazine opened at one dictionary entry, **Tea.**, set beside an original 3D cobalt teapot and its cup on cream ruled paper. The object can be touched and turned. **Add stickers** opens the graffiti book. The book holds every mark, starting with the twenty originals; the teapot starts bare and wears the marks people put on it. Three parts of the object do three more things:
-- the spout starts and shows the one tea timer everyone shares
+The Tea Party is one page at `/`: one dictionary entry, **Tea.**, set like the user's framed dictionary print, beside an original 3D cobalt teapot and its cup on a plain off-white page. The object can be touched and turned. **Add stickers** opens the graffiti book. The book holds every mark, starting with the twenty originals; the teapot starts bare and wears the marks people put on it. Three parts of the object do three more things:
+- the spout shows the one tea timer everyone shares (an admin starts it)
 - the pot lets you join today's shared line (its lid lifts open as you do)
-- the cup shows yesterday's first five
+- the cup shows **Last five**: the most recent people who joined the line while the last finished timer ran
 
 Success means a visitor remembers the teapot, sees their own drawing land on it, finds all three parts without instructions, and can join or leave the line in seconds.
 
@@ -42,7 +42,8 @@ The book and the object are the interface. You turn pages, draw, and watch the i
 - **Marks on the teapot:**
   - Adding a mark is a separate, deliberate action on any mark in the book, by any member. Everyone sees the same pot, on every visit.
   - Each original has the place it was composed for. There are eight more places for members' drawings; when they are taken, the drawing stays in the book and the page says the pot is full.
-  - Only an admin can take a mark off the pot, hide it from the book, or put it back in the book. Hiding also takes it off the pot.
+  - Only an admin can take a mark off the pot (it stays in the book and its place is free again), hide it from the book, or put it back in the book. Hiding also takes it off the pot. These are reversible.
+  - An admin can also **delete a sticker** permanently, originals included, after a confirmation that names it: it leaves the book, the ink endpoint and the pot for everyone, at once and after a reload. Deletion survives re-delivering the originals and a late publish retry can't bring the drawing back. If the first HTML can't read the book, the page says it can't be reached instead of showing a catalogue it can't vouch for.
 - **Members:** a username, a display name and a password; no email, so a lost password cannot be recovered. The first admin claims a one-time key set by whoever runs the site.
 - **Anonymous identity:** the line uses a random token in an HttpOnly cookie, stored server-side only as a hash. It is separate from any account: signing in or out never changes a place in line.
 - **Display names:** 2–24 characters, validated in the API and in the database.
@@ -55,16 +56,16 @@ The book and the object are the interface. You turn pages, draw, and watch the i
 - **Daily archive:**
   - At the end of each day the first five are archived and the line is cleared, transactionally and idempotently.
   - The server runs this on a five-minute schedule, plus a check on every line read and write.
-- **The first five:** shows yesterday's archive with its date and order. Fewer than five shows only real people; nobody shows an honest empty state. They are never called winners, and nothing implies they were served.
-- **The tea timer:** one timer for the whole site, owned by the server, not by whoever started it. Anyone may start it while it is idle or finished, and anyone may stop it. Simultaneous starts: one wins, the rest get the running timer. A Stop only ends the timer it was pressed for. At the deadline everyone sees Ready until it is cleared or the next pot starts. Each device counts down to the server's deadline against its measured clock offset.
+- **Last five (the cup):** up to five of the most recent distinct people who successfully joined the line between the last finished timer's start and its deadline, newest first, with that timer's label and the time it was ready (business time zone). The running timer, or one stopped before its deadline, leaves the previous result showing; a finished run nobody joined shows an empty list for that run; before any timer has finished it says so. The result is stored with the timer's run, so a restart, the next timer, clearing it or the midnight rollover can't erase it. It shows names and times only. Never called winners; nothing implies anyone was served. The daily first-five archive is still kept and served at `/api/archive` for anything that reads it.
+- **The tea timer:** one timer for the whole site, owned by the server, not by whoever started it. Only a signed-in admin may start it (the role is read from the database on every start) while it is idle or finished; everyone sees the countdown and Ready, and anyone may stop or clear it. Simultaneous starts: one wins, the rest get the running timer. A Stop only ends the timer it was pressed for. At the deadline everyone sees Ready until it is cleared or the next pot starts. Each device counts down to the server's deadline against its measured clock offset.
 - **Notifications:** optional and local to each device; permission is asked only when the visitor presses the button.
 - Hosting, the database setup and the limits are recorded in `DEPLOY.md`.
 
 ## Brand Commitments
 
 - Name: The Tea Party.
-- Composition: an abstract magazine spread, after `design/tea-editorial/ART-DIRECTION.md` and its concept images. One dictionary entry, set in Chakra Petch, faces one sculptural object.
-- The words are fixed: **Tea.** / [tee] noun. / a hot beverage made by infusing the dried crushed leaves of the tea plant in boiling water. / the ultimate comfort drink.
+- Composition: the user's framed **Tea.** dictionary print is the current typographic brief (December 2026): a quiet serif headword, "[tee]" upright with "noun." in true bold italic, one fine dark rule, an upright serif definition, on a plain neutral page. One dictionary entry, set in Source Serif 4, faces one sculptural object. `design/tea-editorial/ART-DIRECTION.md` keeps the pottery and the spread's placement; its ruled paper and angular type are retired.
+- The words are fixed: **Tea.** / [tee] ***noun.*** / a hot beverage made by infusing the dried crushed leaves of the tea plant in boiling water. / the ultimate comfort drink.
 - The teapot and cup are original: generated by `scripts/build-teapot.mjs` after `design/tea-editorial/ceramic-model-sheet.png`, not a stock model.
 
 ## Evidence on Hand
@@ -74,7 +75,7 @@ The book and the object are the interface. You turn pages, draw, and watch the i
 
 ## Voice
 
-Loud on the artwork, plain in the panels. The page's one statement is the dictionary entry for Tea. The marks themselves carry the rest of the voice. Action labels stay literal and instantly understandable: Add stickers, Tea timer, Join the line, The first five. Panels are warm and clear ("Nobody’s here yet. You could be first." "One timer for the whole party." "The pot’s ready."). The shared timer never implies one visitor owns it. No technical words on screen, no invented people or activity, and nothing that suggests the first five were served. DESIGN.md has the full copy.
+Loud on the artwork, plain in the panels. The page's one statement is the dictionary entry for Tea. The marks themselves carry the rest of the voice. Action labels stay literal and instantly understandable: Add stickers, Tea timer, Join the line, Last five. Panels are warm and clear ("Nobody’s here yet. You could be first." "One timer for the whole party." "The pot’s ready."). The shared timer never implies one visitor owns it. No technical words on screen, no invented people or activity, and nothing that suggests the last five were served. DESIGN.md has the full copy.
 
 ## Product Principles
 
@@ -92,5 +93,5 @@ Loud on the artwork, plain in the panels. The page's one statement is the dictio
 - Form errors are tied to their fields; joining, leaving and a ready timer are announced.
 - **Add stickers** is a real button. On wide screens it is a disclosure (its expanded state is announced, the focus stays on it and Tab goes on into the book); on narrow screens the book is a modal dialog that takes the focus, keeps it, and gives it back to what opened it. Escape closes whichever layer is on top: the account card over the book, then the book.
 - The book turns with labelled buttons and the arrow keys. Freehand drawing needs a pointer; browsing, choosing and placing any mark does not. Every preview is named by its title and author.
-- Reduced motion makes turns instant, removes coasting, panel and book animation, page turns and the ink's flight, turns off scroll-to-turn, and shows the lid already open.
+- Reduced motion makes turns instant, removes coasting, panel and book animation, page turns and the ink's flight, turns off scroll- and wheel-to-turn, and shows the lid already open.
 - At high zoom or on very short screens the page scrolls rather than hiding controls.

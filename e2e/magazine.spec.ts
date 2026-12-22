@@ -1,4 +1,4 @@
-// The magazine: one dictionary entry set as real, angular text beside the sculpture, Add stickers as the way into
+// The magazine: one dictionary entry set as real serif text beside the sculpture, Add stickers as the way into
 // the book, and scrolling that turns the pot (wheel over the set where the page fits; the page's own scroll where
 // it doesn't), never both at once and never when something else scrolled the page.
 import { expect, type CDPSession, type Page } from '@playwright/test';
@@ -16,26 +16,39 @@ const scrollY = (page: Page) => page.evaluate(() => window.scrollY);
 const TURN_PER_PIXEL = (Math.PI * 2) / 1400; // src/lib/rotation.ts
 
 for (const [width, height] of [[1440, 900], [390, 844], [320, 568]] as const)
-  test(`at ${width}×${height} the entry is live, upright angular text that fits its tracks`, async ({ page }) => {
+  test(`at ${width}×${height} the entry is live serif text, set like the print, that fits its tracks`, async ({ page }) => {
     await page.setViewportSize({ width, height }); await ready(page); await page.evaluate(() => document.fonts.ready);
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Tea.');
     await expect(page.locator('.pron')).toHaveText('[tee] noun.');
     const found = await page.evaluate(() => {
-      const h1 = document.querySelector('.headword')!, def = document.querySelector<HTMLElement>('.definition')!, style = getComputedStyle(h1);
+      const h1 = document.querySelector('.headword')!, def = document.querySelector<HTMLElement>('.definition')!, pron = document.querySelector('.pron')!, pos = pron.querySelector('i')!;
+      const style = getComputedStyle(h1), family = style.fontFamily.split(',')[0].replaceAll('"', '');
       const text = (node: Element) => { const r = document.createRange(); r.selectNodeContents(node); return r.getBoundingClientRect(); };
       // Where "the ultimate comfort drink." starts: its own line, at the definition's left edge.
       const second = document.createRange(), after = def.querySelector('br')!.nextSibling!; second.setStart(after, 0); second.setEnd(after, 1);
       const entry = document.querySelector('.entry')!.getBoundingClientRect();
+      // The whole entry selects as one piece of text, in reading order.
+      const selection = getSelection()!; selection.selectAllChildren(document.querySelector('.entry')!); const selected = selection.toString(); selection.removeAllRanges();
+      const loaded = (weight: string, fontStyle: string) => [...document.fonts].some((f) => f.family.replaceAll('"', '') === family && f.weight === weight && f.style === fontStyle && f.status === 'loaded');
       return {
-        definition: def.innerText, family: style.fontFamily, upright: [h1, def, document.querySelector('.pron')!].every((n) => getComputedStyle(n).fontStyle === 'normal'),
-        weight: style.fontWeight, selectable: getComputedStyle(h1).userSelect !== 'none',
-        loaded: ['500', '700'].every((w) => [...document.fonts].some((f) => f.family === style.fontFamily.split(',')[0] && f.weight === w && f.status === 'loaded')),
+        definition: def.innerText, selected, family, fallback: style.fontFamily,
+        upright: [h1, def, pron].every((n) => getComputedStyle(n).fontStyle === 'normal'),
+        noun: { style: getComputedStyle(pos).fontStyle, weight: getComputedStyle(pos).fontWeight, synthesis: getComputedStyle(pos).fontSynthesis },
+        weight: style.fontWeight, selectable: [h1, pron, def].every((n) => getComputedStyle(n).userSelect !== 'none'),
+        loaded: { upright: loaded('400', 'normal'), boldItalic: loaded('700', 'italic') },
+        rule: { width: getComputedStyle(pron).borderBottomWidth, color: getComputedStyle(pron).borderBottomColor },
         lineStart: Math.abs(second.getBoundingClientRect().left - text(def).left), headword: text(h1), entry: { left: entry.left, right: entry.right },
         sideways: document.documentElement.scrollWidth - innerWidth,
       };
     });
     expect(found.definition).toBe(DEFINITION);
-    expect(found.family).toMatch(/^display,/); // next/font's name for the self-hosted Chakra Petch expect(found.loaded).toBe(true); expect(found.upright).toBe(true); expect(found.weight).toBe('700'); expect(found.selectable).toBe(true);
+    expect(found.selected.replace(/\s+/g, ' ').trim()).toBe(`Tea. [tee] noun. ${DEFINITION.replace('\n', ' ')}`);
+    expect(found.family).toBe('sourceSerif'); // next/font's name for the self-hosted Source Serif 4
+    expect(found.fallback).toMatch(/Georgia.*serif$/); // a serif to the end, however the font fails
+    expect(found.loaded).toEqual({ upright: true, boldItalic: true }); // both real files, not synthesised styles
+    expect(found.upright).toBe(true); expect(found.weight).toBe('400'); expect(found.selectable).toBe(true);
+    expect(found.noun).toEqual({ style: 'italic', weight: '700', synthesis: 'none' });
+    expect(found.rule.width).toBe('1px'); expect(found.rule.color).toBe('rgb(24, 24, 28)');
     expect(found.lineStart).toBeLessThan(1);
     expect(found.headword.left).toBeGreaterThanOrEqual(0); expect(found.headword.right).toBeLessThanOrEqual(width);
     expect(found.headword.right).toBeLessThanOrEqual(found.entry.right + 2); // its own tracks, clear of the set
@@ -49,8 +62,39 @@ test('without its fonts the entry falls back whole: same words, nothing cut, no 
     expect(await page.locator('.definition').innerText()).toBe(DEFINITION);
     const fit = await page.evaluate(() => { const r = document.createRange(); r.selectNodeContents(document.querySelector('.headword')!); const b = r.getBoundingClientRect(); return { left: b.left, right: b.right, sideways: document.documentElement.scrollWidth - innerWidth }; });
     expect(fit.left).toBeGreaterThanOrEqual(0); expect(fit.right).toBeLessThanOrEqual(width); expect(fit.sideways).toBe(0);
+    expect(await page.locator('.headword').evaluate((n) => getComputedStyle(n).fontFamily)).toMatch(/serif$/); // the fallback is still a serif
     await expect(opener(page)).toBeVisible();
   }
+});
+
+// MOT-01: an ordinary swipe over a stacked page turns the pot visibly (the audit measured 5° on a phone and 2° on a
+// tablet), with the pot still on screen, and the swipe back undoes it.
+for (const [width, height] of [[390, 844], [820, 1180]] as const)
+  test(`at ${width}×${height} an ordinary touch swipe turns the pot 20–60° while it stays in view, and back`, async ({ browser }) => {
+    const context = await browser.newContext({ viewport: { width, height }, hasTouch: true, isMobile: width < 700 }), page = await context.newPage();
+    await ready(page); const from = await rest(page);
+    const cdp: CDPSession = await context.newCDPSession(page);
+    await cdp.send('Input.synthesizeScrollGesture', { x: width / 2, y: height * 0.6, yDistance: -200, gestureSourceType: 'touch', speed: 800 });
+    const turned = Math.abs(await rest(page) - from) * 180 / Math.PI;
+    expect(turned).toBeGreaterThanOrEqual(20); expect(turned).toBeLessThanOrEqual(60);
+    const box = (await page.locator('.scene').boundingBox())!;
+    expect(box.y + box.height / 2).toBeGreaterThan(0); expect(box.y + box.height / 2).toBeLessThan(height); // the pot is in view
+    await cdp.send('Input.synthesizeScrollGesture', { x: width / 2, y: height * 0.4, yDistance: 600, gestureSourceType: 'touch', speed: 800 });
+    expect(await scrollY(page)).toBe(0); expect(await rest(page)).toBeCloseTo(from, 2);
+    await context.close();
+  });
+
+test('on a fitted desktop page reduced motion leaves the wheel alone, and the change applies while the page is open', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 }); await ready(page);
+  const from = await rest(page), box = (await page.locator('.scene').boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.mouse.wheel(0, 200); expect(await rest(page)).toBe(from);
+  await page.locator('.turntable').focus(); await page.keyboard.press('ArrowRight'); // deliberate turns still work, at once
+  expect(await rest(page) - from).toBeCloseTo(Math.PI / 12, 3);
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  const before = await rest(page); await page.mouse.wheel(0, 200);
+  expect(await rest(page) - before).toBeCloseTo(200 * TURN_PER_PIXEL, 3);
 });
 
 test('where the page fits, the wheel over the set turns the pot both ways and the page stays put', async ({ page }) => {
@@ -86,7 +130,7 @@ test('on a phone the page scrolls natively and that scroll turns the pot, back a
 test('a jump to the pot, focus finding its place and a panel scrolling inside itself never turn it', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 }); await ready(page); const from = await rest(page);
   // Opening a tea panel brings the set into view above its sheet; closing gives the focus back to the button.
-  await page.getByRole('button', { name: /^the first five/i }).click(); await expect(page.getByRole('dialog', { name: 'The first five' })).toBeVisible();
+  await page.getByRole('button', { name: /^last five/i }).click(); await expect(page.getByRole('dialog', { name: 'Last five' })).toBeVisible();
   await page.waitForTimeout(800); expect(await scrollY(page)).toBeGreaterThan(0);
   await page.getByRole('dialog').evaluate((n) => n.scrollBy(0, 200));
   await page.keyboard.press('Escape'); await expect(page.getByRole('dialog')).toHaveCount(0);

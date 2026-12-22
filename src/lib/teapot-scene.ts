@@ -80,6 +80,10 @@ function studio(): THREE.Scene {
 
 // onRender runs after every drawn frame; `settled` is true once the lid and the framing have stopped moving.
 export async function createTeapotScene(canvas: HTMLCanvasElement, onRender: (settled: boolean) => void): Promise<TeapotScene> {
+  // The model downloads and decodes while the renderer and the studio light are set up, not after.
+  // performance marks (tea:*) time each step of the startup, for the readiness measurements in the README.
+  const loading = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync('/models/teapot.glb').then((gltf) => { performance.mark('tea:model'); return gltf; });
+  loading.catch(() => {}); // awaited below; this only stops an early failure being reported as unhandled
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' });
   const coarse = window.matchMedia('(pointer: coarse)').matches;
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, coarse ? 1.5 : 2));
@@ -88,8 +92,10 @@ export async function createTeapotScene(canvas: HTMLCanvasElement, onRender: (se
 
   const scene = new THREE.Scene();
   const pmrem = new THREE.PMREMGenerator(renderer), room = studio();
-  scene.environment = pmrem.fromScene(room, 0.08).texture;
+  // A 128 px bake without the pre-blur looks the same on the matte glaze and halves the startup bake.
+  scene.environment = pmrem.fromScene(room, 0, 0.1, 100, { size: 128 }).texture;
   room.traverse((object) => { if (object instanceof THREE.Mesh) { object.geometry.dispose(); object.material.dispose(); } });
+  performance.mark('tea:environment');
   // A gentle key from the same high left, only to lay a soft shadow on the floor.
   const key = new THREE.DirectionalLight('#fff3e2', 1.2);
   key.position.set(-5, 9, 6); key.castShadow = true;
@@ -99,8 +105,7 @@ export async function createTeapotScene(canvas: HTMLCanvasElement, onRender: (se
   const floor = new THREE.Mesh(new THREE.PlaneGeometry(40, 40), new THREE.ShadowMaterial({ opacity: 0.13 }));
   floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; scene.add(floor);
 
-  const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
-  const gltf = await loader.loadAsync('/models/teapot.glb');
+  const gltf = await loading.catch((error) => { renderer.dispose(); pmrem.dispose(); scene.environment?.dispose(); throw error; });
   const model = gltf.scene, teapot = model.getObjectByName('Teapot')!, cup = model.getObjectByName('Cup')!, lid = model.getObjectByName('Lid')!;
   const targets: THREE.Mesh[] = [], glow = new Map<Part, THREE.MeshStandardMaterial[]>([['spout', []], ['body', []], ['cup', []]]);
   model.traverse((object) => {
@@ -182,7 +187,7 @@ export async function createTeapotScene(canvas: HTMLCanvasElement, onRender: (se
 
   // Springs advance by the time between animation frames (the rAF timestamps), so a slow frame still moves at the
   // right pace; a loop starting from rest takes one ordinary frame's step.
-  let frameId = 0, lastFrame = 0;
+  let frameId = 0, lastFrame = 0, drawn = false;
   let wet = false; // ink still drying on the glaze
   const animating = () => wet || !settle(lidState, lidTarget) || !settle(shift, 1);
   const draw = (time?: number) => {
@@ -200,6 +205,7 @@ export async function createTeapotScene(canvas: HTMLCanvasElement, onRender: (se
     model.updateMatrixWorld(true);
     if (windowNow && frameDirty) frame();
     renderer.render(scene, camera);
+    if (!drawn) { drawn = true; performance.mark('tea:first-render'); }
     const moving = animating();
     onRender(settle(lidState, lidTarget) && settle(shift, 1)); // drying ink moves nothing the callouts care about
     if (moving) request(); else lastFrame = 0;
