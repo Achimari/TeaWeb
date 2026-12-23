@@ -3,16 +3,17 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { fitTurntable, type CameraBasis, type Window } from './framing';
+import { HOME_YAW } from './rotation';
 import { LID_HINGE, lidPose, settle, stepLid, type LidState } from './lid';
 import { SLOTS } from './graffiti';
 import { createPotArt, surfacePoint, type Mark } from './teapot-art';
+import { createGlaze, finishOf } from './glaze';
 
 export type Part = 'spout' | 'body' | 'cup';
 export type Insets = { top: number; right: number; bottom: number; left: number };
-// Where a callout may point: spots on the part (the first is its usual one), the part's outline on screen, and
-// whether the part is out of sight.
+// Where a part's pin goes on screen, and whether the part is out of sight; and the outlines of the pot and the cup.
 export type Box = { left: number; top: number; right: number; bottom: number };
-export type Anchor = { x: number; y: number; spots: { x: number; y: number }[]; box: Box; hidden: boolean };
+export type Anchor = { x: number; y: number; hidden: boolean };
 // A slot as it is on screen, cut into upright slices from its left edge to its right, in viewport pixels.
 export type Slice = { x: number; top: number; bottom: number };
 export type TeapotScene = {
@@ -27,29 +28,17 @@ export type TeapotScene = {
   setReducedMotion(reduced: boolean): void;
   setHighlight(part: Part | null): void;
   pick(clientX: number, clientY: number): Part | null;
-  anchors(): { parts: Record<Part, Anchor>; pot: Box; cup: Box }; // the parts, and the outlines of the pot (body, lid and handle) and the cup
-  resize(insets: Insets | Insets[]): void; // several candidate free areas: the one that frames the set largest wins
+  // The parts, the outlines of the pot (body, lid and handle) and the cup, and the floor between the pot's body and
+  // the cup where the two share rows of the screen, in pixels.
+  anchors(): { parts: Record<Part, Anchor>; pot: Box; cup: Box; gap: number; ratio: number };
+  // ratio: the cup's apparent width across its belly over the pot's across its own, as projected now.
+  resize(insets: Insets): void; // the part of the canvas the set may use
   dispose(): void;
 };
 
-const FOV = 24;
-// A fine, light ceramic grain in the glaze: colour and sheen speckle a little, on the clay's own coordinates, so it
-// turns with the pot. Procedural, so it costs no download.
-const GRAIN = `
-float grainHash(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
-float grainNoise(vec3 x) {
-  vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
-  return mix(mix(mix(grainHash(i), grainHash(i + vec3(1, 0, 0)), f.x), mix(grainHash(i + vec3(0, 1, 0)), grainHash(i + vec3(1, 1, 0)), f.x), f.y),
-    mix(mix(grainHash(i + vec3(0, 0, 1)), grainHash(i + vec3(1, 0, 1)), f.x), mix(grainHash(i + vec3(0, 1, 1)), grainHash(i + vec3(1, 1, 1)), f.x), f.y), f.z);
-}`;
-function addGrain(material: THREE.MeshStandardMaterial) {
-  material.onBeforeCompile = (shader) => {
-    shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vGrain;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvGrain = position;');
-    shader.fragmentShader = shader.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vGrain;${GRAIN}`)
-      .replace('#include <color_fragment>', '#include <color_fragment>\nfloat grain = grainNoise(vGrain * 96.0) * 0.55 + grainNoise(vGrain * 21.0) * 0.45;\ndiffuseColor.rgb *= 0.93 + 0.12 * grain;')
-      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = clamp(roughnessFactor + (grain - 0.5) * 0.16, 0.0, 1.0);');
-  };
-}
+const FOV = 26;
+// The widest circle of each revolved body, [radius, height] (src/lib/body-profile.mjs; scripts/build-teapot.mjs CUP_OUT).
+const POT_BELLY = [1.48, 0.83] as const, CUP_BELLY = [0.78, 1.05] as const;
 const partOf = (object: THREE.Object3D): Part => {
   for (let node: THREE.Object3D | null = object; node; node = node.parent) {
     if (node.name.startsWith('Spout') || node.name.startsWith('HitSpout')) return 'spout';
@@ -58,24 +47,50 @@ const partOf = (object: THREE.Object3D): Part => {
   return 'body';
 };
 
-// Broad, soft studio light: a warm overhead dome fading to a darker floor, with one large soft source high left.
-// No hard-edged panels, so the satin glaze shows long gradients rather than window-shaped reflections.
+// A soft studio: a warm overhead dome fading to a darker floor, one large soft key high left, a broad pale fill from
+// the right and a faint cool rim behind. No hard-edged panels, so the satin glaze shows long, controlled highlights.
 function studio(): THREE.Scene {
   const room = new THREE.Scene(), dome = new THREE.SphereGeometry(10, 64, 32), position = dome.getAttribute('position'), colours: number[] = [];
-  const top = new THREE.Color('#ffffff'), horizon = new THREE.Color('#d8d2c8'), floor = new THREE.Color('#6d6a66'), c = new THREE.Color();
+  const top = new THREE.Color('#ffffff'), horizon = new THREE.Color('#d6d2ca'), floor = new THREE.Color('#5f5c58'), c = new THREE.Color();
   for (let i = 0; i < position.count; i++) {
     const y = position.getY(i) / 10;
     (y > 0 ? c.copy(horizon).lerp(top, Math.pow(y, 0.6)) : c.copy(horizon).lerp(floor, Math.pow(-y, 0.5))).toArray(colours, i * 3);
   }
   dome.setAttribute('color', new THREE.Float32BufferAttribute(colours, 3));
   room.add(new THREE.Mesh(dome, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide })));
-  // One large, gentle source high left, and a faint cool one behind right that draws the far edge.
-  const soft = new THREE.Mesh(new THREE.SphereGeometry(4.5, 32, 16), new THREE.MeshBasicMaterial({ color: new THREE.Color(1.3, 1.26, 1.18) }));
-  soft.position.set(-5.5, 5.5, 4.5);
-  const rim = new THREE.Mesh(new THREE.SphereGeometry(3.5, 32, 16), new THREE.MeshBasicMaterial({ color: new THREE.Color(0.95, 1.0, 1.1) }));
-  rim.position.set(6, 3, -5);
-  room.add(soft, rim);
+  const light = (radius: number, colour: THREE.Color, x: number, y: number, z: number) => { const m = new THREE.Mesh(new THREE.SphereGeometry(radius, 32, 16), new THREE.MeshBasicMaterial({ color: colour })); m.position.set(x, y, z); room.add(m); };
+  light(3.8, new THREE.Color(1.5, 1.44, 1.34), -5.5, 5.5, 4.5); // key: a tighter, brighter window, so each form gets one clear highlight
+  light(5, new THREE.Color(0.44, 0.45, 0.47), 7, 2.5, 4); // fill: kept low, so it lifts the shadow side without a broad grey sheen
+  light(3.5, new THREE.Color(0.9, 0.97, 1.08), 6, 3, -5); // rim
   return room;
+}
+// The tea: dark amber where it is deep, warmer where it thins against the wall, and a bright meniscus line where it
+// climbs the glaze. Near mirror smooth, so it takes the room's light as liquid does.
+function teaSurface() {
+  const canvas = document.createElement('canvas'); canvas.width = canvas.height = 128;
+  const ctx = canvas.getContext('2d')!, g = ctx.createRadialGradient(64, 64, 0, 64, 64, 64);
+  g.addColorStop(0, '#1e0b03'); g.addColorStop(0.72, '#2a1104'); g.addColorStop(0.92, '#4e2207'); g.addColorStop(0.975, '#8a4a16'); g.addColorStop(1, '#b8742e');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, 128, 128);
+  const map = new THREE.CanvasTexture(canvas); map.colorSpace = THREE.SRGBColorSpace;
+  return map;
+}
+// The model's discs carry no UVs (decimation drops them): lay one flat across the disc, centre at (0.5, 0.5).
+function planarUv(geometry: THREE.BufferGeometry) {
+  geometry.computeBoundingBox(); const { min, max } = geometry.boundingBox!, position = geometry.getAttribute('position'), uv: number[] = [];
+  for (let i = 0; i < position.count; i++) uv.push((position.getX(i) - min.x) / (max.x - min.x || 1), (position.getZ(i) - min.z) / (max.z - min.z || 1));
+  geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+}
+// A soft dark pool on the floor right under a foot: the contact shadow a shadow map is too coarse to draw.
+function contact(radius: number) {
+  const canvas = document.createElement('canvas'); canvas.width = canvas.height = 64;
+  const ctx = canvas.getContext('2d')!, g = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
+  // Darkest right under the foot ring, falling off fast: the piece sits on the floor rather than hovering over a haze.
+  g.addColorStop(0, 'rgba(20,18,16,0.6)'); g.addColorStop(0.62, 'rgba(20,18,16,0.5)'); g.addColorStop(0.74, 'rgba(20,18,16,0.16)'); g.addColorStop(0.9, 'rgba(20,18,16,0.03)'); g.addColorStop(1, 'rgba(20,18,16,0)');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, 64, 64);
+  const map = new THREE.CanvasTexture(canvas);
+  const pool = new THREE.Mesh(new THREE.PlaneGeometry(radius * 2, radius * 2).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map, transparent: true, depthWrite: false }));
+  pool.position.y = 0.002; pool.renderOrder = -1; pool.name = 'Contact';
+  return pool;
 }
 
 // onRender runs after every drawn frame; `settled` is true once the lid and the framing have stopped moving.
@@ -86,7 +101,10 @@ export async function createTeapotScene(canvas: HTMLCanvasElement, onRender: (se
   loading.catch(() => {}); // awaited below; this only stops an early failure being reported as unhandled
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' });
   const coarse = window.matchMedia('(pointer: coarse)').matches;
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, coarse ? 1.5 : 2));
+  // One buffer scale, fixed for the page's life (so a gesture never resizes it), capped at 2× everywhere: at 1.5× a
+  // DPR-3 phone stretched each buffer pixel over two device pixels and the glaze went soft. The scene renders only on
+  // demand, so the extra ~78% pixels cost only while it moves (measured: no change in gesture frame time, README).
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   renderer.toneMapping = THREE.NeutralToneMapping;
   renderer.shadowMap.enabled = true;
 
@@ -97,17 +115,19 @@ export async function createTeapotScene(canvas: HTMLCanvasElement, onRender: (se
   room.traverse((object) => { if (object instanceof THREE.Mesh) { object.geometry.dispose(); object.material.dispose(); } });
   performance.mark('tea:environment');
   // A gentle key from the same high left, only to lay a soft shadow on the floor.
-  const key = new THREE.DirectionalLight('#fff3e2', 1.2);
-  key.position.set(-5, 9, 6); key.castShadow = true;
+  const key = new THREE.DirectionalLight('#fff3e2', 1.15);
+  key.position.set(-3.5, 11, 5); key.castShadow = true; // high, so shadows stay short and close
   key.shadow.mapSize.setScalar(coarse ? 1024 : 2048); key.shadow.radius = 8; key.shadow.bias = -0.0005; key.shadow.normalBias = 0.02;
   Object.assign(key.shadow.camera, { left: -6, right: 6, top: 6, bottom: -6, near: 1, far: 30 });
   scene.add(key);
-  const floor = new THREE.Mesh(new THREE.PlaneGeometry(40, 40), new THREE.ShadowMaterial({ opacity: 0.13 }));
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(40, 40), new THREE.ShadowMaterial({ opacity: 0.18 }));
   floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; scene.add(floor);
 
   const gltf = await loading.catch((error) => { renderer.dispose(); pmrem.dispose(); scene.environment?.dispose(); throw error; });
   const model = gltf.scene, teapot = model.getObjectByName('Teapot')!, cup = model.getObjectByName('Cup')!, lid = model.getObjectByName('Lid')!;
   const targets: THREE.Mesh[] = [], glow = new Map<Part, THREE.MeshStandardMaterial[]>([['spout', []], ['body', []], ['cup', []]]);
+  const glaze = createGlaze(coarse), teaMap = teaSurface();
+  model.updateMatrixWorld(true);
   model.traverse((object) => {
     if (!(object instanceof THREE.Mesh)) return;
     targets.push(object);
@@ -116,10 +136,16 @@ export async function createTeapotScene(canvas: HTMLCanvasElement, onRender: (se
     object.castShadow = true; object.receiveShadow = true;
     // Each part gets its own material copies, so a hover can light up one part only.
     object.material = (object.material as THREE.MeshStandardMaterial).clone();
-    if (!object.name.endsWith('Tea')) addGrain(object.material as THREE.MeshStandardMaterial);
+    // The paint is laid out in the frame of the piece it belongs to (the pot, the lid, the cup), so it turns and lifts with it.
+    const finish = finishOf(object.name), frame = [lid, cup].find((root) => root.getObjectById(object.id)) ?? teapot;
+    if (object.name.endsWith('Tea')) planarUv(object.geometry);
+    if (object.name.endsWith('Tea')) Object.assign(object.material, { color: new THREE.Color('#ffffff'), map: teaMap, roughness: 0.12, envMapIntensity: 0.22 });
+    if (finish) glaze.apply(object.material as THREE.MeshStandardMaterial, finish, frame.matrixWorld.clone().invert().multiply(object.matrixWorld));
     if (!object.name.endsWith('Tea')) glow.get(partOf(object))!.push(object.material as THREE.MeshStandardMaterial); // lit tea reads as the wrong drink
   });
   scene.add(model);
+  const potPool = contact(1.05); teapot.parent!.add(potPool);
+  const cupPool = contact(0.52); scene.add(cupPool);
   const visible = targets.filter((t) => !t.name.startsWith('Hit'));
 
   const anchorPoints: Record<Part, THREE.Object3D> = { spout: teapot.getObjectByName('SpoutLip')!, body: teapot.getObjectByName('KnobTop')!, cup: cup.getObjectByName('CupRim')! };
@@ -139,7 +165,7 @@ export async function createTeapotScene(canvas: HTMLCanvasElement, onRender: (se
   poseLid(lid.matrix, 0, 0);
 
   // ---- Framing: one camera position for every turn angle. It changes only when the lid, available area or cup moves.
-  const view = new THREE.Vector3(0.12, 0.36, 1).normalize();
+  const view = new THREE.Vector3(0.12, 0.4, 1).normalize(); // about 21.5° above the floor
   const right = new THREE.Vector3().crossVectors(new THREE.Vector3(0, 1, 0), view).normalize(), up = new THREE.Vector3().crossVectors(view, right);
   const cameraBasis: CameraBasis = { right: [right.x, right.y, right.z], up: [up.x, up.y, up.z], view: [view.x, view.y, view.z] };
   camera.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(right, up, view));
@@ -159,29 +185,32 @@ export async function createTeapotScene(canvas: HTMLCanvasElement, onRender: (se
   const turningPoints = new Float32Array(potPoints.length + lidPoints.length);
   turningPoints.set(potPoints);
   const fixedPoints = new Float32Array(cupPoints.length);
-  // Each caption keeps clear of its whole part: the spout, the lid (wherever it is), the cup.
-  const spout = teapot.getObjectByName('Spout')!, spoutPoints = sample(spout), bodyPoints = sample(teapot, lid, spout, teapot.getObjectByName('SpoutLip')!);
-  const outlines: Record<Part, [number[], () => THREE.Matrix4]> = { spout: [spoutPoints, () => spout.matrixWorld], body: [lidPoints, () => lid.matrixWorld], cup: [cupPoints, () => cup.matrixWorld] };
+  // The pot's body and handle, without its spout: its outline, and the edge the cup keeps its distance from.
+  const bodyPoints = sample(teapot, lid, ...['Spout', 'SpoutBore', 'SpoutLip'].map((name) => teapot.getObjectByName(name)!));
 
-  // Landscape screens set the cup beside the pot; tall screens bring it forward, so the set stays large.
-  const CUP_AT = { wide: cup.position.clone(), tall: new THREE.Vector3(2.0, 0, 2.4) }; // scripts/build-teapot.mjs checks both clear the pot
+  // Landscape screens set the cup beside the pot, almost level with it, so perspective never makes it the pot's rival
+  // (about 0.58 of the belly across); tall screens bring it a little forward, so the set stays large.
+  const CUP_AT = { wide: cup.position.clone(), tall: new THREE.Vector3(2.9, 0, 1.7) }; // scripts/build-teapot.mjs checks both clear the pot
+  const placeCup = (at: THREE.Vector3) => { cup.position.copy(at); cupPool.position.set(at.x, 0.002, at.z); cup.updateMatrixWorld(true); };
   let windowNow: Window | null = null, windowFrom: Window | null = null, windowTo: Window | null = null, insetsTo: Insets | null = null;
   let shift: LidState = { t: 1, v: 0 }; // progress from windowFrom to windowTo when the free area changes (a panel opens or closes)
   let reduced = false, lastSize = { width: 0, height: 0 };
   let frameDirty = true;
 
   // The closest framing of the whole turning set (lid wherever it is) plus the cup inside a free area.
+  // The resting set sits on the line 2 px above the frame's foot, the closest the sweep allows (framing.ts).
+  let homeBottom = -1;
   function fitFor(window: Window) {
     const p = new THREE.Vector3();
     for (let i = 0; i < lidPoints.length; i += 3) {
       p.fromArray(lidPoints, i).applyMatrix4(lid.matrix).toArray(turningPoints, potPoints.length + i);
     }
     for (let i = 0; i < cupPoints.length; i += 3) p.fromArray(cupPoints, i).applyMatrix4(cup.matrixWorld).toArray(fixedPoints, i);
-    return fitTurntable(turningPoints, fixedPoints, cameraBasis, window);
+    return fitTurntable(turningPoints, fixedPoints, cameraBasis, window, { yaw: HOME_YAW, bottom: Math.max(window.bottom, homeBottom) });
   }
   function frame() {
     const f = fitFor(windowNow!);
-    camera.position.copy(right).multiplyScalar(f.x).addScaledVector(up, f.y).addScaledVector(view, f.distance * 1.015); // a hair of air at the binding edge
+    camera.position.copy(right).multiplyScalar(f.x).addScaledVector(up, f.y).addScaledVector(view, f.distance);
     frameDirty = false;
   }
 
@@ -256,8 +285,8 @@ export async function createTeapotScene(canvas: HTMLCanvasElement, onRender: (se
     },
     anchors() {
       const parts = {} as Record<Part, Anchor>;
-      // The cup's spot is the right-hand edge of its rim as seen from the camera, clear of the tea.
-      anchorPoints.cup.position.set(0, rimHeight, 0).addScaledVector(right, 0.62);
+      // The cup's pin is the right-hand edge of its rim as seen from the camera, clear of the tea.
+      anchorPoints.cup.position.set(0, rimHeight, 0).addScaledVector(right, 0.72);
       cup.updateMatrixWorld(true);
       const outline = (points: number[], matrix: THREE.Matrix4, box: Box) => {
         const p = new THREE.Vector3();
@@ -270,38 +299,37 @@ export async function createTeapotScene(canvas: HTMLCanvasElement, onRender: (se
       const empty = (): Box => ({ left: Infinity, top: Infinity, right: -Infinity, bottom: -Infinity });
       for (const part of ['spout', 'body', 'cup'] as Part[]) {
         const world = anchorPoints[part].getWorldPosition(new THREE.Vector3());
-        // A caption dims when its part has turned behind the pot: the first surface on the line of sight belongs to another part.
+        // A pin dims when its part has turned behind the pot: the first surface on the line of sight belongs to another part.
         raycaster.set(camera.position, world.clone().sub(camera.position).normalize());
         const first = raycaster.intersectObjects(visible, false)[0];
         const hidden = !!first && partOf(first.object) !== part && first.distance < camera.position.distanceTo(world) - 0.05;
-        const at = project(world), [points, matrix] = outlines[part];
-        // The cup can also be labelled from the front of its foot, for when the floor is free below it rather than beside.
-        const spots = part === 'cup' ? [at, project(new THREE.Vector3(0, 0.03, 0).addScaledVector(new THREE.Vector3(view.x, 0, view.z).normalize(), 0.31).applyMatrix4(cup.matrixWorld))] : [at];
-        parts[part] = { ...at, spots, box: outline(points, matrix(), { left: at.x, top: at.y, right: at.x, bottom: at.y }), hidden };
+        parts[part] = { ...project(world), hidden };
       }
       const pot = outline(lidPoints, lid.matrixWorld, outline(bodyPoints, teapot.matrixWorld, empty()));
-      return { parts, pot, cup: outline(cupPoints, cup.matrixWorld, empty()) };
+      // Row by row (4 px rows): the pot's rightmost point and the cup's leftmost.
+      const rows = (points: number[], matrix: THREE.Matrix4, pick: (a: number, b: number) => number) => {
+        const out = new Map<number, number>(), p = new THREE.Vector3();
+        for (let i = 0; i < points.length; i += 3) { const q = project(p.fromArray(points, i).applyMatrix4(matrix)), row = Math.floor(q.y / 4); out.set(row, out.has(row) ? pick(out.get(row)!, q.x) : q.x); }
+        return out;
+      };
+      const potRows = rows(bodyPoints, teapot.matrixWorld, Math.max), cupRows = rows(cupPoints, cup.matrixWorld, Math.min);
+      let gap = Infinity; for (const [row, x] of cupRows) if (potRows.has(row)) gap = Math.min(gap, x - potRows.get(row)!);
+      // Apparent diameters: each revolved body's widest circle, measured across the screen through its centre.
+      const across = (centre: THREE.Vector3, radius: number) => { const a = project(centre.clone().addScaledVector(right, -radius)), b = project(centre.clone().addScaledVector(right, radius)); return Math.hypot(b.x - a.x, b.y - a.y); };
+      const ratio = across(cup.localToWorld(new THREE.Vector3(0, CUP_BELLY[1], 0)), CUP_BELLY[0]) / across(teapot.localToWorld(new THREE.Vector3(0, POT_BELLY[1], 0)), POT_BELLY[0]);
+      return { parts, pot, cup: outline(cupPoints, cup.matrixWorld, empty()), gap, ratio };
     },
-    resize(candidates) {
+    resize(insets) {
       const width = canvas.clientWidth, height = canvas.clientHeight;
       if (!width || !height) return;
       renderer.setSize(width, height, false);
       camera.aspect = width / height; camera.updateProjectionMatrix();
       const tanV = Math.tan((FOV * Math.PI) / 360), tanH = tanV * camera.aspect;
       const windowOf = (i: Insets): Window => ({ left: -tanH * (1 - (2 * i.left) / width), right: tanH * (1 - (2 * i.right) / width), bottom: -tanV * (1 - (2 * i.bottom) / height), top: tanV * (1 - (2 * i.top) / height) });
-      const cupFor = (i: Insets) => ((width - i.left - i.right) / (height - i.top - i.bottom) < 1.4 ? CUP_AT.tall : CUP_AT.wide);
-      // Where the type can leave room in more than one way (above and below, or beside), frame each and keep the
-      // arrangement that shows the sculpture largest: the smallest camera distance.
-      const list = Array.isArray(candidates) ? candidates : [candidates];
-      // The choice is made for where the lid is going, not where it is mid-swing: closing a panel must pick exactly
-      // the framing the closed pot had before, whichever way the lid was moving when the panel changed.
-      const distanceFor = (i: Insets) => { cup.position.copy(cupFor(i)); cup.updateMatrixWorld(true); return fitFor(windowOf(i)).distance; };
-      const swing = lid.matrix.clone();
-      poseLid(lid.matrix, lidTarget, hinge);
-      const insets = list.length === 1 ? list[0] : list.map((i) => ({ i, d: distanceFor(i) })).reduce((a, b) => (b.d < a.d ? b : a)).i;
-      lid.matrix.copy(swing);
+      homeBottom = -tanV * (1 - (2 * (insets.bottom + 2)) / height);
       const next = windowOf(insets);
-      cup.position.copy(cupFor(insets));
+      // Landscape frames set the cup beside the pot; tall ones bring it forward, so the set stays large.
+      placeCup((width - insets.left - insets.right) / (height - insets.top - insets.bottom) < 1.4 ? CUP_AT.tall : CUP_AT.wide);
       // A panel opening or closing glides the set to its new place; a window resize simply re-fits.
       const panelMoved = insetsTo && windowNow && width === lastSize.width && height === lastSize.height && (insets.left !== insetsTo.left || insets.right !== insetsTo.right || insets.top !== insetsTo.top || insets.bottom !== insetsTo.bottom);
       lastSize = { width, height }; insetsTo = insets;
@@ -313,7 +341,7 @@ export async function createTeapotScene(canvas: HTMLCanvasElement, onRender: (se
     },
     dispose() {
       cancelAnimationFrame(frameId);
-      art.dispose();
+      art.dispose(); glaze.dispose(); teaMap.dispose();
       scene.traverse((object) => { if (object instanceof THREE.Mesh) { object.geometry.dispose(); for (const m of [object.material].flat()) m.dispose(); } });
       scene.environment?.dispose(); pmrem.dispose(); renderer.dispose();
     },

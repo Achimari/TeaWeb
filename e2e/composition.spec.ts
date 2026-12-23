@@ -1,7 +1,7 @@
 // Opening and closing a panel or the book must give back the same closed composition: the same camera framing, pot,
-// cup, lid, the visitor's own rotation, and all three callouts. On wide screens whatever opens beside the set slides
-// it over at the same size. Positions are read from the rendered page: each pin
-// sits on its part (so it moves if the camera, the pot or the cup moves) and each callout is its button.
+// cup, lid, the visitor's own rotation, and the actions. On wide screens whatever opens beside the set leaves it the
+// same size. Positions are read from the rendered page: each pin sits on its part (so it moves if the camera, the pot
+// or the cup moves) and each label is its button.
 import { expect, type Page } from '@playwright/test';
 import { test } from './fixtures';
 
@@ -11,7 +11,7 @@ const PANELS = [{ part: 'Tea timer', name: /^tea timer/i }, { part: 'Join the li
 
 async function layout(page: Page): Promise<Layout> {
   return page.evaluate(() => {
-    const at = (selector: string) => [...document.querySelectorAll(selector)].map((node) => { const m = new DOMMatrix(getComputedStyle(node).transform); return [m.e, m.f]; });
+    const at = (selector: string) => [...document.querySelectorAll(selector)].map((node) => { const r = node.getBoundingClientRect(); return [r.left + scrollX, r.top + scrollY]; });
     return { pins: at('.hotspot-pin'), labels: at('.hotspot'), pot: Number(document.querySelector('.stage')!.getAttribute('data-pot')) };
   });
 }
@@ -27,8 +27,8 @@ async function settled(page: Page): Promise<Layout> {
   }
   throw new Error('The composition never settled');
 }
-// The same size: the pot as wide on screen as it was (the pins can't say: each callout picks its own spot), within the
-// little more of its side that the same camera shows once the pot is off centre.
+// The same size: the pot as wide on screen as it was, within the little more of its side that the same camera shows
+// once the pot is off centre.
 function expectSameSize(actual: Layout, expected: Layout, what: string) {
   expect(Math.abs(actual.pot - expected.pot) / expected.pot, `${what}: the pot was ${expected.pot}px wide, now ${actual.pot}`).toBeLessThanOrEqual(0.03);
 }
@@ -67,7 +67,7 @@ for (const [width, height] of [[1440, 900], [390, 844], [320, 568]]) {
       for (const { part, name } of PANELS) {
         await open(page, name);
         const opened = await settled(page);
-        // Wide, a panel opens beside the set, which slides over at the same size; only the lid, lifting, reframes it.
+        // Wide, a panel opens beside the set, which stays the same size; only the lid, lifting, reframes it.
         if (width >= 1100 && part !== 'Join the line') expectSameSize(opened, before, `with ${part} open`);
         await close(page);
         expectSame(await settled(page), before, `after closing ${part}`);

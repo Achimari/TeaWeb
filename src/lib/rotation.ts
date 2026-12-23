@@ -1,4 +1,8 @@
 // Pure rotation maths for the teapot turntable.
+// The resting yaw at every size, turned a little toward the viewer: the spout's bore opens, the handle's eye stays an
+// open C and the spout stands clear of the cup (checked on the rendered model: e2e/stoneware.spec.ts). The still
+// (scripts/build-still.mjs) and the Home key use the same pose.
+export const HOME_YAW = -0.2;
 const RADIANS_PER_PIXEL = (Math.PI * 2) / 1400; // about two long scrolls turn it all the way round
 const STEP = Math.PI / 12;
 const SETTLE_MS = 70; // time constant of the easing that smooths coarse mouse-wheel notches

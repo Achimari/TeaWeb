@@ -79,7 +79,7 @@ Loud on the artwork, plain in the panels. The page's one statement is the dictio
 
 ## Product Principles
 
-1. The book and the object are the interface. The entry and the sculpture come first, and the book opens when asked for. The entry is loud, but it never covers the sculpture, its parts or their callouts; nor does the open book on wide screens.
+1. The book and the object are the interface. The entry and the sculpture come first, and the book opens when asked for. The entry is loud, but it never covers the sculpture or its parts; nor does the open book on wide screens.
 2. Nothing moves unless the visitor moves it: no idle animation. The lid opens because the visitor chose the pot; a flicked turn coasts to a stop; a page turns and ink crosses to the pot because the visitor asked.
 3. Ask for as little as possible, as late as possible: a name for the line, an account only at the moment of publishing or placing.
 4. Be honest: one shared line and one shared timer, a real archive, and a plain error when the server is away.
@@ -88,7 +88,7 @@ Loud on the artwork, plain in the panels. The page's one statement is the dictio
 ## Accessibility & Inclusion
 
 - Every part of the object has an equivalent labelled button, usable by keyboard and screen reader, and a still of the pot stands in where 3D can't run. The turntable turns with the arrow keys and Home. Scrolling also turns it: the wheel over the set when the page fits the screen, or the page's own native scroll when it doesn't (never both, never a jump the page made itself, never a scroll inside the book or a panel). Ctrl-wheel and pinch stay zoom.
-- Visible focus, 44px hit areas, and a deliberately fat hit volume on the thin spout. Callouts sit on the bare floor beside their parts, never on the glaze or the artwork's type; they clear while the object turns and return at rest, except the one with the keyboard's focus, which stays visible.
+- Visible focus, 44px hit areas, and a deliberately fat hit volume on the thin spout. The three tea actions sit in one stable row under the set and never move while it turns; hovering or focusing one shows a pin on its part.
 - The entry is real, selectable text in reading order; "Tea." is the page's heading, and its font has a metric-matched fallback.
 - Form errors are tied to their fields; joining, leaving and a ready timer are announced.
 - **Add stickers** is a real button. On wide screens it is a disclosure (its expanded state is announced, the focus stays on it and Tab goes on into the book); on narrow screens the book is a modal dialog that takes the focus, keeps it, and gives it back to what opened it. Escape closes whichever layer is on top: the account card over the book, then the book.

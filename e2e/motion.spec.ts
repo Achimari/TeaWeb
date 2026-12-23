@@ -83,17 +83,18 @@ test('after several page turns nothing keeps drawing', async ({ browser }) => {
   await context.close();
 });
 
-test('a callout reached while the pot turns can be seen', async ({ browser }) => {
+test('the actions stay where they are, and visible, while the pot turns', async ({ browser }) => {
   const { context, page } = await visitor(browser);
+  const places = () => page.locator('.stickers-open, .hotspot').evaluateAll((all) => all.map((n) => { const r = n.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.top), Number(getComputedStyle(n).opacity)]; }));
+  const before = await places();
   await page.locator('.turntable').focus(); await page.clock.install(); await page.clock.pauseAt(Date.now() + 1000); // the turn can't end
   await page.keyboard.press('ArrowLeft'); await page.clock.runFor(32);
   await page.keyboard.press('Tab'); await expect(page.getByRole('button', { name: 'Add stickers' })).toBeFocused(); // the pot, Add stickers, then its parts
   await page.keyboard.press('Tab');
   await expect(page.locator('.stage')).toHaveAttribute('data-turning', 'true');
   await expect(page.locator('.hotspot-spout')).toBeFocused();
-  const opacity = () => page.evaluate(() => { let o = 1; for (let n = document.activeElement; n; n = n.parentElement) o *= Number(getComputedStyle(n).opacity); return o; });
-  await expect.poll(opacity).toBe(1);
-  expect(Number(await page.locator('.hotspot-cup').evaluate((n) => getComputedStyle(n).opacity))).toBe(0); // the others still step aside
+  expect(await places()).toEqual(before); // one keyboard stop each, in the same place, all opaque
+  expect(before.every(([, , opacity]) => opacity === 1), JSON.stringify(before)).toBe(true);
   await context.close();
 });
 

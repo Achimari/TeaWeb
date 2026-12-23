@@ -110,6 +110,48 @@ test('where the page fits, the wheel over the set turns the pot both ways and th
   expect(await rest(page)).toBeCloseTo(from, 3);
 });
 
+// The fitted spread takes the wheel anywhere over its ordinary content: the definition and the quiet page around it,
+// not just the scene. Controls keep theirs.
+test('where the page fits, the wheel over the definition or the empty margin turns the pot, and back', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 }); await ready(page);
+  const from = await rest(page), definition = (await page.locator('.definition').boundingBox())!, entry = (await page.locator('.entry').boundingBox())!;
+  for (const [x, y] of [[definition.x + 20, definition.y + definition.height / 2], [entry.x + 20, entry.y + entry.height + 40]] as const) {
+    await page.mouse.move(x, y);
+    await page.mouse.wheel(0, 200); expect(await rest(page) - from).toBeCloseTo(200 * TURN_PER_PIXEL, 3); expect(await scrollY(page)).toBe(0);
+    await page.mouse.wheel(0, -200); expect(await rest(page)).toBeCloseTo(from, 3);
+  }
+  const button = (await page.getByRole('button', { name: /^last five/i }).boundingBox())!;
+  await page.mouse.move(button.x + 5, button.y + 5); await page.mouse.wheel(0, 200); expect(await rest(page)).toBeCloseTo(from, 3);
+});
+
+// A few pixels of rounding or incidental overflow are not travel: the wheel still turns the pot by its full distance.
+test('a fitted desktop with 3 px of incidental overflow still turns the pot fully under the wheel', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 }); await ready(page);
+  await page.addStyleTag({ content: 'html { min-height: calc(100vh + 3px); }' });
+  expect(await page.evaluate(() => document.documentElement.scrollHeight - innerHeight)).toBe(3);
+  const from = await rest(page), box = (await page.locator('.scene').boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.wheel(0, 200); expect(await rest(page) - from).toBeCloseTo(200 * TURN_PER_PIXEL, 3);
+  await page.mouse.wheel(0, -200); expect(await rest(page)).toBeCloseTo(from, 3);
+});
+
+// A landscape phone's compact spread fits the screen, so it keeps a short run of real page travel for a swipe to turn.
+test('at 667×375 landscape a vertical touch swipe turns the pot 20–60° while it stays in view, and back', async ({ browser }) => {
+  const context = await browser.newContext({ viewport: { width: 667, height: 375 }, hasTouch: true, isMobile: true }), page = await context.newPage();
+  await ready(page); const from = await rest(page);
+  const range = await page.evaluate(() => document.documentElement.scrollHeight - innerHeight);
+  expect(range).toBeGreaterThanOrEqual(120); expect(range).toBeLessThanOrEqual(200);
+  const cdp: CDPSession = await context.newCDPSession(page);
+  await cdp.send('Input.synthesizeScrollGesture', { x: 333, y: 250, yDistance: -200, gestureSourceType: 'touch', speed: 800 });
+  const turned = Math.abs(await rest(page) - from) * 180 / Math.PI;
+  expect(turned).toBeGreaterThanOrEqual(20); expect(turned).toBeLessThanOrEqual(60);
+  const box = (await page.locator('.scene').boundingBox())!;
+  expect(box.y + box.height / 2).toBeGreaterThan(0); expect(box.y + box.height / 2).toBeLessThan(375);
+  await cdp.send('Input.synthesizeScrollGesture', { x: 333, y: 150, yDistance: 600, gestureSourceType: 'touch', speed: 800 });
+  expect(await scrollY(page)).toBe(0); expect(await rest(page)).toBeCloseTo(from, 2);
+  await context.close();
+});
+
 test('on a phone the page scrolls natively and that scroll turns the pot, back again when scrolled back', async ({ browser }) => {
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }), page = await context.newPage();
   await ready(page); const from = await rest(page);
@@ -140,8 +182,10 @@ test('a jump to the pot, focus finding its place and a panel scrolling inside it
   expect(await rest(page)).toBe(from);
 });
 
-test('on a short wide window the page scrolls and turns the pot once, and the open book scrolls only itself', async ({ page }) => {
-  await page.setViewportSize({ width: 1440, height: 560 }); await ready(page); const from = await rest(page);
+// Just short of the spread (C < 960), the page stacks and scrolls: that scroll turns the pot once, and the open book
+// (a sheet there) scrolls only itself.
+test('on a wide window just short of the spread the page scrolls and turns the pot once, and the open book scrolls only itself', async ({ page }) => {
+  await page.setViewportSize({ width: 1054, height: 600 }); await ready(page); const from = await rest(page); // short enough that the sheet scrolls
   expect(await page.evaluate(() => document.documentElement.scrollHeight - innerHeight)).toBeGreaterThan(0);
   const box = (await page.locator('.scene').boundingBox())!;
   await page.mouse.move(box.x + box.width / 2, box.y + 100); await page.mouse.wheel(0, 120);

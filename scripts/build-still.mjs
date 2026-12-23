@@ -9,9 +9,9 @@ const [base = 'http://localhost:3210', out = 'still.png'] = process.argv.slice(2
 const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 const page = await browser.newPage({ viewport: { width: 1500, height: 1000 }, deviceScaleFactor: 1 });
 await page.goto(base); await page.waitForSelector('.stage[data-status="ready"]'); await page.waitForTimeout(1500);
-await page.addStyleTag({ content: `html,body,.tea{background:transparent!important}.book,.entry,.stickers,.hotspots,.masthead,.pencil,.panel,nextjs-portal{visibility:hidden!important}.tea::before{display:none!important}` });
+await page.addStyleTag({ content: `html,body,.tea{background:transparent!important}.book,.entry,.actions,.masthead,.panel,nextjs-portal{visibility:hidden!important}.tea::before{display:none!important}` });
 await page.waitForTimeout(300);
-const png = await page.locator('.turntable').screenshot({ omitBackground: true }); // the scene runs past the stage on wide screens
+const png = await page.locator(".turntable").screenshot({ omitBackground: true });
 // Crop to the drawn pixels (alpha > 8), with a little air, in the page's own canvas.
 const box = await page.evaluate(async (b64) => {
   const img = new Image(); img.src = `data:image/png;base64,${b64}`; await img.decode();

@@ -19,7 +19,7 @@ for (const [width, height, text] of [[1440, 900, 100], [1100, 640, 100], [1100, 
     await seed(40); await sql(`UPDATE artworks SET title = $1 WHERE title = 'Seed 40'`, [LONG[0]]); await sql(`UPDATE artworks SET title = $1 WHERE title = 'Seed 39'`, [LONG[1]]);
     await page.setViewportSize({ width, height }); await ready(page);
     if (text > 100) await page.addStyleTag({ content: `html { font-size: ${text}% }` });
-    await expect.poll(async () => (await measure(page)).sideways).toBe(0); // the callouts follow their own new size
+    await expect.poll(async () => (await measure(page)).sideways).toBe(0);
     const found = await measure(page); expect(found).toMatchObject({ cut: [], slivers: [], spills: [], small: [], sideways: 0, statusLines: 1 });
     expect(found.tile).toBeGreaterThanOrEqual(80);
     if (text === 100) {

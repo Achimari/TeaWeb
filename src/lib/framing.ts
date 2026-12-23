@@ -22,7 +22,10 @@ export function fit(points: ArrayLike<number>, window: Window): Frame {
 // Fit an object that may turn through any yaw beside a fixed object. Each turning vertex traces a circle in
 // the x/z plane; the extrema of each screen-space constraint can be found exactly from that circle. The camera
 // therefore stays put while the visitor turns the teapot, instead of zooming and sliding at every angle.
-export function fitTurntable(turning: ArrayLike<number>, fixed: ArrayLike<number>, basis: CameraBasis, window: Window): Frame {
+// home: the resting yaw and the slope the resting set's lowest point should sit on. Centring the whole swept envelope
+// leaves slack under the resting pot, so the camera's height is chosen, within what still holds every yaw, to set the
+// resting set down on that line (just above the frame's foot, where the actions start).
+export function fitTurntable(turning: ArrayLike<number>, fixed: ArrayLike<number>, basis: CameraBasis, window: Window, home?: { yaw: number; bottom: number }): Frame {
   const constraint = (axis: Vec3, slope: number, high: boolean) => {
     const dx = axis[0] + slope * basis.view[0], dy = axis[1] + slope * basis.view[1], dz = axis[2] + slope * basis.view[2];
     const horizontal = Math.hypot(dx, dz);
@@ -40,6 +43,16 @@ export function fitTurntable(turning: ArrayLike<number>, fixed: ArrayLike<number
   const hHigh = constraint(basis.right, window.right, true), hLow = constraint(basis.right, window.left, false);
   const vHigh = constraint(basis.up, window.top, true), vLow = constraint(basis.up, window.bottom, false);
   const distance = Math.max((hHigh - hLow) / (window.right - window.left), (vHigh - vLow) / (window.top - window.bottom));
-  return { distance, x: (hHigh - window.right * distance + hLow - window.left * distance) / 2,
-    y: (vHigh - window.top * distance + vLow - window.bottom * distance) / 2 };
+  const x = (hHigh - window.right * distance + hLow - window.left * distance) / 2;
+  const lowest = vHigh - window.top * distance, highest = vLow - window.bottom * distance; // the camera heights that hold every yaw
+  if (!home) return { distance, x, y: (lowest + highest) / 2 };
+  // The resting set's lowest point on the home line: min over its vertices of (y + q z), less q D.
+  const q = home.bottom, cos = Math.cos(home.yaw), sin = Math.sin(home.yaw), dot = (v: Vec3, a: number, b: number, c: number) => v[0] * a + v[1] * b + v[2] * c;
+  let low = Infinity;
+  for (let i = 0; i < turning.length; i += 3) {
+    const wx = turning[i] * cos + turning[i + 2] * sin, wy = turning[i + 1], wz = -turning[i] * sin + turning[i + 2] * cos;
+    low = Math.min(low, dot(basis.up, wx, wy, wz) + q * dot(basis.view, wx, wy, wz));
+  }
+  for (let i = 0; i < fixed.length; i += 3) low = Math.min(low, dot(basis.up, fixed[i], fixed[i + 1], fixed[i + 2]) + q * dot(basis.view, fixed[i], fixed[i + 1], fixed[i + 2]));
+  return { distance, x, y: Math.min(highest, Math.max(lowest, low - q * distance)) };
 }

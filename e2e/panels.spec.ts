@@ -117,7 +117,7 @@ test('live updates from other people never move your focus', async ({ browser })
   await other.context.close(); await me.context.close();
 });
 
-test('an action you take moves focus to what replaced it; closing returns focus to the callout', async ({ page }) => {
+test('an action you take moves focus to what replaced it; closing returns focus to its button', async ({ page }) => {
   await load(page, 1440, 900);
   await idleTimer(page); await asAdmin(page);
   await page.getByRole('button', { name: /^tea timer/i }).click();

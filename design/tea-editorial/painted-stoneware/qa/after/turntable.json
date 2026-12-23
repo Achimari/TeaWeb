@@ -1,0 +1,1943 @@
+[
+  {
+    "profile": {
+      "name": "desktop",
+      "width": 1440,
+      "height": 900,
+      "dpr": 1
+    },
+    "home": {
+      "status": "ready",
+      "yaw": -0.2,
+      "turning": false,
+      "scrollY": 0,
+      "scrollRange": 0,
+      "visualHeight": 900,
+      "documentWidth": 1440,
+      "canvas": {
+        "x": 620.609375,
+        "y": 207.859375,
+        "width": 754.59375,
+        "height": 460.28125
+      },
+      "definition": {
+        "x": 64.796875,
+        "y": 445.890625,
+        "width": 394.578125,
+        "height": 120.125
+      },
+      "buffer": {
+        "width": 755,
+        "height": 460
+      },
+      "effectiveDpr": 1.0005383691555887,
+      "still": null,
+      "systemReduced": false,
+      "sceneMarks": {
+        "tea:capable": 1086,
+        "tea:imported": 1146,
+        "tea:environment": 1185,
+        "tea:model": 1196,
+        "tea:first-render": 4767,
+        "tea:ready": 4767
+      }
+    },
+    "outsideDown": {
+      "status": "ready",
+      "yaw": 0.6976,
+      "turning": false,
+      "scrollY": 0,
+      "scrollRange": 0,
+      "visualHeight": 900,
+      "documentWidth": 1440,
+      "canvas": {
+        "x": 620.609375,
+        "y": 207.859375,
+        "width": 754.59375,
+        "height": 460.28125
+      },
+      "definition": {
+        "x": 64.796875,
+        "y": 445.890625,
+        "width": 394.578125,
+        "height": 120.125
+      },
+      "buffer": {
+        "width": 755,
+        "height": 460
+      },
+      "effectiveDpr": 1.0005383691555887,
+      "still": null,
+      "systemReduced": false,
+      "sceneMarks": {
+        "tea:capable": 1086,
+        "tea:imported": 1146,
+        "tea:environment": 1185,
+        "tea:model": 1196,
+        "tea:first-render": 4767,
+        "tea:ready": 4767,
+        "tea:input": 5451
+      }
+    },
+    "beforeScene": {
+      "status": "ready",
+      "yaw": -0.2,
+      "turning": false,
+      "scrollY": 0,
+      "scrollRange": 0,
+      "visualHeight": 900,
+      "documentWidth": 1440,
+      "canvas": {
+        "x": 620.609375,
+        "y": 207.859375,
+        "width": 754.59375,
+        "height": 460.28125
+      },
+      "definition": {
+        "x": 64.796875,
+        "y": 445.890625,
+        "width": 394.578125,
+        "height": 120.125
+      },
+      "buffer": {
+        "width": 755,
+        "height": 460
+      },
+      "effectiveDpr": 1.0005383691555887,
+      "still": null,
+      "systemReduced": false,
+      "sceneMarks": {
+        "tea:capable": 1086,
+        "tea:imported": 1146,
+        "tea:environment": 1185,
+        "tea:model": 1196,
+        "tea:first-render": 4767,
+        "tea:ready": 4767,
+        "tea:input": 5451
+      }
+    },
+    "sceneDown": {
+      "status": "ready",
+      "yaw": 0.6976,
+      "turning": false,
+      "scrollY": 0,
+      "scrollRange": 0,
+      "visualHeight": 900,
+      "documentWidth": 1440,
+      "canvas": {
+        "x": 620.609375,
+        "y": 207.859375,
+        "width": 754.59375,
+        "height": 460.28125
+      },
+      "definition": {
+        "x": 64.796875,
+        "y": 445.890625,
+        "width": 394.578125,
+        "height": 120.125
+      },
+      "buffer": {
+        "width": 755,
+        "height": 460
+      },
+      "effectiveDpr": 1.0005383691555887,
+      "still": null,
+      "systemReduced": false,
+      "sceneMarks": {
+        "tea:capable": 1086,
+        "tea:imported": 1146,
+        "tea:environment": 1185,
+        "tea:model": 1196,
+        "tea:first-render": 4767,
+        "tea:ready": 4767,
+        "tea:input": 5451
+      }
+    },
+    "sceneUp": {
+      "status": "ready",
+      "yaw": -0.2,
+      "turning": false,
+      "scrollY": 0,
+      "scrollRange": 0,
+      "visualHeight": 900,
+      "documentWidth": 1440,
+      "canvas": {
+        "x": 620.609375,
+        "y": 207.859375,
+        "width": 754.59375,
+        "height": 460.28125
+      },
+      "definition": {
+        "x": 64.796875,
+        "y": 445.890625,
+        "width": 394.578125,
+        "height": 120.125
+      },
+      "buffer": {
+        "width": 755,
+        "height": 460
+      },
+      "effectiveDpr": 1.0005383691555887,
+      "still": null,
+      "systemReduced": false,
+      "sceneMarks": {
+        "tea:capable": 1086,
+        "tea:imported": 1146,
+        "tea:environment": 1185,
+        "tea:model": 1196,
+        "tea:first-render": 4767,
+        "tea:ready": 4767,
+        "tea:input": 5451
+      }
+    },
+    "assets": [
+      {
+        "path": "/still/teapot.webp",
+        "status": 200
+      },
+      {
+        "path": "/models/teapot.glb",
+        "status": 200
+      }
+    ],
+    "messages": []
+  },
+  {
+    "profile": {
+      "name": "desktop-retina",
+      "width": 1440,
+      "height": 900,
+      "dpr": 2
+    },
+    "home": {
+      "status": "ready",
+      "yaw": -0.2,
+      "turning": false,
+      "scrollY": 0,
+      "scrollRange": 0,
+      "visualHeight": 900,
+      "documentWidth": 1440,
+      "canvas": {
+        "x": 620.609375,
+        "y": 207.859375,
+        "width": 754.59375,
+        "height": 460.28125
+      },
+      "definition": {
+        "x": 64.796875,
+        "y": 445.890625,
+        "width": 394.578125,
+        "height": 120.125
+      },
+      "buffer": {
+        "width": 1510,
+        "height": 920
+      },
+      "effectiveDpr": 2.0010767383111774,
+      "still": null,
+      "systemReduced": false,
+      "sceneMarks": {
+        "tea:capable": 74,
+        "tea:imported": 102,
+        "tea:environment": 125,
+        "tea:model": 131,
+        "tea:first-render": 2977,
+        "tea:ready": 2977
+      }
+    },
+    "outsideDown": {
+      "status": "ready",
+      "yaw": 0.2488,
+      "turning": false,
+      "scrollY": 0,
+      "scrollRange": 0,
+      "visualHeight": 900,
+      "documentWidth": 1440,
+      "canvas": {
+        "x": 620.609375,
+        "y": 207.859375,
+        "width": 754.59375,
+        "height": 460.28125
+      },
+      "definition": {
+        "x": 64.796875,
+        "y": 445.890625,
+        "width": 394.578125,
+        "height": 120.125
+      },
+      "buffer": {
+        "width": 1510,
+        "height": 920
+      },
+      "effectiveDpr": 2.0010767383111774,
+      "still": null,
+      "systemReduced": false,
+      "sceneMarks": {
+        "tea:capable": 74,
+        "tea:imported": 102,
+        "tea:environment": 125,
+        "tea:model": 131,
+        "tea:first-render": 2977,
+        "tea:ready": 2977,
+        "tea:input": 4104
+      }
+    },
+    "beforeScene": {
+      "status": "ready",
+      "yaw": -0.2,
+      "turning": false,
+      "scrollY": 0,
+      "scrollRange": 0,
+      "visualHeight": 900,
+      "documentWidth": 1440,
+      "canvas": {
+        "x": 620.609375,
+        "y": 207.859375,
+        "width": 754.59375,
+        "height": 460.28125
+      },
+      "definition": {
+        "x": 64.796875,
+        "y": 445.890625,
+        "width": 394.578125,
+        "height": 120.125
+      },
+      "buffer": {
+        "width": 1510,
+        "height": 920
+      },
+      "effectiveDpr": 2.0010767383111774,
+      "still": null,
+      "systemReduced": false,
+      "sceneMarks": {
+        "tea:capable": 74,
+        "tea:imported": 102,
+        "tea:environment": 125,
+        "tea:model": 131,
+        "tea:first-render": 2977,
+        "tea:ready": 2977,
+        "tea:input": 4104
+      }
+    },
+    "sceneDown": {
+      "status": "ready",
+      "yaw": 0.2488,
+      "turning": false,
+      "scrollY": 0,
+      "scrollRange": 0,
+      "visualHeight": 900,
+      "documentWidth": 1440,
+      "canvas": {
+        "x": 620.609375,
+        "y": 207.859375,
+        "width": 754.59375,
+        "height": 460.28125
+      },
+      "definition": {
+        "x": 64.796875,
+        "y": 445.890625,
+        "width": 394.578125,
+        "height": 120.125
+      },
+      "buffer": {
+        "width": 1510,
+        "height": 920
+      },
+      "effectiveDpr": 2.0010767383111774,
+      "still": null,
+      "systemReduced": false,
+      "sceneMarks": {
+        "tea:capable": 74,
+        "tea:imported": 102,
+        "tea:environment": 125,
+        "tea:model": 131,
+        "tea:first-render": 2977,
+        "tea:ready": 2977,
+        "tea:input": 4104
+      }
+    },
+    "sceneUp": {
+      "status": "ready",
+      "yaw": -0.2,
+      "turning": false,
+      "scrollY": 0,
+      "scrollRange": 0,
+      "visualHeight": 900,
+      "documentWidth": 1440,
+      "canvas": {
+        "x": 620.609375,
+        "y": 207.859375,
+        "width": 754.59375,
+        "height": 460.28125
+      },
+      "definition": {
+        "x": 64.796875,
+        "y": 445.890625,
+        "width": 394.578125,
+        "height": 120.125
+      },
+      "buffer": {
+        "width": 1510,
+        "height": 920
+      },
+      "effectiveDpr": 2.0010767383111774,
+      "still": null,
+      "systemReduced": false,
+      "sceneMarks": {
+        "tea:capable": 74,
+        "tea:imported": 102,
+        "tea:environment": 125,
+        "tea:model": 131,
+        "tea:first-render": 2977,
+        "tea:ready": 2977,
+        "tea:input": 4104
+      }
+    },
+    "assets": [
+      {
+        "path": "/still/teapot.webp",
+        "status": 200
+      },
+      {
+        "path": "/models/teapot.glb",
+        "status": 200
+      }
+    ],
+    "messages": []
+  },
+  {
+    "profile": {
+      "name": "near-fit",
+      "width": 1440,
+      "height": 900,
+      "dpr": 1,
+      "overflow": 3
+    },
+    "home": {
+      "status": "ready",
+      "yaw": -0.2,
+      "turning": false,
+      "scrollY": 0,
+      "scrollRange": 3,
+      "visualHeight": 900,
+      "documentWidth": 1440,
+      "canvas": {
+        "x": 620.609375,
+        "y": 207.859375,
+        "width": 754.59375,
+        "height": 460.28125
+      },
+      "definition": {
+        "x": 64.796875,
+        "y": 445.890625,
+        "width": 394.578125,
+        "height": 120.125
+      },
+      "buffer": {
+        "width": 755,
+        "height": 460
+      },
+      "effectiveDpr": 1.0005383691555887,
+      "still": null,
+      "systemReduced": false,
+      "sceneMarks": {
+        "tea:capable": 75,
+        "tea:imported": 103,
+        "tea:environment": 125,
+        "tea:model": 130,
+        "tea:first-render": 2907,
+        "tea:ready": 2907
+      }
+    },
+    "outsideDown": {
+      "status": "ready",
+      "yaw": 0.6976,
+      "turning": false,
+      "scrollY": 0,
+      "scrollRange": 3,
+      "visualHeight": 900,
+      "documentWidth": 1440,
+      "canvas": {
+        "x": 620.609375,
+        "y": 207.859375,
+        "width": 754.59375,
+        "height": 460.28125
+      },
+      "definition": {
+        "x": 64.796875,
+        "y": 445.890625,
+        "width": 394.578125,
+        "height": 120.125
+      },
+      "buffer": {
+        "width": 755,
+        "height": 460
+      },
+      "effectiveDpr": 1.0005383691555887,
+      "still": null,
+      "systemReduced": false,
+      "sceneMarks": {
+        "tea:capable": 75,
+        "tea:imported": 103,
+        "tea:environment": 125,
+        "tea:model": 130,
+        "tea:first-render": 2907,
+        "tea:ready": 2907,
+        "tea:input": 3704
+      }
+    },
+    "beforeScene": {
+      "status": "ready",
+      "yaw": -0.2,
+      "turning": false,
+      "scrollY": 0,
+      "scrollRange": 3,
+      "visualHeight": 900,
+      "documentWidth": 1440,
+      "canvas": {
+        "x": 620.609375,
+        "y": 207.859375,
+        "width": 754.59375,
+        "height": 460.28125
+      },
+      "definition": {
+        "x": 64.796875,
+        "y": 445.890625,
+        "width": 394.578125,
+        "height": 120.125
+      },
+      "buffer": {
+        "width": 755,
+        "height": 460
+      },
+      "effectiveDpr": 1.0005383691555887,
+      "still": null,
+      "systemReduced": false,
+      "sceneMarks": {
+        "tea:capable": 75,
+        "tea:imported": 103,
+        "tea:environment": 125,
+        "tea:model": 130,
+        "tea:first-render": 2907,
+        "tea:ready": 2907,
+        "tea:input": 3704
+      }
+    },
+    "sceneDown": {
+      "status": "ready",
+      "yaw": 0.6976,
+      "turning": false,
+      "scrollY": 0,
+      "scrollRange": 3,
+      "visualHeight": 900,
+      "documentWidth": 1440,
+      "canvas": {
+        "x": 620.609375,
+        "y": 207.859375,
+        "width": 754.59375,
+        "height": 460.28125
+      },
+      "definition": {
+        "x": 64.796875,
+        "y": 445.890625,
+        "width": 394.578125,
+        "height": 120.125
+      },
+      "buffer": {
+        "width": 755,
+        "height": 460
+      },
+      "effectiveDpr": 1.0005383691555887,
+      "still": null,
+      "systemReduced": false,
+      "sceneMarks": {
+        "tea:capable": 75,
+        "tea:imported": 103,
+        "tea:environment": 125,
+        "tea:model": 130,
+        "tea:first-render": 2907,
+        "tea:ready": 2907,
+        "tea:input": 3704
+      }
+    },
+    "sceneUp": {
+      "status": "ready",
+      "yaw": -0.2,
+      "turning": false,
+      "scrollY": 0,
+      "scrollRange": 3,
+      "visualHeight": 900,
+      "documentWidth": 1440,
+      "canvas": {
+        "x": 620.609375,
+        "y": 207.859375,
+        "width": 754.59375,
+        "height": 460.28125
+      },
+      "definition": {
+        "x": 64.796875,
+        "y": 445.890625,
+        "width": 394.578125,
+        "height": 120.125
+      },
+      "buffer": {
+        "width": 755,
+        "height": 460
+      },
+      "effectiveDpr": 1.0005383691555887,
+      "still": null,
+      "systemReduced": false,
+      "sceneMarks": {
+        "tea:capable": 75,
+        "tea:imported": 103,
+        "tea:environment": 125,
+        "tea:model": 130,
+        "tea:first-render": 2907,
+        "tea:ready": 2907,
+        "tea:input": 3704
+      }
+    },
+    "assets": [
+      {
+        "path": "/still/teapot.webp",
+        "status": 200
+      },
+      {
+        "path": "/models/teapot.glb",
+        "status": 200
+      }
+    ],
+    "messages": []
+  },
+  {
+    "profile": {
+      "name": "short-wide",
+      "width": 1440,
+      "height": 530,
+      "dpr": 1
+    },
+    "home": {
+      "status": "ready",
+      "yaw": -0.2,
+      "turning": false,
+      "scrollY": 0,
+      "scrollRange": 0,
+      "visualHeight": 530,
+      "documentWidth": 1440,
+      "canvas": {
+        "x": 509.453125,
+        "y": 127,
+        "width": 865.75,
+        "height": 260
+      },
+      "definition": {
+        "x": 64.796875,
+        "y": 263.46875,
+        "width": 285.65625,
+        "height": 87
+      },
+      "buffer": {
+        "width": 866,
+        "height": 260
+      },
+      "effectiveDpr": 1.0002887669650593,
+      "still": null,
+      "systemReduced": false,
+      "sceneMarks": {
+        "tea:capable": 198,
+        "tea:imported": 228,
+        "tea:environment": 251,
+        "tea:model": 256,
+        "tea:first-render": 3008,
+        "tea:ready": 3008
+      }
+    },
+    "outsideDown": {
+      "status": "ready",
+      "yaw": 0.6976,
+      "turning": false,
+      "scrollY": 0,
+      "scrollRange": 0,
+      "visualHeight": 530,
+      "documentWidth": 1440,
+      "canvas": {
+        "x": 509.453125,
+        "y": 127,
+        "width": 865.75,
+        "height": 260
+      },
+      "definition": {
+        "x": 64.796875,
+        "y": 263.46875,
+        "width": 285.65625,
+        "height": 87
+      },
+      "buffer": {
+        "width": 866,
+        "height": 260
+      },
+      "effectiveDpr": 1.0002887669650593,
+      "still": null,
+      "systemReduced": false,
+      "sceneMarks": {
+        "tea:capable": 198,
+        "tea:imported": 228,
+        "tea:environment": 251,
+        "tea:model": 256,
+        "tea:first-render": 3008,
+        "tea:ready": 3008,
+        "tea:input": 3757
+      }
+    },
+    "beforeScene": {
+      "status": "ready",
+      "yaw": -0.2,
+      "turning": false,
+      "scrollY": 0,
+      "scrollRange": 0,
+      "visualHeight": 530,
+      "documentWidth": 1440,
+      "canvas": {
+        "x": 509.453125,
+        "y": 127,
+        "width": 865.75,
+        "height": 260
+      },
+      "definition": {
+        "x": 64.796875,
+        "y": 263.46875,
+        "width": 285.65625,
+        "height": 87
+      },
+      "buffer": {
+        "width": 866,
+        "height": 260
+      },
+      "effectiveDpr": 1.0002887669650593,
+      "still": null,
+      "systemReduced": false,
+      "sceneMarks": {
+        "tea:capable": 198,
+        "tea:imported": 228,
+        "tea:environment": 251,
+        "tea:model": 256,
+        "tea:first-render": 3008,
+        "tea:ready": 3008,
+        "tea:input": 3757
+      }
+    },
+    "sceneDown": {
+      "status": "ready",
+      "yaw": 0.6976,
+      "turning": false,
+      "scrollY": 0,
+      "scrollRange": 0,
+      "visualHeight": 530,
+      "documentWidth": 1440,
+      "canvas": {
+        "x": 509.453125,
+        "y": 127,
+        "width": 865.75,
+        "height": 260
+      },
+      "definition": {
+        "x": 64.796875,
+        "y": 263.46875,
+        "width": 285.65625,
+        "height": 87
+      },
+      "buffer": {
+        "width": 866,
+        "height": 260
+      },
+      "effectiveDpr": 1.0002887669650593,
+      "still": null,
+      "systemReduced": false,
+      "sceneMarks": {
+        "tea:capable": 198,
+        "tea:imported": 228,
+        "tea:environment": 251,
+        "tea:model": 256,
+        "tea:first-render": 3008,
+        "tea:ready": 3008,
+        "tea:input": 3757
+      }
+    },
+    "sceneUp": {
+      "status": "ready",
+      "yaw": -0.2,
+      "turning": false,
+      "scrollY": 0,
+      "scrollRange": 0,
+      "visualHeight": 530,
+      "documentWidth": 1440,
+      "canvas": {
+        "x": 509.453125,
+        "y": 127,
+        "width": 865.75,
+        "height": 260
+      },
+      "definition": {
+        "x": 64.796875,
+        "y": 263.46875,
+        "width": 285.65625,
+        "height": 87
+      },
+      "buffer": {
+        "width": 866,
+        "height": 260
+      },
+      "effectiveDpr": 1.0002887669650593,
+      "still": null,
+      "systemReduced": false,
+      "sceneMarks": {
+        "tea:capable": 198,
+        "tea:imported": 228,
+        "tea:environment": 251,
+        "tea:model": 256,
+        "tea:first-render": 3008,
+        "tea:ready": 3008,
+        "tea:input": 3757
+      }
+    },
+    "assets": [
+      {
+        "path": "/still/teapot.webp",
+        "status": 200
+      },
+      {
+        "path": "/models/teapot.glb",
+        "status": 200
+      }
+    ],
+    "messages": []
+  },
+  {
+    "profile": {
+      "name": "landscape",
+      "width": 667,
+      "height": 375,
+      "dpr": 3,
+      "touch": true
+    },
+    "home": {
+      "status": "ready",
+      "yaw": -0.2,
+      "turning": false,
+      "scrollY": 0,
+      "scrollRange": 144,
+      "visualHeight": 375,
+      "documentWidth": 667,
+      "canvas": {
+        "x": 236.328125,
+        "y": 75.171875,
+        "width": 400.671875,
+        "height": 171.8125
+      },
+      "definition": {
+        "x": 30,
+        "y": 159.859375,
+        "width": 194.328125,
+        "height": 126
+      },
+      "buffer": {
+        "width": 802,
+        "height": 344
+      },
+      "effectiveDpr": 2.001637873883711,
+      "still": null,
+      "systemReduced": false,
+      "sceneMarks": {
+        "tea:capable": 70,
+        "tea:imported": 98,
+        "tea:environment": 120,
+        "tea:model": 125,
+        "tea:first-render": 2462,
+        "tea:ready": 2462
+      }
+    },
+    "outsideDown": {
+      "status": "ready",
+      "yaw": 0.4463,
+      "turning": false,
+      "scrollY": 144,
+      "scrollRange": 144,
+      "visualHeight": 375,
+      "documentWidth": 667,
+      "canvas": {
+        "x": 236.328125,
+        "y": -68.828125,
+        "width": 400.671875,
+        "height": 171.8125
+      },
+      "definition": {
+        "x": 30,
+        "y": 15.859375,
+        "width": 194.328125,
+        "height": 126
+      },
+      "buffer": {
+        "width": 802,
+        "height": 344
+      },
+      "effectiveDpr": 2.001637873883711,
+      "still": null,
+      "systemReduced": false,
+      "sceneMarks": {
+        "tea:capable": 70,
+        "tea:imported": 98,
+        "tea:environment": 120,
+        "tea:model": 125,
+        "tea:first-render": 2462,
+        "tea:ready": 2462,
+        "tea:input": 3488
+      }
+    },
+    "beforeScene": {
+      "status": "ready",
+      "yaw": -0.2,
+      "turning": false,
+      "scrollY": 0,
+      "scrollRange": 144,
+      "visualHeight": 375,
+      "documentWidth": 667,
+      "canvas": {
+        "x": 236.328125,
+        "y": 75.171875,
+        "width": 400.671875,
+        "height": 171.8125
+      },
+      "definition": {
+        "x": 30,
+        "y": 159.859375,
+        "width": 194.328125,
+        "height": 126
+      },
+      "buffer": {
+        "width": 802,
+        "height": 344
+      },
+      "effectiveDpr": 2.001637873883711,
+      "still": null,
+      "systemReduced": false,
+      "sceneMarks": {
+        "tea:capable": 70,
+        "tea:imported": 98,
+        "tea:environment": 120,
+        "tea:model": 125,
+        "tea:first-render": 2462,
+        "tea:ready": 2462,
+        "tea:input": 3488
+      }
+    },
+    "sceneDown": {
+      "status": "ready",
+      "yaw": 0.4463,
+      "turning": false,
+      "scrollY": 144,
+      "scrollRange": 144,
+      "visualHeight": 375,
+      "documentWidth": 667,
+      "canvas": {
+        "x": 236.328125,
+        "y": -68.828125,
+        "width": 400.671875,
+        "height": 171.8125
+      },
+      "definition": {
+        "x": 30,
+        "y": 15.859375,
+        "width": 194.328125,
+        "height": 126
+      },
+      "buffer": {
+        "width": 802,
+        "height": 344
+      },
+      "effectiveDpr": 2.001637873883711,
+      "still": null,
+      "systemReduced": false,
+      "sceneMarks": {
+        "tea:capable": 70,
+        "tea:imported": 98,
+        "tea:environment": 120,
+        "tea:model": 125,
+        "tea:first-render": 2462,
+        "tea:ready": 2462,
+        "tea:input": 3488
+      }
+    },
+    "sceneUp": {
+      "status": "ready",
+      "yaw": -0.2,
+      "turning": false,
+      "scrollY": 0,
+      "scrollRange": 144,
+      "visualHeight": 375,
+      "documentWidth": 667,
+      "canvas": {
+        "x": 236.328125,
+        "y": 75.171875,
+        "width": 400.671875,
+        "height": 171.8125
+      },
+      "definition": {
+        "x": 30,
+        "y": 159.859375,
+        "width": 194.328125,
+        "height": 126
+      },
+      "buffer": {
+        "width": 802,
+        "height": 344
+      },
+      "effectiveDpr": 2.001637873883711,
+      "still": null,
+      "systemReduced": false,
+      "sceneMarks": {
+        "tea:capable": 70,
+        "tea:imported": 98,
+        "tea:environment": 120,
+        "tea:model": 125,
+        "tea:first-render": 2462,
+        "tea:ready": 2462,
+        "tea:input": 3488
+      }
+    },
+    "swipe": {
+      "before": {
+        "status": "ready",
+        "yaw": -0.2,
+        "turning": false,
+        "scrollY": 0,
+        "scrollRange": 144,
+        "visualHeight": 375,
+        "documentWidth": 667,
+        "canvas": {
+          "x": 236.328125,
+          "y": 75.171875,
+          "width": 400.671875,
+          "height": 171.8125
+        },
+        "definition": {
+          "x": 30,
+          "y": 159.859375,
+          "width": 194.328125,
+          "height": 126
+        },
+        "buffer": {
+          "width": 802,
+          "height": 344
+        },
+        "effectiveDpr": 2.001637873883711,
+        "still": null,
+        "systemReduced": false,
+        "sceneMarks": {
+          "tea:capable": 70,
+          "tea:imported": 98,
+          "tea:environment": 120,
+          "tea:model": 125,
+          "tea:first-render": 2462,
+          "tea:ready": 2462,
+          "tea:input": 3488
+        }
+      },
+      "down": {
+        "status": "ready",
+        "yaw": 0.4463,
+        "turning": false,
+        "scrollY": 144,
+        "scrollRange": 144,
+        "visualHeight": 375,
+        "documentWidth": 667,
+        "canvas": {
+          "x": 236.328125,
+          "y": -68.828125,
+          "width": 400.671875,
+          "height": 171.8125
+        },
+        "definition": {
+          "x": 30,
+          "y": 15.859375,
+          "width": 194.328125,
+          "height": 126
+        },
+        "buffer": {
+          "width": 802,
+          "height": 344
+        },
+        "effectiveDpr": 2.001637873883711,
+        "still": null,
+        "systemReduced": false,
+        "sceneMarks": {
+          "tea:capable": 70,
+          "tea:imported": 98,
+          "tea:environment": 120,
+          "tea:model": 125,
+          "tea:first-render": 2462,
+          "tea:ready": 2462,
+          "tea:input": 3488
+        }
+      },
+      "up": {
+        "status": "ready",
+        "yaw": -0.2,
+        "turning": false,
+        "scrollY": 0,
+        "scrollRange": 144,
+        "visualHeight": 375,
+        "documentWidth": 667,
+        "canvas": {
+          "x": 236.328125,
+          "y": 75.171875,
+          "width": 400.671875,
+          "height": 171.8125
+        },
+        "definition": {
+          "x": 30,
+          "y": 159.859375,
+          "width": 194.328125,
+          "height": 126
+        },
+        "buffer": {
+          "width": 802,
+          "height": 344
+        },
+        "effectiveDpr": 2.001637873883711,
+        "still": null,
+        "systemReduced": false,
+        "sceneMarks": {
+          "tea:capable": 70,
+          "tea:imported": 98,
+          "tea:environment": 120,
+          "tea:model": 125,
+          "tea:first-render": 2462,
+          "tea:ready": 2462,
+          "tea:input": 3488
+        }
+      }
+    },
+    "assets": [
+      {
+        "path": "/still/teapot.webp",
+        "status": 200
+      },
+      {
+        "path": "/models/teapot.glb",
+        "status": 200
+      }
+    ],
+    "messages": []
+  },
+  {
+    "profile": {
+      "name": "phone",
+      "width": 390,
+      "height": 844,
+      "dpr": 3,
+      "touch": true
+    },
+    "home": {
+      "status": "ready",
+      "yaw": -0.2,
+      "turning": false,
+      "scrollY": 0,
+      "scrollRange": 287,
+      "visualHeight": 844,
+      "documentWidth": 390,
+      "canvas": {
+        "x": 17.546875,
+        "y": 272.03125,
+        "width": 354.90625,
+        "height": 234.21875
+      },
+      "definition": {
+        "x": 17.546875,
+        "y": 170.46875,
+        "width": 304.703125,
+        "height": 89.5625
+      },
+      "buffer": {
+        "width": 710,
+        "height": 468
+      },
+      "effectiveDpr": 2.000528308532183,
+      "still": null,
+      "systemReduced": false,
+      "sceneMarks": {
+        "tea:capable": 89,
+        "tea:imported": 119,
+        "tea:environment": 142,
+        "tea:model": 147,
+        "tea:first-render": 2413,
+        "tea:ready": 2413
+      }
+    },
+    "outsideDown": {
+      "status": "ready",
+      "yaw": 0.6976,
+      "turning": false,
+      "scrollY": 200,
+      "scrollRange": 287,
+      "visualHeight": 844,
+      "documentWidth": 390,
+      "canvas": {
+        "x": 17.546875,
+        "y": 72.03125,
+        "width": 354.90625,
+        "height": 234.21875
+      },
+      "definition": {
+        "x": 17.546875,
+        "y": -29.53125,
+        "width": 304.703125,
+        "height": 89.5625
+      },
+      "buffer": {
+        "width": 710,
+        "height": 468
+      },
+      "effectiveDpr": 2.000528308532183,
+      "still": null,
+      "systemReduced": false,
+      "sceneMarks": {
+        "tea:capable": 89,
+        "tea:imported": 119,
+        "tea:environment": 142,
+        "tea:model": 147,
+        "tea:first-render": 2413,
+        "tea:ready": 2413,
+        "tea:input": 3391
+      }
+    },
+    "beforeScene": {
+      "status": "ready",
+      "yaw": -0.2,
+      "turning": false,
+      "scrollY": 0,
+      "scrollRange": 287,
+      "visualHeight": 844,
+      "documentWidth": 390,
+      "canvas": {
+        "x": 17.546875,
+        "y": 272.03125,
+        "width": 354.90625,
+        "height": 234.21875
+      },
+      "definition": {
+        "x": 17.546875,
+        "y": 170.46875,
+        "width": 304.703125,
+        "height": 89.5625
+      },
+      "buffer": {
+        "width": 710,
+        "height": 468
+      },
+      "effectiveDpr": 2.000528308532183,
+      "still": null,
+      "systemReduced": false,
+      "sceneMarks": {
+        "tea:capable": 89,
+        "tea:imported": 119,
+        "tea:environment": 142,
+        "tea:model": 147,
+        "tea:first-render": 2413,
+        "tea:ready": 2413,
+        "tea:input": 3391
+      }
+    },
+    "sceneDown": {
+      "status": "ready",
+      "yaw": 0.6976,
+      "turning": false,
+      "scrollY": 200,
+      "scrollRange": 287,
+      "visualHeight": 844,
+      "documentWidth": 390,
+      "canvas": {
+        "x": 17.546875,
+        "y": 72.03125,
+        "width": 354.90625,
+        "height": 234.21875
+      },
+      "definition": {
+        "x": 17.546875,
+        "y": -29.53125,
+        "width": 304.703125,
+        "height": 89.5625
+      },
+      "buffer": {
+        "width": 710,
+        "height": 468
+      },
+      "effectiveDpr": 2.000528308532183,
+      "still": null,
+      "systemReduced": false,
+      "sceneMarks": {
+        "tea:capable": 89,
+        "tea:imported": 119,
+        "tea:environment": 142,
+        "tea:model": 147,
+        "tea:first-render": 2413,
+        "tea:ready": 2413,
+        "tea:input": 3391
+      }
+    },
+    "sceneUp": {
+      "status": "ready",
+      "yaw": -0.2,
+      "turning": false,
+      "scrollY": 0,
+      "scrollRange": 287,
+      "visualHeight": 844,
+      "documentWidth": 390,
+      "canvas": {
+        "x": 17.546875,
+        "y": 272.03125,
+        "width": 354.90625,
+        "height": 234.21875
+      },
+      "definition": {
+        "x": 17.546875,
+        "y": 170.46875,
+        "width": 304.703125,
+        "height": 89.5625
+      },
+      "buffer": {
+        "width": 710,
+        "height": 468
+      },
+      "effectiveDpr": 2.000528308532183,
+      "still": null,
+      "systemReduced": false,
+      "sceneMarks": {
+        "tea:capable": 89,
+        "tea:imported": 119,
+        "tea:environment": 142,
+        "tea:model": 147,
+        "tea:first-render": 2413,
+        "tea:ready": 2413,
+        "tea:input": 3391
+      }
+    },
+    "swipe": {
+      "before": {
+        "status": "ready",
+        "yaw": -0.2,
+        "turning": false,
+        "scrollY": 0,
+        "scrollRange": 287,
+        "visualHeight": 844,
+        "documentWidth": 390,
+        "canvas": {
+          "x": 17.546875,
+          "y": 272.03125,
+          "width": 354.90625,
+          "height": 234.21875
+        },
+        "definition": {
+          "x": 17.546875,
+          "y": 170.46875,
+          "width": 304.703125,
+          "height": 89.5625
+        },
+        "buffer": {
+          "width": 710,
+          "height": 468
+        },
+        "effectiveDpr": 2.000528308532183,
+        "still": null,
+        "systemReduced": false,
+        "sceneMarks": {
+          "tea:capable": 89,
+          "tea:imported": 119,
+          "tea:environment": 142,
+          "tea:model": 147,
+          "tea:first-render": 2413,
+          "tea:ready": 2413,
+          "tea:input": 3391
+        }
+      },
+      "down": {
+        "status": "ready",
+        "yaw": 0.6886,
+        "turning": false,
+        "scrollY": 198,
+        "scrollRange": 287,
+        "visualHeight": 844,
+        "documentWidth": 390,
+        "canvas": {
+          "x": 17.546875,
+          "y": 74.03125,
+          "width": 354.90625,
+          "height": 234.21875
+        },
+        "definition": {
+          "x": 17.546875,
+          "y": -27.53125,
+          "width": 304.703125,
+          "height": 89.5625
+        },
+        "buffer": {
+          "width": 710,
+          "height": 468
+        },
+        "effectiveDpr": 2.000528308532183,
+        "still": null,
+        "systemReduced": false,
+        "sceneMarks": {
+          "tea:capable": 89,
+          "tea:imported": 119,
+          "tea:environment": 142,
+          "tea:model": 147,
+          "tea:first-render": 2413,
+          "tea:ready": 2413,
+          "tea:input": 3391
+        }
+      },
+      "up": {
+        "status": "ready",
+        "yaw": -0.2,
+        "turning": false,
+        "scrollY": 0,
+        "scrollRange": 287,
+        "visualHeight": 844,
+        "documentWidth": 390,
+        "canvas": {
+          "x": 17.546875,
+          "y": 272.03125,
+          "width": 354.90625,
+          "height": 234.21875
+        },
+        "definition": {
+          "x": 17.546875,
+          "y": 170.46875,
+          "width": 304.703125,
+          "height": 89.5625
+        },
+        "buffer": {
+          "width": 710,
+          "height": 468
+        },
+        "effectiveDpr": 2.000528308532183,
+        "still": null,
+        "systemReduced": false,
+        "sceneMarks": {
+          "tea:capable": 89,
+          "tea:imported": 119,
+          "tea:environment": 142,
+          "tea:model": 147,
+          "tea:first-render": 2413,
+          "tea:ready": 2413,
+          "tea:input": 3391
+        }
+      }
+    },
+    "assets": [
+      {
+        "path": "/still/teapot.webp",
+        "status": 200
+      },
+      {
+        "path": "/models/teapot.glb",
+        "status": 200
+      }
+    ],
+    "messages": []
+  },
+  {
+    "profile": {
+      "name": "tablet",
+      "width": 820,
+      "height": 1180,
+      "dpr": 2,
+      "touch": true
+    },
+    "home": {
+      "status": "ready",
+      "yaw": -0.2,
+      "turning": false,
+      "scrollY": 0,
+      "scrollRange": 401,
+      "visualHeight": 1180,
+      "documentWidth": 820,
+      "canvas": {
+        "x": 131.84375,
+        "y": 318.9375,
+        "width": 556.296875,
+        "height": 367.140625
+      },
+      "definition": {
+        "x": 131.84375,
+        "y": 192.734375,
+        "width": 353.0625,
+        "height": 107.5625
+      },
+      "buffer": {
+        "width": 1112,
+        "height": 734
+      },
+      "effectiveDpr": 1.9989326742128473,
+      "still": null,
+      "systemReduced": false,
+      "sceneMarks": {
+        "tea:capable": 84,
+        "tea:imported": 112,
+        "tea:environment": 134,
+        "tea:model": 139,
+        "tea:first-render": 2459,
+        "tea:ready": 2459
+      }
+    },
+    "outsideDown": {
+      "status": "ready",
+      "yaw": 0.6976,
+      "turning": false,
+      "scrollY": 200,
+      "scrollRange": 401,
+      "visualHeight": 1180,
+      "documentWidth": 820,
+      "canvas": {
+        "x": 131.84375,
+        "y": 118.9375,
+        "width": 556.296875,
+        "height": 367.140625
+      },
+      "definition": {
+        "x": 131.84375,
+        "y": -7.265625,
+        "width": 353.0625,
+        "height": 107.5625
+      },
+      "buffer": {
+        "width": 1112,
+        "height": 734
+      },
+      "effectiveDpr": 1.9989326742128473,
+      "still": null,
+      "systemReduced": false,
+      "sceneMarks": {
+        "tea:capable": 84,
+        "tea:imported": 112,
+        "tea:environment": 134,
+        "tea:model": 139,
+        "tea:first-render": 2459,
+        "tea:ready": 2459,
+        "tea:input": 3339
+      }
+    },
+    "beforeScene": {
+      "status": "ready",
+      "yaw": -0.2,
+      "turning": false,
+      "scrollY": 0,
+      "scrollRange": 401,
+      "visualHeight": 1180,
+      "documentWidth": 820,
+      "canvas": {
+        "x": 131.84375,
+        "y": 318.9375,
+        "width": 556.296875,
+        "height": 367.140625
+      },
+      "definition": {
+        "x": 131.84375,
+        "y": 192.734375,
+        "width": 353.0625,
+        "height": 107.5625
+      },
+      "buffer": {
+        "width": 1112,
+        "height": 734
+      },
+      "effectiveDpr": 1.9989326742128473,
+      "still": null,
+      "systemReduced": false,
+      "sceneMarks": {
+        "tea:capable": 84,
+        "tea:imported": 112,
+        "tea:environment": 134,
+        "tea:model": 139,
+        "tea:first-render": 2459,
+        "tea:ready": 2459,
+        "tea:input": 3339
+      }
+    },
+    "sceneDown": {
+      "status": "ready",
+      "yaw": 0.6976,
+      "turning": false,
+      "scrollY": 200,
+      "scrollRange": 401,
+      "visualHeight": 1180,
+      "documentWidth": 820,
+      "canvas": {
+        "x": 131.84375,
+        "y": 118.9375,
+        "width": 556.296875,
+        "height": 367.140625
+      },
+      "definition": {
+        "x": 131.84375,
+        "y": -7.265625,
+        "width": 353.0625,
+        "height": 107.5625
+      },
+      "buffer": {
+        "width": 1112,
+        "height": 734
+      },
+      "effectiveDpr": 1.9989326742128473,
+      "still": null,
+      "systemReduced": false,
+      "sceneMarks": {
+        "tea:capable": 84,
+        "tea:imported": 112,
+        "tea:environment": 134,
+        "tea:model": 139,
+        "tea:first-render": 2459,
+        "tea:ready": 2459,
+        "tea:input": 3339
+      }
+    },
+    "sceneUp": {
+      "status": "ready",
+      "yaw": -0.2,
+      "turning": false,
+      "scrollY": 0,
+      "scrollRange": 401,
+      "visualHeight": 1180,
+      "documentWidth": 820,
+      "canvas": {
+        "x": 131.84375,
+        "y": 318.9375,
+        "width": 556.296875,
+        "height": 367.140625
+      },
+      "definition": {
+        "x": 131.84375,
+        "y": 192.734375,
+        "width": 353.0625,
+        "height": 107.5625
+      },
+      "buffer": {
+        "width": 1112,
+        "height": 734
+      },
+      "effectiveDpr": 1.9989326742128473,
+      "still": null,
+      "systemReduced": false,
+      "sceneMarks": {
+        "tea:capable": 84,
+        "tea:imported": 112,
+        "tea:environment": 134,
+        "tea:model": 139,
+        "tea:first-render": 2459,
+        "tea:ready": 2459,
+        "tea:input": 3339
+      }
+    },
+    "swipe": {
+      "before": {
+        "status": "ready",
+        "yaw": -0.2,
+        "turning": false,
+        "scrollY": 0,
+        "scrollRange": 401,
+        "visualHeight": 1180,
+        "documentWidth": 820,
+        "canvas": {
+          "x": 131.84375,
+          "y": 318.9375,
+          "width": 556.296875,
+          "height": 367.140625
+        },
+        "definition": {
+          "x": 131.84375,
+          "y": 192.734375,
+          "width": 353.0625,
+          "height": 107.5625
+        },
+        "buffer": {
+          "width": 1112,
+          "height": 734
+        },
+        "effectiveDpr": 1.9989326742128473,
+        "still": null,
+        "systemReduced": false,
+        "sceneMarks": {
+          "tea:capable": 84,
+          "tea:imported": 112,
+          "tea:environment": 134,
+          "tea:model": 139,
+          "tea:first-render": 2459,
+          "tea:ready": 2459,
+          "tea:input": 3339
+        }
+      },
+      "down": {
+        "status": "ready",
+        "yaw": 0.7021,
+        "turning": false,
+        "scrollY": 201,
+        "scrollRange": 401,
+        "visualHeight": 1180,
+        "documentWidth": 820,
+        "canvas": {
+          "x": 131.84375,
+          "y": 117.9375,
+          "width": 556.296875,
+          "height": 367.140625
+        },
+        "definition": {
+          "x": 131.84375,
+          "y": -8.265625,
+          "width": 353.0625,
+          "height": 107.5625
+        },
+        "buffer": {
+          "width": 1112,
+          "height": 734
+        },
+        "effectiveDpr": 1.9989326742128473,
+        "still": null,
+        "systemReduced": false,
+        "sceneMarks": {
+          "tea:capable": 84,
+          "tea:imported": 112,
+          "tea:environment": 134,
+          "tea:model": 139,
+          "tea:first-render": 2459,
+          "tea:ready": 2459,
+          "tea:input": 3339
+        }
+      },
+      "up": {
+        "status": "ready",
+        "yaw": -0.2,
+        "turning": false,
+        "scrollY": 0,
+        "scrollRange": 401,
+        "visualHeight": 1180,
+        "documentWidth": 820,
+        "canvas": {
+          "x": 131.84375,
+          "y": 318.9375,
+          "width": 556.296875,
+          "height": 367.140625
+        },
+        "definition": {
+          "x": 131.84375,
+          "y": 192.734375,
+          "width": 353.0625,
+          "height": 107.5625
+        },
+        "buffer": {
+          "width": 1112,
+          "height": 734
+        },
+        "effectiveDpr": 1.9989326742128473,
+        "still": null,
+        "systemReduced": false,
+        "sceneMarks": {
+          "tea:capable": 84,
+          "tea:imported": 112,
+          "tea:environment": 134,
+          "tea:model": 139,
+          "tea:first-render": 2459,
+          "tea:ready": 2459,
+          "tea:input": 3339
+        }
+      }
+    },
+    "assets": [
+      {
+        "path": "/still/teapot.webp",
+        "status": 200
+      },
+      {
+        "path": "/models/teapot.glb",
+        "status": 200
+      }
+    ],
+    "messages": []
+  },
+  {
+    "profile": {
+      "name": "phone-fallback",
+      "width": 390,
+      "height": 844,
+      "dpr": 3,
+      "touch": true,
+      "flat": true
+    },
+    "home": {
+      "status": "failed",
+      "yaw": null,
+      "turning": false,
+      "scrollY": 0,
+      "scrollRange": 287,
+      "visualHeight": 844,
+      "documentWidth": 390,
+      "canvas": {
+        "x": 17.546875,
+        "y": 272.03125,
+        "width": 354.90625,
+        "height": 234.21875
+      },
+      "definition": {
+        "x": 17.546875,
+        "y": 170.46875,
+        "width": 304.703125,
+        "height": 89.5625
+      },
+      "buffer": {
+        "width": 300,
+        "height": 150
+      },
+      "effectiveDpr": 0.8452936514924716,
+      "still": {
+        "width": 717,
+        "height": 333
+      },
+      "systemReduced": false,
+      "sceneMarks": {}
+    },
+    "outsideDown": {
+      "status": "failed",
+      "yaw": null,
+      "turning": false,
+      "scrollY": 200,
+      "scrollRange": 287,
+      "visualHeight": 844,
+      "documentWidth": 390,
+      "canvas": {
+        "x": 17.546875,
+        "y": 72.03125,
+        "width": 354.90625,
+        "height": 234.21875
+      },
+      "definition": {
+        "x": 17.546875,
+        "y": -29.53125,
+        "width": 304.703125,
+        "height": 89.5625
+      },
+      "buffer": {
+        "width": 300,
+        "height": 150
+      },
+      "effectiveDpr": 0.8452936514924716,
+      "still": {
+        "width": 717,
+        "height": 333
+      },
+      "systemReduced": false,
+      "sceneMarks": {}
+    },
+    "beforeScene": {
+      "status": "failed",
+      "yaw": null,
+      "turning": false,
+      "scrollY": 0,
+      "scrollRange": 287,
+      "visualHeight": 844,
+      "documentWidth": 390,
+      "canvas": {
+        "x": 17.546875,
+        "y": 272.03125,
+        "width": 354.90625,
+        "height": 234.21875
+      },
+      "definition": {
+        "x": 17.546875,
+        "y": 170.46875,
+        "width": 304.703125,
+        "height": 89.5625
+      },
+      "buffer": {
+        "width": 300,
+        "height": 150
+      },
+      "effectiveDpr": 0.8452936514924716,
+      "still": {
+        "width": 717,
+        "height": 333
+      },
+      "systemReduced": false,
+      "sceneMarks": {}
+    },
+    "sceneDown": {
+      "status": "failed",
+      "yaw": null,
+      "turning": false,
+      "scrollY": 200,
+      "scrollRange": 287,
+      "visualHeight": 844,
+      "documentWidth": 390,
+      "canvas": {
+        "x": 17.546875,
+        "y": 72.03125,
+        "width": 354.90625,
+        "height": 234.21875
+      },
+      "definition": {
+        "x": 17.546875,
+        "y": -29.53125,
+        "width": 304.703125,
+        "height": 89.5625
+      },
+      "buffer": {
+        "width": 300,
+        "height": 150
+      },
+      "effectiveDpr": 0.8452936514924716,
+      "still": {
+        "width": 717,
+        "height": 333
+      },
+      "systemReduced": false,
+      "sceneMarks": {}
+    },
+    "sceneUp": {
+      "status": "failed",
+      "yaw": null,
+      "turning": false,
+      "scrollY": 0,
+      "scrollRange": 287,
+      "visualHeight": 844,
+      "documentWidth": 390,
+      "canvas": {
+        "x": 17.546875,
+        "y": 272.03125,
+        "width": 354.90625,
+        "height": 234.21875
+      },
+      "definition": {
+        "x": 17.546875,
+        "y": 170.46875,
+        "width": 304.703125,
+        "height": 89.5625
+      },
+      "buffer": {
+        "width": 300,
+        "height": 150
+      },
+      "effectiveDpr": 0.8452936514924716,
+      "still": {
+        "width": 717,
+        "height": 333
+      },
+      "systemReduced": false,
+      "sceneMarks": {}
+    },
+    "assets": [
+      {
+        "path": "/still/teapot.webp",
+        "status": 200
+      }
+    ],
+    "messages": []
+  }
+]

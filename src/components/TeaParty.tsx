@@ -116,12 +116,25 @@ export default function TeaParty({ book }: { book: BookState }) {
   // Live changes (someone else's timer, your place moving up) never move it; the panels handle your own actions.
   useEffect(() => { if (open && panel.current) (panel.current.querySelector<HTMLElement>('[data-autofocus]') ?? panel.current).focus(); }, [open]);
 
+  // The layout's two measured heights (LAYOUT-AND-FORM.md): B, the masthead's foot, and A, the actions group under
+  // the set. globals.css sizes the short-landscape frame from them and sets the entry level with the frame.
+  const page = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const main = page.current!, masthead = main.querySelector<HTMLElement>('.masthead')!, actions = main.querySelector<HTMLElement>('.actions')!;
+    const measure = () => {
+      main.style.setProperty('--B', `${Math.round(masthead.getBoundingClientRect().bottom - main.getBoundingClientRect().top)}px`);
+      main.style.setProperty('--A', `${Math.round(actions.offsetHeight)}px`);
+    };
+    const observer = new ResizeObserver(measure); observer.observe(masthead); observer.observe(actions);
+    return () => observer.disconnect();
+  }, []);
+
   const badges = {
     spout: timer.status === 'running' ? formatClock(timer.remainingMs) : timer.status === 'ready' ? 'Ready' : undefined,
     body: place ? ordinal(place) : undefined,
   };
 
-  return <main className="tea">
+  return <main ref={page} className="tea">
     {/* A quiet utility masthead: the name, and the one account control. */}
     <header className="masthead" inert={resting}>
       <p className="mark">The Tea Party</p>
@@ -137,7 +150,7 @@ export default function TeaParty({ book }: { book: BookState }) {
     {/* Without scripts the opener can do nothing, so the book is simply open, in the page's flow. */}
     <noscript><style>{'.stickers-open{display:none}.tea .book[data-closed]{display:flex;position:relative;inset:auto;width:auto;max-width:none;margin-top:1rem;opacity:1;translate:none;pointer-events:auto;overflow:visible}'}</style></noscript>
     <TeapotStage ref={pot} onOpen={openPart} active={teaPanel ? open : null} badges={badges} marks={graffiti.marks} inert={resting} onFlat={setFlat}>
-      {/* The way into the book: right beside the pot on wide screens, directly under the set on narrow ones. */}
+      {/* The way into the book: first in the actions group under the set. */}
       <div className="stickers" inert={resting}>
         <button ref={opener} type="button" className="stickers-open" aria-expanded={bookShown} aria-controls="book" aria-haspopup={wide ? undefined : 'dialog'}
           onClick={(event) => (bookShown ? closeBook() : openBook(event.currentTarget))}>
@@ -155,9 +168,6 @@ export default function TeaParty({ book }: { book: BookState }) {
         {open === 'cup' && <LastFivePanel timeZone={tea.state?.timeZone ?? 'Europe/Riga'} timer={timer}/>}
       </section>}
     </TeapotStage>
-    {/* Stacked, the set holds its place at the top of the screen for this stretch of scrolling, so the scroll turns it
-        while it is in view (globals.css, .runway). */}
-    <div className="runway" aria-hidden/>
     <p className="sr-only" role="status" aria-live="polite">{announcement}</p>
     <p className="sr-only" role="status" aria-live="assertive">{timer.status === 'ready' ? 'The pot’s ready.' : ''}</p>
   </main>;

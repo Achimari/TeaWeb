@@ -1,0 +1,48 @@
+# TeaWeb scroll rotation and ceramic render audit
+
+**December 23, 2026**
+
+The public site serves release `de317a8`, with the older plain cobalt model. The local painted-stoneware candidate is in the working tree and the existing standalone build serves that newer model. Its GLB matches the workspace file byte for byte and differs from the public GLB. The candidate needs interaction and render fixes before it can address what visitors see on the public site. [Production readiness](https://tea.achimari.top/api/ready)
+
+## Turning fails in specific layouts
+
+Measured using browser wheel input and Chromium touch gestures, starting after the 3D scene rendered. Angles are the change in `data-yaw`. The local standalone build ran with the database disabled for read-only rendering. An additional WebKit pass reproduced the desktop result and confirmed the candidate has no available scroll travel in the phone landscape layout. Its mobile automation did not exercise a real swipe.
+
+| Case | Page scroll range | Turn observed | What blocks or enables it |
+| --- | ---: | ---: | --- |
+| Local and public desktop, 1440 × 900, wheel over the definition or empty margin | 0 px | 0° | The fitted wheel listener is attached to `.stage`, so the rest of the spread never receives it. |
+| Same layout, 200 CSS px wheel over scene at device scale 1 | 0 px | 51.4°, then back to the original yaw | The fitted wheel path works when the pointer is over the scene. |
+| Local short-wide, 1440 × 530 | 0 px | 0° outside the stage, 51.4° inside | The compact spread also fits, so it has the same narrow wheel target. |
+| Local phone landscape, 667 × 375, vertical touch swipe over scene | 0 px | 0° in either direction | The compact row fills the viewport. The stacked 134svh minimum applies only at heights of at least 560 px. Touch has no fitted-page rotation path. |
+| Local 390 × 844 phone and 820 × 1180 tablet, 200 px touch gesture | 287 px and 401 px | About 51.7° on both, reversible | Native document scroll provides enough actual distance. |
+| Local desktop with 3 px of overflow added in the browser, 200 px wheel over scene | 3 px | 0.77° | The heuristic switches off fitted-wheel rotation at more than 1 px of overflow. The native path can apply only the 3 px that actually scrolled. |
+| Local reduced-motion desktop | 0 px | 0° | Expected. Preserve deliberate keyboard and drag controls. |
+| Forced WebGL-disabled phone | Native page scroll remains available | Static still | Expected. The render fallback needs a clearer layout and an honest status. |
+
+The current mapping gives `360 / 1400 ≈ 0.257°` per CSS pixel. About 120–200 px of real scroll yields 31–51° of visible movement. Use that range to design a compact touch scroll interval when the page would otherwise fit. A fitted fine-pointer spread should accept a wheel gesture over its ordinary content, with interactive controls and overlays excluded. A naturally scrollable page should continue to follow its real scroll movement once. Test before and after the content reaches its scroll boundary. [Current handler](../../../src/components/TeapotStage.tsx#L218) · [Layout rules](../../../src/app/globals.css#L427) · [Wheel and scroll events](https://developer.mozilla.org/en-US/docs/Web/API/Element/wheel_event)
+
+The existing magazine tests cover the wheel over the scene and swipes at 390 × 844 and 820 × 1180. Add tests for the entry and quiet part of a fitted spread, 667 × 375 landscape touch, and the 3 px scroll range. Assert yaw changes in both directions and the visible model stays in view, alongside the existing nested panel, browser zoom and reduced-motion behavior. [Existing tests](../../../e2e/magazine.spec.ts#L69)
+
+## What makes the ceramic set look low quality
+
+1. **Home yaw hides the pouring bore.** The default `HOME_YAW` is `0.42` radians. At rest the spout tips away and reads as a cut-off solid tube. I used the keyboard to turn the same model to `−0.3654` radians. The bore became visible and the C handle still read clearly. This is a useful candidate angle to compare with the current one and with the supplied reference. Run full-turn, lid and sticker checks before adopting it. [Candidate at home](qa/candidate-desktop.png) · [Same model at −0.3654 rad](qa/candidate-alternate-yaw.png)
+2. **The cup reads too large.** In the desktop home capture, the cup spans roughly 220 px and the main pot belly roughly 310 px. The cup also appears nearly as tall as the whole pot. The scene moves the cup in front of the pot on both aspect variants, so perspective magnifies it. Try a less forward cup pose, preserving physical clearance across the pot’s full sweep. As a starting reference, compare an apparent cup-to-belly width of about 0.50–0.60 and make the result read as a set at the phone and desktop extremes. [Cup placement](../../../src/lib/teapot-scene.ts#L165) · [Generated ceramic reference](ceramic-form-study.png)
+3. **The render needs material and lighting work.** The desktop image already shows the painted planes. The repeated, almost perfectly parallel throwing rings, thin hard-looking yellow rim, broad gray highlights, and opaque-looking tea flatten the forms. Keep the angular blue pigment and calm sticker area. Compare finer intermittent rings, softer irregular paint boundaries and glaze pooling, distinct rim contact highlights, a believable tea meniscus, and tighter grounding under the foot. The current model has about 39,000 triangles, so capture the silhouette, normals and material separately before increasing mesh density. The GLB is 186,184 bytes and the WebP is 25,950 bytes. [Current glaze](../../../src/lib/glaze.ts) · [Scene materials and lighting](../../../src/lib/teapot-scene.ts#L47) · [Khronos material guidance](https://www.khronos.org/gltf/pbr/)
+4. **Phone render resolution amplifies the issue.** The local emulated 390 px phone drew a 355 × 234 CSS-pixel scene into a 532 × 351 buffer on a DPR-3 display. The current coarse-pointer cap is 1.5, so the browser enlarges each buffer pixel to about two device pixels in each direction. The sampled desktop Retina canvas used its full 2× buffer. A 2× phone buffer would be about 710 × 468, increasing shaded pixels by about 78%. Compare sharpness and gesture frame times before choosing a measured adaptive or idle quality tier. Keep scale stable over a gesture and preserve render-on-demand. [Renderer setup](../../../src/lib/teapot-scene.ts#L77) · [Three.js renderer documentation](https://threejs.org/docs/pages/WebGLRenderer.html)
+5. **The shader has a portability defect.** Three glaze transitions call `smoothstep` with the edges in descending order. GLSL leaves this undefined. Use `1.0 - smoothstep(low, high, value)` where a descending transition is intended. Chromium and WebKit rendered the candidate in these samples. The shader issue is a portability finding, with the hardware impact still to be measured. [Glaze shader](../../../src/lib/glaze.ts#L141) · [Khronos GLSL ES specification](https://registry.khronos.org/OpenGL/specs/es/3.2/GLSL_ES_Specification.3.20.8.pdf#page=148)
+6. **The static fallback overlays its own status on the cup.** At 390 × 844, the “This device can’t turn…” note crosses the lower cup. The failed-state still uses an absolute top inset and `height: auto`, while the status is also absolutely positioned in the same frame. Give status text its own flow space and render the updated still from the same corrected pose and glaze. Confirm small, landscape, high-DPI and enlarged-text layouts. [Captured fallback](qa/candidate-phone-fallback.png) · [Fallback CSS](../../../src/app/globals.css#L95)
+7. **The ready signal gets ahead of the first frame.** On the candidate’s Chromium software-render samples, `tea:ready` preceded `tea:first-render` by roughly 2.1 s on the phone and 4.1 s on the first cold desktop capture. WebKit on the same host showed about 72 ms and 148 ms respectively. These samples identify an instrumentation and handoff gap. They are browser diagnostics without field timing guarantees. Keep the still until the first good frame, then measure first handled input as well. The early capability probe accepts WebGL 1 although the installed Three.js renderer requires WebGL 2. Align both capability checks with the renderer and verify the WebGL-absent case continues to skip scene assets. [Status transition](../../../src/components/TeapotStage.tsx#L95) · [First-render mark](../../../src/lib/teapot-scene.ts#L204) · [Early model probe](../../../src/app/layout.tsx#L20)
+
+## Reproduce and compare
+
+The [read-only Playwright probe](probe-turntable.mjs) records canvas dimensions, yaw, native scroll travel, reduced motion, shader warnings, scene marks and model requests. It saves browser captures and JSON. Run the same command against the candidate and the public origin to distinguish a source fix from a deployment difference.
+
+```bash
+node design/tea-editorial/painted-stoneware/probe-turntable.mjs http://localhost:3000 /tmp/teaweb-scroll-before
+TEA_PROBE_PROFILES=desktop,near-fit,landscape,phone,phone-fallback \
+  node design/tea-editorial/painted-stoneware/probe-turntable.mjs http://localhost:3000 /tmp/teaweb-scroll-after
+TEA_PROBE_PROFILES=desktop,landscape,phone \
+  node design/tea-editorial/painted-stoneware/probe-turntable.mjs http://localhost:3000 /tmp/teaweb-scroll-webkit webkit
+```
+
+Check one real iPhone Safari session and one Android Chrome session for landscape touch, browser chrome changes, angular reversal and glaze appearance. Compare at the same camera pose and record both ready and first-render. On an authorized release, check the deployed SHA and the GLB and still together.

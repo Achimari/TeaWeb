@@ -17,8 +17,9 @@ export const metadata: Metadata = { title: 'The Tea Party', description: 'Tea. A
 export const viewport: Viewport = { width: 'device-width', initialScale: 1, viewportFit: 'cover', themeColor: '#fbfaf7' };
 
 // Starts the teapot's model download while the page is still parsing, on devices that can draw it (PERF-01/02).
-// The same check and the same request as TeapotStage's canRender and preloadModel, which reuse this link.
-const EARLY_MODEL = `try{var c=document.createElement('canvas'),g=c.getContext('webgl2')||c.getContext('webgl');if(g){var x=g.getExtension('WEBGL_lose_context');x&&x.loseContext();var l=document.createElement('link');l.rel='preload';l.as='fetch';l.href='/models/teapot.glb';l.crossOrigin='anonymous';document.head.appendChild(l)}}catch(e){}`;
+// The same check (WebGL 2, which three.js requires) and the same request as TeapotStage's canRender and preloadModel,
+// which reuse this link.
+const EARLY_MODEL = `try{var c=document.createElement('canvas'),g=c.getContext('webgl2');if(g){var x=g.getExtension('WEBGL_lose_context');x&&x.loseContext();var l=document.createElement('link');l.rel='preload';l.as='fetch';l.href='/models/teapot.glb';l.crossOrigin='anonymous';document.head.appendChild(l)}}catch(e){}`;
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return <html lang="en" className={sourceSerif.variable}><head><script dangerouslySetInnerHTML={{ __html: EARLY_MODEL }} /></head><body>{children}</body></html>;

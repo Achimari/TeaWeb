@@ -50,14 +50,16 @@ function planarDistances(path, size, world, worldY, box) {
 // flat ribbon (thin in its own plane, broad across it) whose ends flow into the body like pulled clay; the spout's
 // root is filleted into the belly the same way, and its open tube (a separate mesh) carries on from inside the fillet.
 // ribbon(t) gives the ribbon's [half thickness, half breadth] along the handle; spout(t) the spout's radius.
-export function unifiedBody(bodyProfile, insideProfile, { handlePath, ribbon, spoutPath, spout, spoutReach = 0.34 }, { rimY, teaY }) {
-  const size = 256, halfSpan = 2.36, centreY = 0.8, step = (halfSpan * 2) / size;
+// grid: the sampled cube (half its span and its centre height), and the boxes the handle and the spout's root lie in.
+export function unifiedBody(bodyProfile, insideProfile, { handlePath, ribbon, spoutPath, spout, spoutReach = 0.34 }, { rimY, teaY },
+  { size = 256, halfSpan = 2.62, centreY = 0.95, handleBox = { left: -2.62, right: -0.8, bottom: 0.15, top: 1.9 }, rootBox = { left: 0.7, right: 2.0, bottom: 0.05, top: 1.3 } } = {}) {
+  const step = (halfSpan * 2) / size;
   const world = (i) => (i - size / 2) * step;
   const worldY = (i) => world(i) + centreY;
   const outer = radiiAtRows(bodyProfile, size, worldY, step);
   const inner = radiiAtRows(insideProfile, size, worldY, step);
-  const handle = planarDistances(handlePath, size, world, worldY, { left: -2.34, right: -0.6, bottom: 0.2, top: 1.75 });
-  const root = planarDistances(spoutPath, size, world, worldY, { left: 0.7, right: 2.0, bottom: 0.05, top: 1.3 });
+  const handle = planarDistances(handlePath, size, world, worldY, handleBox);
+  const root = planarDistances(spoutPath, size, world, worldY, rootBox);
 
   const cubes = new MarchingCubes(size, new THREE.MeshBasicMaterial(), false, false, 420000);
   cubes.isolation = 0;
