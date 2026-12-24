@@ -26,7 +26,7 @@ for (const [width, height, dpr, touch] of SIZES) {
     const canvas = document.querySelector('.stage canvas.scene'), stage = document.querySelector('.stage');
     const marks = Object.fromEntries(performance.getEntriesByType('mark').filter((m) => m.name.startsWith('tea:')).map((m) => [m.name, Math.round(m.startTime)]));
     const bytes = Object.fromEntries(performance.getEntriesByType('resource').filter((r) => /\.(glb|webp)$/.test(r.name)).map((r) => [r.name.split('/').pop(), r.encodedBodySize || r.transferSize]));
-    return { marks, bytes, buffer: [canvas.width, canvas.height], room: stage.dataset.room ?? null, belly: Number(stage.dataset.belly), cupRatio: Number(stage.dataset.cupRatio), set: stage.dataset.set };
+    return { marks, bytes, buffer: [canvas.width, canvas.height], room: getComputedStyle(document.querySelector('.room')).backgroundImage, belly: Number(stage.dataset.belly), cupRatio: Number(stage.dataset.cupRatio), set: stage.dataset.set };
   });
   await shot(page, '1-rest');
   // Close-ups: where the pot's foot meets the tabletop (contact shadow) and the window's light on the wall and sill.

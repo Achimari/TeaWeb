@@ -1,8 +1,14 @@
 # The tea room
 
-A sunlit room behind the painted stoneware set: an oak table with the pot and cup on it, one chair behind, a low walnut
-sideboard, plaster walls, a boarded floor and a recessed window that lets the afternoon sun in. On the page it is the
-view through the torn dictionary page. It stays still while the pot turns, and only the pot and cup can be picked.
+The page uses one generated image at [public/room/tea-room.webp](../../../public/room/tea-room.webp). The artwork was generated from the [desktop room capture](qa/realism-after/1440x900-1-rest.png) with the table empty, then encoded as a 1374 × 1145 WebP with `cwebp -q 87 -m 6 -sharp_yuv`. The oak grain, garden, window and chair are all in this image. CSS crops it behind the transparent WebGL canvas and the three transparent fallback images. The live shadow plane and foot contact shadows stay aligned with the ceramics.
+
+Run `node scripts/build-still.mjs http://localhost:3210` against a running build when the vessels, framing or lighting change. A room image replacement only needs a new background and a crop check.
+
+The photograph recedes behind the ceramics: `.room::before` lays it under a soft veil of the paper's light with `saturate(0.8) contrast(0.92) brightness(1.01)`, and each layout closes in on the table through `--room-size`, `--room-x` and `--room-y` (globals.css), so most of the chair leaves the frame and the window becomes a band of garden light above the sill: `auto 120%` at 18% / 72% side by side, `auto 132%` at 34% / 62% on tablets, `auto 118%` at 40% / 82% on phones. The first frame, the 3D scene and the fallback still all sit over this same crop. The ceramic framing and lighting did not change, so the stills were not rebuilt.
+
+## Earlier Blender room
+
+The Blender model and bakes below are retained for reference and reproducible comparisons. The site now loads the WebP for its room.
 
 | File | What it is |
 | --- | --- |
@@ -90,6 +96,4 @@ ns['glaze_reference'](); ns['render_preview']('previews/wide.png', 'wide', 48)
 | Stills | `room-wide.webp` 31.2 kB (26.6), `room-short.webp` 9.0 kB (8.0), `room-stacked.webp` 10.4 kB (9.5) |
 | Bake | tabletop about 46 s, room about 150 s (Cycles, 384 samples, Apple GPU) |
 
-On the page the room is drawn unlit (`MeshBasicMaterial`, with the light already baked in). It is not raycast and not
-counted in the pot's fit. A shadow-only plane the size of the tabletop takes the live shadow of the turning pot from
-the scene's one key light.
+The previous renderer drew the room unlit with `MeshBasicMaterial`. The current scene uses its tabletop dimensions for the live shadow plane.

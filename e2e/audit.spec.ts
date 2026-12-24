@@ -26,30 +26,29 @@ test('PERF-02: without WebGL the page fetches neither the model nor the 3D code,
   await capable.close(); await flat.close();
 });
 
+// Add stickers is the strip's last action, under the pot: in the first view on a phone and a phone on its side; on the smallest phone
+// (320×568) the pot keeps its size and one short scroll brings it in.
 test('UX-03: the set and Add stickers are in the first view on phones and a phone on its side', async ({ browser }) => {
-  for (const [width, height] of [[390, 844], [320, 568], [667, 375]] as const) {
+  for (const [width, height, scroll] of [[390, 844, 0], [320, 568, 160], [667, 375, 0]] as const) {
     const context = await browser.newContext({ viewport: { width, height }, hasTouch: true, isMobile: true }), page = await context.newPage();
     await ready(page);
     const at = await page.evaluate(() => ({ opener: document.querySelector('.stickers-open')!.getBoundingClientRect().bottom, scene: document.querySelector('.turntable')!.getBoundingClientRect().top }));
-    expect(at.opener, `${width}×${height}`).toBeLessThanOrEqual(height); expect(at.scene).toBeLessThan(height / 2);
+    expect(at.opener, `${width}×${height}`).toBeLessThanOrEqual(height + scroll); expect(at.scene).toBeLessThan(height / 2);
     // Every tea action is still there by ordinary scrolling.
     for (const name of [/^tea timer/i, /^join the line/i, /^last five/i]) { const b = page.getByRole('button', { name }); await b.scrollIntoViewIfNeeded(); await expect(b).toBeInViewport(); }
     await context.close();
   }
 });
 
-test('A11Y-01: an open wide book that becomes the sheet takes the focus; one already inside keeps it', async ({ page }) => {
+test('A11Y-01: the reader is modal at every width, and a resize leaves the focus where it was inside it', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 }); await ready(page);
-  await opener(page).click(); await expect(opener(page)).toBeFocused(); // wide: a disclosure, the focus stays put
-  await page.setViewportSize({ width: 900, height: 900 });
-  await expect(page.getByRole('dialog', { name: 'The graffiti book' })).toBeVisible();
+  await opener(page).click();
+  await expect(page.getByRole('dialog', { name: 'The graffiti book' })).toHaveAttribute('aria-modal', 'true');
   await expect.poll(() => page.evaluate(() => Boolean(document.activeElement?.closest('.book')))).toBe(true);
   await page.getByRole('button', { name: 'Next' }).focus();
-  await page.setViewportSize({ width: 1440, height: 900 }); await page.waitForTimeout(200);
   await page.setViewportSize({ width: 900, height: 900 }); await page.waitForTimeout(200);
+  await page.setViewportSize({ width: 1440, height: 900 }); await page.waitForTimeout(200);
   await expect(page.getByRole('button', { name: 'Next' })).toBeFocused(); // still valid: left alone
-  await page.keyboard.press('Escape'); await expect(page.locator('.book')).toBeHidden(); await expect(opener(page)).toBeFocused();
-  await page.setViewportSize({ width: 1440, height: 900 }); await opener(page).click(); await page.getByRole('button', { name: 'Next' }).focus();
   await page.keyboard.press('Escape'); await expect(page.locator('.book')).toBeHidden(); await expect(opener(page)).toBeFocused();
 });
 

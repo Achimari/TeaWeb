@@ -1,6 +1,6 @@
 // Signing in, out and up: where the focus is, what the page says it knows, and what survives a bad connection.
 import { expect, type Page } from '@playwright/test';
-import { ADMIN_KEY, PASSWORD, account, add, lookAfter, placed, api, focusIsInside, makeAdmin, newName, openBook, piece, publish, ready, register, seed, sql, stroke, strokes, test, visitor } from './fixtures';
+import { ADMIN_KEY, PASSWORD, account, add, lookAfter, placed, api, focusIsInside, makeAdmin, newName, openBook, piece, publish, ready, register, seed, sql, stroke, strokes, test, visitor, seeIt, closeBook } from './fixtures';
 
 const signInButton = (page: Page) => page.locator('button.account');
 const openAccount = async (page: Page) => { await signInButton(page).click(); await expect(account(page)).toBeVisible(); };
@@ -56,7 +56,8 @@ test('closing the card gives the focus back to Publish, or to the mark being add
   await expect(account(page)).toContainText('Чай, sip slow');
   await fillRegistration(page); await page.keyboard.press('Enter');
   await expect(account(page)).toHaveCount(0);
-  await expect(placed(page, 'original-back')).toBeFocused(); // signed in, the mark they asked for went on the pot
+  await expect(placed(page, 'original-back')).toHaveText('On the teapot'); // signed in, the mark they asked for went on the pot
+  await expect(seeIt(page, 'original-back')).toBeFocused();
 });
 
 test('a field that can’t be right is named, keeps what was typed and takes the focus; the limits are the server’s', async ({ page }) => {
@@ -136,9 +137,10 @@ test('signing out shows at once while the book is away, and takes what only an a
   await api(page, 'PATCH', `/api/graffiti/${id}`, { hidden: true });
   await expect(piece(page, id)).toContainText('Hidden from the book');
   await down(page, '**/api/graffiti?**');
+  await closeBook(page); // the masthead rests behind the open reader
   await openAccount(page); await account(page).getByRole('button', { name: 'Sign out' }).click();
   await expect(signInButton(page)).toHaveText('Sign in'); await expect(signInButton(page)).toBeFocused();
-  await expect(piece(page, id)).toHaveCount(0);
+  await openBook(page); await expect(piece(page, id)).toHaveCount(0);
 });
 
 test('claiming the admin key keeps Escape working, and every moderation button is what the pointer hits', async ({ browser }) => {
@@ -151,12 +153,12 @@ test('claiming the admin key keeps Escape working, and every moderation button i
   const id = ids.at(-1)!;
   // The book's answer after the claim is slow, as it was when the card's form went away under the focus.
   await page.route('**/api/graffiti?**', async (route) => { await new Promise((r) => setTimeout(r, 500)); await route.continue(); });
-  await signInButton(page).click();
+  await closeBook(page); await signInButton(page).click();
   await account(page).getByLabel('Admin key').fill(ADMIN_KEY); await page.keyboard.press('Enter');
   await expect(account(page)).toContainText(/you look after the book/i);
   await page.keyboard.press('Escape');
   await expect(account(page)).toHaveCount(0, { timeout: 1000 });
-  await expect(page.locator('.book')).not.toHaveAttribute('inert');
+  await openBook(page); await expect(page.locator('.book')).not.toHaveAttribute('inert');
   const off = (await lookAfter(page, id)).getByRole('button', { name: /take off the teapot/i });
   await expect(off).toBeVisible();
   const hit = await off.evaluate((node) => { const r = node.getBoundingClientRect(), top = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return top?.closest('button') === node ? 'the button' : top?.outerHTML.slice(0, 200); });

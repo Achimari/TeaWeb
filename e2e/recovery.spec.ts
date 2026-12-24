@@ -17,7 +17,7 @@ test('a page that fails to load can be asked for again from the same button, all
   await seed(125);
   const { context, page, errors } = await visitor(browser, { reducedMotion: 'reduce' });
   let asked = 0; await page.route(CURSOR, (route) => { asked++; return route.fulfill(AWAY); });
-  await turnTo(page, 'Page 20 of');
+  await turnTo(page, 'Pages 39–40 of');
   await expect(next(page)).toHaveText('Try again'); // arriving here already asked for the pages after it, and it failed
   const before = asked, here = await shown(page);
   await next(page).focus(); await page.keyboard.press('Enter');
@@ -27,11 +27,11 @@ test('a page that fails to load can be asked for again from the same button, all
   expect(await shown(page)).toEqual(here);
   await page.unroute(CURSOR); await expect(next(page)).toHaveText('Try again');
   await page.keyboard.press('Enter');
-  await expect(place(page)).toContainText('Page 21 of'); await expect(page.locator('.book').getByRole('alert')).toHaveCount(0);
+  await expect(place(page)).toContainText('Pages 41–42 of'); await expect(page.locator('.book').getByRole('alert')).toHaveCount(0);
   await expect(next(page)).toHaveText('Next'); await expect(next(page)).toBeFocused();
   const seen = new Set<string>();
   for (let i = 0; i < 80; i++) { for (const id of await shown(page)) seen.add(id); if (await next(page).getAttribute('aria-disabled') === 'true') break; await next(page).click(); await expect(next(page)).not.toHaveAttribute('aria-busy', 'true'); }
-  await expect(place(page)).toContainText('Page 73 of 73'); expect(seen.size).toBe(145 - 40);
+  await expect(place(page)).toContainText('Page 145 of 145'); expect(seen.size).toBe(145 - 40);
   expect(errors).toEqual([]);
   await context.close();
 });
@@ -41,13 +41,13 @@ test('while the next pages are on their way Next says so, and however often it i
   const { context, page } = await visitor(browser, { reducedMotion: 'reduce' });
   let release = () => {}; const held = new Promise<void>((r) => { release = r; });
   let asked = 0; await page.route(CURSOR, async (route) => { asked++; await held; await route.continue(); });
-  await turnTo(page, 'Page 20 of');
+  await turnTo(page, 'Pages 39–40 of');
   for (let i = 0; i < 3; i++) await next(page).click();
   await expect(next(page)).toHaveAttribute('aria-busy', 'true'); await expect(next(page)).toHaveText('Loading');
   expect(asked).toBe(1);
   release();
-  await expect(place(page)).toContainText('Page 21 of'); await page.waitForTimeout(300);
-  await expect(place(page)).toContainText('Page 21 of');
+  await expect(place(page)).toContainText('Pages 41–42 of'); await page.waitForTimeout(300);
+  await expect(place(page)).toContainText('Pages 41–42 of');
   await context.close();
 });
 
@@ -56,16 +56,17 @@ test('deep in the book, what others publish and hide never moves the page being 
   const { context, page } = await visitor(browser, { reducedMotion: 'reduce' }), admin = await visitor(browser);
   await makeAdmin(await register(admin.page)); await ready(admin.page);
   const old = (await api(page, 'GET', '/api/graffiti?limit=100')).body.entries.slice(0, 3).map((e: { id: string }) => e.id);
-  await turnTo(page, 'Page 57 of'); // past the hundredth entry
+  await turnTo(page, 'Pages 113–114 of'); // past the hundredth entry
   const here = await shown(page); expect(here).toHaveLength(2);
   const total = async () => Number((await place(page).textContent())!.split(' of ')[1]);
   const pages = await total();
   for (let i = 0; i < 4; i++) await api(admin.page, 'POST', '/api/graffiti', { key: crypto.randomUUID(), title: `Live ${i}`, art: { v: 1, strokes: [{ ink: 0, nib: 1, points: [0.5, 0.5, 0.5] }] } });
-  await expect.poll(total).toBe(pages + 2);
+  await expect.poll(total).toBe(pages + 4); // a sticker to a page
   expect(await shown(page)).toEqual(here);
   for (const id of old) await api(admin.page, 'PATCH', `/api/graffiti/${id}`, { hidden: true });
-  await expect.poll(total).toBe(pages); await page.waitForTimeout(500);
-  expect(await shown(page)).toEqual(here);
+  await expect.poll(total).toBe(pages + 1); await page.waitForTimeout(500);
+  // Three fewer before it: the mark being read stays in view, on the spread its page number now belongs to.
+  expect(await shown(page)).toContain(here[0]);
   await context.close(); await admin.context.close();
 });
 
@@ -105,11 +106,11 @@ test('while ink is on its way the page says so, and each drawing is asked for on
   const asked: string[] = []; let release = () => {}; const held = new Promise<void>((r) => { release = r; });
   await page.route(INK, async (route) => { asked.push(...new URL(route.request().url()).searchParams.get('ids')!.split(',')); await held; await route.continue(); });
   await ready(page);
-  await expect(piece(page, ids[5]).locator('.tile')).toContainText('Loading');
+  await expect(piece(page, ids[5]).locator('.plate-note')).toContainText('Loading');
   await next(page).click(); await page.locator('.book-nav button').first().click(); await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
   await page.waitForTimeout(400);
   expect(asked.length).toBe(new Set(asked).size);
-  release(); await expect(page.locator('.tile').getByText('Loading')).toHaveCount(0);
+  release(); await expect(page.locator('.plate-note').getByText('Loading')).toHaveCount(0);
   await context.close();
 });
 

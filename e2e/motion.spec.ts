@@ -1,6 +1,6 @@
 // What moves, and what happens when something gets in its way: the ink's flight, the turning leaf, the turning pot.
 import { expect, type Page } from '@playwright/test';
-import { add, api, flatVisitor, makeAdmin, marks, openBook, piece, placed, publish, ready, register, seed, sql, test, visitor } from './fixtures';
+import { add, api, flatVisitor, makeAdmin, marks, openBook, piece, placed, publish, ready, register, seed, seeIt, sql, test, visitor, closeBook } from './fixtures';
 
 // Stops the page's clock with the mark half way to the pot, so an interruption can only arrive in mid-air.
 async function flyHalfWay(page: Page, id: string) {
@@ -10,8 +10,10 @@ async function flyHalfWay(page: Page, id: string) {
     new MutationObserver((all) => { for (const m of all) for (const n of m.removedNodes) if ((n as Element).classList?.contains('flight')) w.seen.gone++; }).observe(document.body, { childList: true });
     new MutationObserver(() => w.seen.settled.push(stage.getAttribute('data-settled')!)).observe(stage, { attributes: true, attributeFilter: ['data-settled'] });
   });
+  // Placed beside the mark first; See it there closes the reader and sends the ink from its page to the pot.
+  await add(page, id).click(); await expect(seeIt(page, id)).toBeVisible();
   await page.clock.install(); await page.clock.pauseAt(Date.now() + 1000);
-  await add(page, id).click();
+  await seeIt(page, id).click(); await page.clock.runFor(50); // past the reader's closing frames
   await expect(page.locator('.flight')).toHaveCount(1);
   await page.clock.runFor(300);
   await expect(page.locator('.flight')).toHaveCount(1);
@@ -31,7 +33,7 @@ for (const [name, interrupt] of INTERRUPTIONS) test(`${name} in mid-flight settl
   await expect(page.locator('.flight')).toHaveCount(0);
   expect(await page.locator('.stage').getAttribute('data-landed')).toBeNull(); // interrupted, not landed
   await page.clock.resume();
-  await expect(placed(page, id)).toBeVisible(); await page.waitForTimeout(1200);
+  await expect(page.getByRole('button', { name: 'Back to “Settle”' })).toBeVisible(); await page.waitForTimeout(1200);
   expect(await seen(page)).toEqual({ gone: 1, settled: [`${id} interrupted`] });
   expect(await marks(page)).toBe(before + 1);
   expect(await sql('SELECT slot FROM placements WHERE artwork_id = $1', [id])).toEqual([{ slot: 'c1' }]);
@@ -57,7 +59,9 @@ test('a turning page is a light picture of the book, not copies of it', async ({
   await page.getByRole('button', { name: 'Next' }).click();
   const held = await leaf(page); info.annotations.push({ type: 'leaf', description: JSON.stringify(held) }); console.log('leaf', JSON.stringify(held));
   expect(held.canvases).toBeGreaterThan(0);
-  expect(held.nodes).toBeLessThanOrEqual(60); expect(held.canvases).toBeLessThanOrEqual(14); expect(held.bytes).toBeLessThan(4 * 1024 * 1024);
+  // At most the three faces a turn shows (its front, its back and the page it lands on), as strips: never the book.
+  const face = await page.locator('.spread .page').first().evaluate((n: HTMLElement) => { const s = Math.min(devicePixelRatio, 1.5); return Math.ceil(n.offsetWidth * s) * Math.ceil(n.offsetHeight * s) * 4; });
+  expect(held.nodes).toBeLessThanOrEqual(60); expect(held.canvases).toBeLessThanOrEqual(14); expect(held.bytes).toBeLessThanOrEqual(3.05 * face);
   await page.getByRole('button', { name: 'Next' }).click(); expect((await leaf(page)).nodes).toBe(held.nodes); // the next turn takes its place
   await context.close();
 });
@@ -89,8 +93,7 @@ test('the actions stay where they are, and visible, while the pot turns', async 
   const before = await places();
   await page.locator('.turntable').focus(); await page.clock.install(); await page.clock.pauseAt(Date.now() + 1000); // the turn can't end
   await page.keyboard.press('ArrowLeft'); await page.clock.runFor(32);
-  await page.keyboard.press('Tab'); await expect(page.getByRole('button', { name: 'Add stickers' })).toBeFocused(); // the pot, Add stickers, then its parts
-  await page.keyboard.press('Tab');
+  await page.keyboard.press('Tab'); // the entry's Add stickers comes before the pot; after the pot, its parts
   await expect(page.locator('.stage')).toHaveAttribute('data-turning', 'true');
   await expect(page.locator('.hotspot-spout')).toBeFocused();
   expect(await places()).toEqual(before); // one keyboard stop each, in the same place, all opaque
@@ -102,11 +105,12 @@ test('without WebGL: the pot’s status is told, not offered; nothing dead in th
   const { context, page } = await flatVisitor(browser); await register(page);
   const id = await publish(page, 'Flat');
   await add(page, id).focus(); await page.keyboard.press('Enter');
-  await expect(piece(page, id)).toContainText('On the teapot');
-  await expect(placed(page, id)).toHaveCount(0); await expect(page.getByText('See it there')).toHaveCount(0);
-  await expect(piece(page, id).locator('[data-see]')).toBeFocused(); // the button went; the focus is on what took its place
+  await expect(placed(page, id)).toHaveText('On the teapot');
+  await expect(piece(page, id).locator('button[data-see]')).toHaveCount(0); await expect(page.getByText('See it there')).toHaveCount(0);
+  await expect(placed(page, id)).toBeFocused(); // the button went; the focus is on what took its place
   expect(await page.locator('.turntable').getAttribute('tabindex')).toBeNull();
   expect(await page.locator('.turntable').getAttribute('aria-label')).toBeNull();
+  await closeBook(page); // the teas rest behind the open reader
   for (const [label, title] of [['Tea timer', 'Tea timer'], ['Join the line', 'Join the line'], ['Last five', 'Last five']]) {
     const button = page.locator('.hotspots').getByRole('button', { name: label });
     await button.focus(); await page.keyboard.press('Enter'); await expect(page.getByRole('dialog', { name: title })).toBeVisible();
@@ -117,7 +121,7 @@ test('without WebGL: the pot’s status is told, not offered; nothing dead in th
 });
 
 test('“See it there” goes when the mark does', async ({ browser }) => {
-  // A phone, reading the book: its sheet is over the pot, so placing leaves the note behind.
+  // Reading the book, which is over the pot: placing leaves the note beside the mark.
   const me = await visitor(browser, { viewport: { width: 390, height: 844 } }), admin = await visitor(browser);
   await register(me.page); await makeAdmin(await register(admin.page));
   const id = await publish(me.page, 'Brief');
@@ -135,10 +139,11 @@ test('onto the pot and off it again, over and over, the GPU holds the same', asy
   await ready(page); const [id] = await seed(1); await ready(page); await openBook(page);
   const held: (string | null)[] = [];
   for (let round = 0; round < 4; round++) {
-    await add(page, id).click(); await expect(page.locator('.stage')).toHaveAttribute('data-landed', id); await page.waitForTimeout(700); // landed and dry
+    await add(page, id).click(); await seeIt(page, id).click();
+    await expect(page.locator('.stage')).toHaveAttribute('data-landed', id); await page.waitForTimeout(700); // landed and dry
     held.push(await page.locator('.stage').getAttribute('data-gpu'));
     await page.locator('.stage').evaluate((stage) => stage.removeAttribute('data-landed'));
-    expect((await api(page, 'DELETE', `/api/graffiti/${id}/placement`)).status).toBe(200); await expect(add(page, id)).toBeVisible();
+    expect((await api(page, 'DELETE', `/api/graffiti/${id}/placement`)).status).toBe(200); await openBook(page); await expect(add(page, id)).toBeVisible();
   }
   expect(held[0]).toMatch(/^\d+ geometries, \d+ textures$/);
   expect(new Set(held).size, held.join(' | ')).toBe(1);

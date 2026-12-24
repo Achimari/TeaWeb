@@ -1,7 +1,7 @@
 // The graffiti book end to end: reading it, drawing, signing in with the drawing intact, publishing, the mark's
-// trip to the pot, and looking after the book. Every check starts from a clean site (e2e/fixtures.ts).
+// trip to the pot (See it there, from beside the mark), and looking after the book. Every check starts from a clean site (e2e/fixtures.ts).
 import { expect } from '@playwright/test';
-import { ADMIN_KEY, ART, PASSWORD, add, api, lookAfter, marks, newName, openBook, opener, piece, placed, publish, ready, register, stroke, strokes, test, visitor } from './fixtures';
+import { ADMIN_KEY, ART, PASSWORD, add, api, focusIsInside, lookAfter, marks, newName, openBook, opener, piece, placed, publish, ready, register, seeIt, stroke, strokes, test, visitor } from './fixtures';
 
 test('the book is in the first HTML, closed, with its first page; without scripts it is simply open', async ({ browser, request }) => {
   const html = await (await request.get('/')).text();
@@ -9,8 +9,9 @@ test('the book is in the first HTML, closed, with its first page; without script
   const context = await browser.newContext({ javaScriptEnabled: false }), page = await context.newPage();
   await page.goto('/');
   await expect(page.getByRole('heading', { name: 'The graffiti book' })).toBeVisible();
-  expect(await page.locator('.piece').count()).toBe(2);
+  expect(await page.locator('.piece').count()).toBe(1); // in the page's flow, one to a page
   await expect(page.getByText(/^Page 1 of \d+$/)).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Add stickers' })).toBeHidden();
   await context.close();
 });
 
@@ -43,10 +44,11 @@ test('a guest draws, creates an account with the drawing intact, publishes and p
 
   const other = await visitor(browser), before = await marks(other.page); await openBook(other.page);
   await add(page, id).click();
-  await expect(placed(page, id)).toBeVisible();
+  await expect(placed(page, id)).toHaveText('On the teapot'); // confirmed beside the mark, the reader still open
+  await expect(page.getByRole('status').filter({ hasText: 'is on the teapot' })).toHaveCount(1);
+  await seeIt(page, id).click(); // the reader closes and the mark flies from the page to its place
   await expect(page.locator('.stage')).toHaveAttribute('data-landed', id);
   await expect(page.locator('.flight')).toHaveCount(0);
-  await expect(page.getByRole('status').filter({ hasText: 'is on the teapot' })).toHaveCount(1);
   // Live in the other browser, without playing the flight there, and still there after both reload.
   await expect(placed(other.page, id)).toBeVisible();
   await expect.poll(() => marks(other.page)).toBe(before + 1);
@@ -58,17 +60,17 @@ test('a guest draws, creates an account with the drawing intact, publishes and p
 
 test('the book turns from the keyboard, and turning again mid-way lands on the right page', async ({ browser }) => {
   const { context, page, errors } = await visitor(browser); await openBook(page);
-  const place = page.locator('.book-place'), first = await page.locator('.piece-name strong').first().textContent();
+  const place = page.locator('.book-place'), first = await page.locator('.piece-title').first().textContent();
   await page.getByRole('button', { name: 'Next' }).focus();
   await page.keyboard.press('Enter');
-  await expect(place).toContainText('Page 2 of');
+  await expect(place).toContainText('Pages 3–4 of');
   await page.keyboard.press('ArrowRight'); await page.keyboard.press('ArrowRight'); // interrupts the leaf each time
-  await expect(place).toContainText('Page 4 of');
+  await expect(place).toContainText('Pages 7–8 of');
   expect(await page.locator('.leaf-layer').count()).toBeLessThanOrEqual(1);
   await expect(page.locator('.leaf-layer')).toHaveCount(0);
   for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowLeft');
-  await expect(place).toContainText('Page 1 of');
-  await expect(page.locator('.page:not(.leaf-layer *) .piece-name strong').first()).toHaveText(first!);
+  await expect(place).toContainText('Pages 1–2 of');
+  await expect(page.locator('.page:not(.leaf-layer *) .piece-title').first()).toHaveText(first!);
   expect(errors).toEqual([]);
   await context.close();
 });
@@ -109,7 +111,7 @@ test('after a flight the page stops drawing', async ({ browser }) => {
   const id = await publish(page, `Idle`);
   await page.evaluate(() => { const raf = window.requestAnimationFrame.bind(window); const w = window as unknown as { frames: number }; w.frames = 0; window.requestAnimationFrame = (f) => { w.frames++; return raf(f); }; });
   const frames = () => page.evaluate(() => (window as unknown as { frames: number }).frames);
-  await add(page, id).click();
+  await add(page, id).click(); await seeIt(page, id).click();
   await expect(page.locator('.stage')).toHaveAttribute('data-landed', id);
   expect(await frames()).toBeGreaterThan(10);
   await page.waitForTimeout(1500);
@@ -132,11 +134,11 @@ test('with reduced motion the mark is simply there', async ({ browser }) => {
   await context.close();
 });
 
-test('on a phone: the book is a sheet, one page at a time, touch drawing, and a way to the mark on the pot', async ({ browser }) => {
+test('on a phone: the reader shows one page at a time, touch drawing, and a way to the mark on the pot', async ({ browser }) => {
   const { context, page, errors } = await visitor(browser, { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
   await register(page);
   await opener(page).tap();
-  await expect(page.locator('.page')).toHaveCount(1);
+  await expect(page.locator('.spread .page')).toHaveCount(1);
   await expect(page.locator('.book-place')).toContainText('Page 1 of');
   await page.getByRole('button', { name: 'Draw' }).tap();
   await page.locator('.pad canvas').tap(); await strokes(page, 1); // a tap is a dot
@@ -144,17 +146,17 @@ test('on a phone: the book is a sheet, one page at a time, touch drawing, and a 
   const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', x = 0, y = 0) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x: box.x + x * box.width, y: box.y + y * box.height }] });
   await touch('touchStart', 0.3, 0.2); for (let i = 1; i <= 8; i++) await touch('touchMove', 0.3, 0.2 + i * 0.07); await touch('touchEnd');
   await strokes(page, 2);
-  expect(await page.locator('.book').evaluate((n) => n.scrollTop)).toBe(scroll); // drawing down the sheet draws; it doesn't scroll the book
+  expect(await page.locator('.book').evaluate((n) => n.scrollTop)).toBe(scroll); // drawing down the pad draws; it doesn't scroll the reader
   const title = `Phone`;
   await page.getByLabel('Title').fill(title); await page.getByRole('button', { name: 'Publish to the book' }).tap();
   const id = (await page.locator('.piece', { hasText: title }).getAttribute('data-id'))!;
   await add(page, id).tap();
   await expect(placed(page, id)).toBeVisible();
-  await page.getByRole('button', { name: 'See it there' }).tap();
+  await seeIt(page, id).tap();
   await expect(page.locator('.book')).toBeHidden(); await expect(page.locator('.turntable')).toBeInViewport({ ratio: 0.8 });
   // From the pot straight back to the same mark, and from the book back to the pot.
   await page.getByRole('button', { name: `Back to “${title}”` }).tap();
-  await expect(piece(page, id)).toBeInViewport(); await expect(placed(page, id)).toBeFocused();
+  await expect(piece(page, id)).toBeInViewport(); expect(await focusIsInside(page, `.spread [data-id="${id}"]`)).toBe(true);
   await page.getByRole('button', { name: 'Close graffiti book' }).tap();
   await expect(page.getByRole('button', { name: /^tea timer/i })).toBeInViewport();
   expect(errors).toEqual([]);

@@ -1,7 +1,7 @@
 // The teapot and cup on the tea room's table. Loaded lazily with three.js; renders only when something changes.
 // The canvas is the whole room layer (globals.css: .room); the set is framed inside the frame (.turntable) as before, by
 // one camera whose projection is the frame's own, with the canvas seen as an offset view of it (setViewOffset), so the
-// set's framing is the same as when the canvas was the frame and the room around it is in the same 3D space.
+// set is framed independently of the background image.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
@@ -40,14 +40,12 @@ export type TeapotScene = {
   resize(frame: Rect, insets: Insets): void; // the frame inside the canvas, and the part of the frame the set may use
   // The camera as framed now: its position (page units, Y-up) and the frame inside the canvas, for matching the
   // Blender room previews and checking the room's registration (design/tea-editorial/tea-room/README.md).
-  camera(): { position: [number, number, number]; frame: Rect; canvas: [number, number]; room: boolean };
+  camera(): { position: [number, number, number]; frame: Rect; canvas: [number, number] };
   dispose(): void;
 };
 
 const FOV = 26;
-export const ROOM = '/models/room.glb';
-// The afternoon sun, low from behind left, through the room's window (design/tea-editorial/tea-room/room_build.py: SUN_DIR,
-// turned Y-up): the direction its light travels. The baked room and the set's live shadows share it.
+// Afternoon light through the window behind the set, from the left.
 const SUN = new THREE.Vector3(0.162, -0.588, 0.793).normalize();
 // The tabletop, in page units (room_build.py: TABLE): the set's shadows are drawn onto it, and nowhere else.
 const TABLETOP = { x: [-13, 11], z: [-10.9, 3.1] } as const;
@@ -128,8 +126,6 @@ export async function createTeapotScene(canvas: HTMLCanvasElement, onRender: (se
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
   const loading = loader.loadAsync('/models/teapot.glb').then((gltf) => { performance.mark('tea:model'); return gltf; });
   loading.catch(() => {}); // awaited below; this only stops an early failure being reported as unhandled
-  // The room comes alongside; without it the set still stands, on the page's own colour.
-  const roomLoading = loader.loadAsync(ROOM).then((gltf) => { performance.mark('tea:room'); return gltf; }, (error) => { console.warn('The tea room did not load.', error); return null; });
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' });
   const coarse = window.matchMedia('(pointer: coarse)').matches;
   // One buffer scale, fixed for the page's life (so a gesture never resizes it), capped at 2× everywhere: at 1.5× a
@@ -145,8 +141,7 @@ export async function createTeapotScene(canvas: HTMLCanvasElement, onRender: (se
   scene.environment = pmrem.fromScene(room, 0, 0.1, 100, { size: 128 }).texture;
   room.traverse((object) => { if (object instanceof THREE.Mesh) { object.geometry.dispose(); object.material.dispose(); } });
   performance.mark('tea:environment');
-  // The sun: warm, low from behind left, through the window. It lays the set's soft shadows forward across the wood,
-  // the way the bake lays the window's and the furniture's.
+  // The sun casts the set's soft shadows forward across the wood.
   const key = new THREE.DirectionalLight('#ffe4c4', 1.15);
   key.position.copy(SUN).multiplyScalar(-20); key.castShadow = true;
   key.shadow.mapSize.setScalar(coarse ? 1024 : 2048); key.shadow.radius = 14; key.shadow.bias = -0.0005; key.shadow.normalBias = 0.02;
@@ -157,17 +152,7 @@ export async function createTeapotScene(canvas: HTMLCanvasElement, onRender: (se
   const shade = new THREE.Mesh(new THREE.PlaneGeometry(tx1 - tx0, tz1 - tz0), new THREE.ShadowMaterial({ color: '#3a230f', opacity: 0.3 }) /* warm and light: the room's bounce fills it */);
   shade.rotation.x = -Math.PI / 2; shade.position.set((tx0 + tx1) / 2, 0.001, (tz0 + tz1) / 2); shade.receiveShadow = true; shade.name = 'TableShade'; scene.add(shade);
 
-  const [gltf, roomGltf] = await Promise.all([loading, roomLoading]).catch((error) => { renderer.dispose(); pmrem.dispose(); scene.environment?.dispose(); throw error; });
-  // The room is baked: every surface already carries its light, so it is drawn as it is, and never picked or fitted.
-  if (roomGltf) {
-    roomGltf.scene.traverse((object) => {
-      if (!(object instanceof THREE.Mesh)) return;
-      const baked = object.material as THREE.MeshStandardMaterial;
-      object.material = new THREE.MeshBasicMaterial({ map: baked.map, toneMapped: false });
-      baked.dispose(); object.matrixAutoUpdate = false; object.updateMatrix();
-    });
-    roomGltf.scene.name = 'Room'; scene.add(roomGltf.scene);
-  }
+  const gltf = await loading.catch((error) => { renderer.dispose(); pmrem.dispose(); scene.environment?.dispose(); throw error; });
   const model = gltf.scene, teapot = model.getObjectByName('Teapot')!, cup = model.getObjectByName('Cup')!, lid = model.getObjectByName('Lid')!;
   const targets: THREE.Mesh[] = [], glow = new Map<Part, THREE.MeshStandardMaterial[]>([['spout', []], ['body', []], ['cup', []]]);
   const glaze = createGlaze(coarse), teaMap = teaSurface();
@@ -365,11 +350,12 @@ export async function createTeapotScene(canvas: HTMLCanvasElement, onRender: (se
       const full = outline(lidPoints, lid.matrixWorld, outline(potPoints, teapot.matrixWorld, empty()));
       return { parts, pot, full, cup: outline(cupPoints, cup.matrixWorld, empty()), gap, ratio: cupAcross / belly, belly, cupAcross };
     },
-    camera: () => ({ position: camera.position.toArray() as [number, number, number], frame: { ...frameBox }, canvas: [canvas.clientWidth, canvas.clientHeight], room: Boolean(roomGltf) }),
+    camera: () => ({ position: camera.position.toArray() as [number, number, number], frame: { ...frameBox }, canvas: [canvas.clientWidth, canvas.clientHeight] }),
     resize(box, insets) {
       const canvasWidth = canvas.clientWidth, canvasHeight = canvas.clientHeight, width = box.width, height = box.height;
       if (!canvasWidth || !canvasHeight || !width || !height) return;
-      renderer.setSize(canvasWidth, canvasHeight, false);
+      // Only a new size reallocates the drawing buffer: the fonts settling or the frame's insets changing re-fit, nothing more.
+      if (canvasWidth !== lastSize.width || canvasHeight !== lastSize.height) renderer.setSize(canvasWidth, canvasHeight, false);
       // The frame's own projection, the canvas an offset view of it: the set's fit is in the frame's terms, as it was.
       frameBox = { ...box };
       camera.aspect = width / height; camera.setViewOffset(width, height, -box.left, -box.top, canvasWidth, canvasHeight);

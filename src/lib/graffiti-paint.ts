@@ -363,6 +363,63 @@ const PAINTERS: Record<string, (ctx: CanvasRenderingContext2D) => void> = {
 };
 const LARGE = new Set(['original-front', 'original-back', 'original-side', 'original-stamp']);
 
+// A mark as the book prints it: cropped to its own ink with a paper margin, and, where its ink is mostly pale (the
+// originals' cream), set on a fitted cobalt backing cut along the ink's silhouette, with a fine light cut edge. Only
+// the book's picture: the pot's decal and the flight keep the transparent mark. crop is the part of the mark shown,
+// in the mark's own pixels, so a picture of the print can be traced back to the whole mark.
+export type Print = { image: HTMLCanvasElement; crop: { x: number; y: number; width: number; height: number }; width: number; height: number; backed: boolean };
+const BACKING = '#2a49ad', CUT = '#fffdf7', CUT_SHADE = 'rgba(40, 30, 18, 0.22)';
+function silhouette(mark: HTMLCanvasElement, data: Uint8ClampedArray, reach: number): HTMLCanvasElement {
+  // The ink's shape grown by `reach` px, as a die-cut follows a sticker: the ink made solid, grown at a quarter of its
+  // size by discs (so a spray cloud and the letters in it become one shape), then brought back up and cut smoothly.
+  const { width, height } = mark, q = 4, w = Math.ceil(width / q), h = Math.ceil(height / q);
+  const make = (cw: number, ch: number) => { const c = document.createElement('canvas'); c.width = cw; c.height = ch; return [c, c.getContext('2d', { willReadFrequently: true })!] as const; };
+  const [mask, m] = make(width, height), solid = new ImageData(width, height);
+  for (let i = 3; i < data.length; i += 4) if (data[i] > 40) solid.data[i] = 255;
+  m.putImageData(solid, 0, 0);
+  const [small, s] = make(w, h); s.imageSmoothingQuality = 'high'; s.drawImage(mask, 0, 0, w, h);
+  const [grown, g] = make(w, h), r = reach / q;
+  for (const ring of [r, r * 0.66, r * 0.33]) for (let a = 0; a < 24; a++) g.drawImage(small, Math.cos(a * TAU / 24) * ring, Math.sin(a * TAU / 24) * ring);
+  g.drawImage(small, 0, 0);
+  const cut = g.getImageData(0, 0, w, h);
+  for (let i = 3; i < cut.data.length; i += 4) cut.data[i] = cut.data[i] > 24 ? 255 : 0;
+  g.putImageData(cut, 0, 0);
+  const [full, f] = make(width, height); f.imageSmoothingQuality = 'high'; f.drawImage(grown, 0, 0, width, height);
+  const soft = f.getImageData(0, 0, width, height);
+  for (let i = 3; i < soft.data.length; i += 4) soft.data[i] = Math.max(0, Math.min(255, (soft.data[i] - 96) * 4)); // a clean edge, a pixel or two soft
+  f.putImageData(soft, 0, 0);
+  return full;
+}
+function tinted(shape: HTMLCanvasElement, colour: string) {
+  const out = document.createElement('canvas'); out.width = shape.width; out.height = shape.height;
+  const ctx = out.getContext('2d')!; ctx.drawImage(shape, 0, 0); ctx.globalCompositeOperation = 'source-in'; ctx.fillStyle = colour; ctx.fillRect(0, 0, out.width, out.height);
+  return out;
+}
+export function makePrint(mark: HTMLCanvasElement): Print {
+  const { width, height } = mark, ctx = mark.getContext('2d', { willReadFrequently: true })!, { data } = ctx.getImageData(0, 0, width, height);
+  let left = width, top = height, right = -1, bottom = -1, inked = 0, pale = 0;
+  for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
+    const i = (y * width + x) * 4; if (data[i + 3] <= 24) continue;
+    if (x < left) left = x; if (x > right) right = x; if (y < top) top = y; if (y > bottom) bottom = y;
+    if (data[i + 3] > 120) { inked++; if (0.2126 * data[i] + 0.7152 * data[i + 1] + 0.0722 * data[i + 2] > 185) pale++; }
+  }
+  if (right < 0) { left = 0; top = 0; right = width - 1; bottom = height - 1; } // nothing to see: the whole sheet
+  const backed = inked > 0 && pale / inked > 0.12, reach = Math.round(Math.max(width, height) * 0.04);
+  const pad = Math.round(Math.max(width, height) * 0.03) + (backed ? reach + 4 : 0);
+  const x = Math.max(0, left - pad), y = Math.max(0, top - pad), crop = { x, y, width: Math.min(width, right + 1 + pad) - x, height: Math.min(height, bottom + 1 + pad) - y };
+  const image = document.createElement('canvas'); image.width = crop.width; image.height = crop.height;
+  const out = image.getContext('2d')!;
+  out.translate(-x, -y);
+  if (backed) {
+    const shape = silhouette(mark, data, reach), shade = tinted(shape, CUT_SHADE), edge = tinted(shape, CUT), back = tinted(shape, BACKING);
+    // The cut: a hairline of shade, then a fine light rim, then the cobalt itself, each a little inside the last.
+    for (const [layer, by] of [[shade, 3.5], [edge, 2.5]] as const) for (let a = 0; a < 12; a++) out.drawImage(layer, Math.cos(a * TAU / 12) * by, Math.sin(a * TAU / 12) * by + (layer === shade ? 0.8 : 0));
+    out.drawImage(back, 0, 0);
+  }
+  out.drawImage(mark, 0, 0);
+  return { image, crop, width, height, backed };
+}
+
 // A mark as a transparent canvas: an original by its id, or a member's drawing from its strokes.
 export function renderMark(id: string, art?: Art): HTMLCanvasElement | null {
   const paint = PAINTERS[id];

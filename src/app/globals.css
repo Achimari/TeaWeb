@@ -74,17 +74,26 @@ button:disabled { cursor: default; }
   --room-wall: #d8cfc1; --room-floor: #8d7865;
   /* overflow: clip keeps the room and the torn edge, which reach past the page's box, from adding scroll. */
   position: relative; isolation: isolate; box-sizing: border-box; overflow: clip;
-  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-template-rows: auto auto 1fr; column-gap: var(--g); row-gap: var(--k); align-content: start;
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-template-rows: auto auto auto auto 1fr; column-gap: var(--g); row-gap: var(--k); align-content: start;
   padding: max(16px, env(safe-area-inset-top)) max(clamp(16px, 4.5%, 88px), env(safe-area-inset-right), (100% - 1440px) / 2) var(--F) max(clamp(16px, 4.5%, 88px), env(safe-area-inset-left), (100% - 1440px) / 2);
 }
-.masthead, .entry, .stage { grid-column: 1 / -1; }
+.masthead, .entry, .stage, .stickers { grid-column: 1 / -1; }
+/* Stacked, the lede's two parts take their own rows: the entry above the set, the pot's note and Back under it. Side by
+   side (below), the lede is one column: the entry, then (only when there is one) the pot's note on the same left edge. */
+.lede { display: contents; }
+.masthead { grid-row: 1; } .entry { grid-row: 2; } .stage { grid-row: 3; }
+.stickers { grid-row: 4; margin-top: max(0px, 40px - var(--k)); } /* clear of the second tear, where the paper takes up again */
 
 /* The utility masthead: the name, quiet, and the account. It spans the content box and stays in the flow. */
 .masthead { position: relative; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: calc(2 * var(--u)); min-height: var(--tap); }
 .mark { margin: 0; font: 600 0.75rem/1 var(--sans); letter-spacing: 0.16em; text-transform: uppercase; color: var(--muted); }
-/* Secondary: an outlined button, quiet beside the entry and the sticker action. */
-.account { flex: none; min-height: var(--tap); padding: 0 1rem; margin-right: -0.25rem; border: 1px solid var(--quiet-edge); border-radius: var(--radius); background: var(--paper); color: var(--ink); font: 600 0.875rem/1 var(--sans); max-width: 14rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; transition: background-color 120ms ease-out, border-color 120ms ease-out; }
-.account:hover { background: var(--hover); border-color: var(--field-edge); }
+/* One small, readable utility link, the account, on a quiet warm-white label where the room is
+   behind them. Underlined on hover and while what they open is open. */
+.utility { display: flex; align-items: center; margin-right: -0.375rem; padding: 0 0.125rem; border-radius: var(--radius); background: rgb(251 250 247 / 0.9); }
+.utility-link { flex: none; min-width: var(--tap); min-height: var(--tap); padding: 0 0.625rem; border: 0; background: none; color: var(--ink); font: 500 0.875rem/1 var(--sans); max-width: 14rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  text-decoration: underline 1px transparent; text-underline-offset: 0.32em; transition: text-decoration-color 120ms ease-out; }
+.utility-link:hover, .utility-link[aria-expanded='true'] { text-decoration-color: currentColor; }
+@media (max-width: 359.98px) { .masthead { column-gap: 0.5rem; } .utility-link { padding: 0 0.4375rem; } } /* the smallest phone */
 
 /* The entry, as in the print: "Tea." in a quiet serif, "[tee]" upright with "noun." in true bold italic, one fine dark
    rule, then the definition in an upright serif, its second sentence on a line of its own. Flat: no effects. The
@@ -102,14 +111,24 @@ button:disabled { cursor: default; }
    collapsing address bar must not resize it. */
 @media (max-width: 1054px) and (max-height: 640px) { .tea { --band: 24px; } } /* a short phone keeps the set in the first half of its view */
 .stage { position: relative; min-width: 0; padding-top: var(--band); align-self: start; } /* stacked, the room ends with the set; the page's scroll travel below it is paper */
-/* The tea room, torn into view (design/tea-editorial/tea-room): one canvas the size of the room's region, drawn behind
-   everything in the page's flow (z-index −1 in the page's own stacking context), the paper's torn edge over it. Stacked,
+/* The room image stays behind both the transparent still and the live canvas, under the paper's torn edge. Stacked,
    it runs from just under the definition to a little under the actions, where a second tear gives the page back, and
    bleeds to the screen's edges; side by side, from
    the top of the page to its foot, from the torn edge to the screen's right. Nothing in it takes the pointer. */
 .room { position: absolute; z-index: -1; top: 0; bottom: -36px; left: calc(-1 * var(--mL)); right: calc(-1 * var(--mR)); overflow: hidden; pointer-events: none;
   background: linear-gradient(var(--room-wall) 30%, var(--room-floor) 85%); }
+/* The photograph recedes: a little less saturation and contrast than the print, and a soft veil of the paper's light
+   over the window and the wall, so the light and the oak set the scene and the ceramics carry the colour. The crop
+   (--room-size, --room-x, --room-y) is chosen per layout below. */
+.room::before { content: ''; position: absolute; inset: 0; filter: saturate(0.8) contrast(0.92) brightness(1.01);
+  background: linear-gradient(rgb(246 241 232 / 0.3), rgb(246 241 232 / 0.12) var(--veil, 32%), rgb(246 241 232 / 0) calc(var(--veil, 32%) + 14%)), url('/room/tea-room.webp') var(--room-x, 40%) var(--room-y, 82%) / var(--room-size, auto 118%) no-repeat; }
+/* Close in on the table: the chair goes and the window becomes a band of garden light above the sill. The first frame,
+   the 3D scene and the fallback still all sit over this same crop. */
 .room .scene { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
+/* Keep some garden in the shallow window band on short phones, with the sill just above the pot. */
+@media (orientation: portrait) and (max-height: 640px) {
+  .room { --room-size: auto 110%; --room-y: bottom; }
+}
 /* The set's frame takes the pointer: drag to turn, click a part. Only the set turns; the room stays put. */
 /* How far past the frame the set may reach, where only the room is behind it (TeapotStage: insetsFor). */
 @property --lift { syntax: '<length>'; inherits: false; initial-value: 0px; }
@@ -120,7 +139,7 @@ button:disabled { cursor: default; }
 .stage[data-status='ready'] .turntable:active { cursor: grabbing; }
 .stage[data-status='ready'] .turntable[data-hover='true'] { cursor: pointer; }
 .turntable:focus-visible { outline-offset: 4px; }
-/* The same room and set as a still, while the scene loads or where it can't run: rendered from the running scene at a
+/* The set and its shadows as a transparent still, while the scene loads or where it can't run: rendered at a
    reference size per layout (scripts/build-still.mjs) and scaled by the frame, so its frame lands on the turntable.
    --fx/--fy: where the frame is in the room; --sp: CSS px per still px; --sx/--sy: the reference frame's corner in the still. */
 .still-frame { display: contents; }
@@ -135,42 +154,36 @@ button:disabled { cursor: default; }
 .tear-upright .tear { left: -154px; width: 284px; } /* the segments' viewBox: −154 to 130, at 1:1 (tear.ts: REACH + 4) */
 .tear-top { bottom: 100%; height: 1000px; }
 .tear-middle { top: 0; height: calc(100% + var(--a) + var(--A, 48px)); }
-.tear-bottom { top: calc(100% + var(--a) + var(--A, 48px)); height: 1000px; }
+.tear-bottom { top: calc(100% + var(--a) + var(--A, 48px) - 1px); height: 1000px; } /* a pixel's overlap: where they meet on a half pixel, no seam shows */
 .tear-foot { position: absolute; left: 0; right: 0; bottom: 0; height: 34px; transform: rotate(180deg); } /* its shadow, turned with it, falls up onto the room */
 .tear-across { top: 0; left: 0; width: 100%; height: 34px; filter: drop-shadow(0 1.5px 1.5px rgb(46 30 16 / 0.3)) drop-shadow(0 4px 7px rgb(46 30 16 / 0.12)); }
 .stage-note { max-width: 40ch; margin: var(--a) 0 0; padding: 0.35rem 0.6rem; border-radius: var(--radius); background: rgb(251 250 247 / 0.92); color: var(--ink); font: 400 0.875rem/1.4 var(--sans); } /* in flow, between the frame and the actions, on the room */
 
-/* The actions group: Add stickers and the three teas together, one row where they fit, else Add stickers across the
-   top and the teas under it. Natural wrapping from their own widths, so large text or a long badge just adds a row. */
-.actions { display: flex; flex-wrap: wrap; align-items: stretch; gap: var(--u); margin-top: var(--a); }
-.stickers { display: contents; }
-/* Add stickers: the one strong action, the way into the book. A plain filled button. */
-.stickers-open {
-  flex: 1 0 auto; display: inline-flex; align-items: center; justify-content: center; gap: 0.625rem; min-height: 3rem; padding: 0 1.375rem; box-sizing: border-box; max-width: 100%;
-  border: 0; border-radius: var(--radius); background: var(--cobalt); color: #fff; font: 600 1.0625rem/1.1 var(--sans);
-  transition: background-color 120ms ease-out, transform 100ms ease-out;
-}
-.stickers-open:hover, .stickers-open[aria-expanded='true'] { background: var(--cobalt-deep); }
-.stickers-open:active { transform: scale(0.97); }
-.pot-note { flex: 1 0 100%; margin: 0; max-width: 40ch; padding: 0.25rem 0.6rem; border-radius: var(--radius); background: rgb(251 250 247 / 0.92); font: 500 0.875rem/1.35 var(--sans); color: var(--ink); } /* the one thing the closed book has to say: the pot's own ink */
-.button.back { flex: 0 1 auto; background: var(--paper); max-width: min(22rem, 100%); overflow: hidden; text-overflow: ellipsis; }
+/* Under the entry, only when there is something to say: the pot's ink note and the way back to a mark. The way into
+   the book itself is the strip's last text action, set like the teas. */
+.stickers { position: relative; z-index: 1; display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 1.25rem; min-width: 0; } /* over the torn paper, as the entry is */
+.pot-note { flex: 1 0 100%; margin: 0; max-width: 40ch; font: 500 0.875rem/1.35 var(--sans); color: var(--ink); } /* the one thing the closed book has to say: the pot's own ink */
+.link.back { align-self: center; max-width: min(22rem, 100%); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-/* The three teas: plain quiet buttons, sharing what is left of the row. */
-.hotspots { flex: 999 1 auto; display: flex; flex-wrap: wrap; gap: var(--u); list-style: none; margin: 0; padding: 0; }
-.hotspots li { flex: 1 1 auto; display: flex; }
-.hotspot {
-  flex: 1 1 auto; display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem; min-height: var(--tap); padding: 0 0.875rem; white-space: nowrap; border: 1px solid var(--quiet-edge); border-radius: var(--radius);
-  background: var(--paper); font: 600 0.9375rem/1 var(--sans); color: var(--ink); box-shadow: 0 1px 2px rgb(46 30 16 / 0.12); /* paper on the wood */
-  transition: background-color 160ms ease-out, border-color 160ms ease-out, color 160ms ease-out;
-}
-.hotspot[data-active='true'], .hotspot:hover, .hotspot:focus-visible { color: var(--cobalt-deep); background: var(--cobalt-wash); border-color: var(--wash-edge); }
-.hotspot { position: relative; }
-/* A running clock, Ready or your place: a small tab over the button's corner, out of the row's flow, so a badge coming,
-   going or changing width never re-wraps the actions. */
-.hotspot-badge { position: absolute; top: -0.625rem; right: -0.375rem; padding: 0.2rem 0.4rem; border-radius: 0.25rem; background: var(--cobalt); color: var(--paper); font: 600 0.75rem/1 var(--sans); font-variant-numeric: tabular-nums; letter-spacing: 0.02em; pointer-events: none; }
+/* The strip: one continuous warm-white band under the set, on its edges, with one fine rule: the three teas as plain
+   text actions, the live clock or Ready beside the timer and your place beside the line (each in a slot kept for its
+   longest state, so a state coming or going moves nothing), and the turning cue at its end. It wraps on small
+   screens. Pointing at a part on the clay, or at its label, underlines the label. */
+.stage > .actions { display: flex; flex-wrap: wrap; align-items: center; column-gap: clamp(0.75rem, 2vw, 1.75rem); margin-top: var(--a); padding: 0 clamp(0.5rem, 1.2vw, 0.875rem); min-height: var(--tap); background: rgb(251 250 247 / 0.94); border-top: 1px solid var(--ink); }
+.hotspots { flex: 0 0 auto; max-width: 100%; display: flex; flex-wrap: wrap; column-gap: clamp(0.75rem, 2vw, 1.75rem); list-style: none; margin: 0; padding: 0; } /* never squeezed by the cue: the cue wraps first */
+.hotspots li { display: flex; }
+.hotspot { position: relative; display: inline-flex; align-items: center; gap: 0.45em; min-height: var(--tap); padding: 0 0.125rem; border: 0; background: none; color: var(--ink); font: 600 0.9375rem/1.2 var(--sans); white-space: nowrap; }
+.hotspot-label { text-decoration: underline 1.5px transparent; text-underline-offset: 0.34em; transition: text-decoration-color 160ms ease-out; }
+.hotspot[data-active='true'] .hotspot-label, .hotspot[aria-expanded='true'] .hotspot-label, .hotspot:hover .hotspot-label { text-decoration-color: currentColor; }
+.hotspot-state { min-width: 5ch; text-align: left; }
+.hotspot-badge { color: var(--cobalt); font-variant-numeric: tabular-nums; letter-spacing: 0.01em; }
 
-/* The turning cue: one quiet line in the frame's top corner, for this device's input, gone after the first turn. */
-.turn-cue { position: absolute; bottom: 0.25rem; left: 0; margin: 0; padding: 0.2rem 0.5rem; border-radius: var(--radius); background: rgb(251 250 247 / 0.88); font: 500 0.8125rem/1.2 var(--sans); color: var(--ink); opacity: 0; transition: opacity 240ms ease-out; pointer-events: none; }
+/* The turning cue: one quiet line at the strip's end, for this device's input, gone after the first turn. */
+.turn-cue { margin: 0 0 0 auto; padding: 0.5rem 0.125rem; font: 400 0.8125rem/1.3 var(--sans); color: var(--muted); opacity: 0; transition: opacity 240ms ease-out; pointer-events: none; }
+@media (max-width: 747.98px) { .stage > .actions { padding: 0 0.375rem; } .hotspots { column-gap: 0.5rem; } .hotspot { font-size: 0.875rem; } .turn-cue { flex-basis: 100%; margin: -0.5rem 0 0; padding: 0 0.125rem 0.375rem; } } /* a phone: the three teas and Add stickers in two even columns, the cue on its own short line under them */
+@media (max-width: 747.98px) { .hotspots { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 0.75rem; } }
+/* a short landscape screen has no height to spare: all four on one line, a size smaller, spread evenly, a state taking its room from the space between them */
+@media (orientation: landscape) and (max-height: 559.98px) { .hotspots { display: flex; flex: 1 1 100%; justify-content: space-between; column-gap: 0.5rem; } .hotspot { font-size: 0.8125rem; gap: 0.35em; } .hotspot-state { min-width: 0; } }
 .stage[data-status='ready']:not([data-turned]) .turn-cue { opacity: 1; }
 .cue-touch, .cue-keys { display: none; }
 @media (pointer: coarse) { .cue-fine { display: none; } .cue-touch { display: inline; } }
@@ -187,87 +200,109 @@ button:disabled { cursor: default; }
 @media (min-width: 748px) {
   .tea { grid-template-columns: repeat(8, minmax(0, 1fr)); --Sw: calc((var(--C) - 7 * var(--g)) / 8 * 6 + 5 * var(--g));
     --S: clamp(176px, min(0.8 * var(--Sw), max(0.66 * var(--Sw), 0.66 * var(--Sw) + 0.4 * (100svh - 620px)), 45svh), 460px); }
-  .entry, .stage { grid-column: 2 / span 6; }
-  .room { left: calc(-1 * (var(--mL) + (var(--C) - 7 * var(--g)) / 8 + var(--g))); right: calc(-1 * (var(--mR) + (var(--C) - 7 * var(--g)) / 8 + var(--g))); }
+  .entry, .stage, .stickers { grid-column: 2 / span 6; }
+  .room { left: calc(-1 * (var(--mL) + (var(--C) - 7 * var(--g)) / 8 + var(--g))); right: calc(-1 * (var(--mR) + (var(--C) - 7 * var(--g)) / 8 + var(--g))); --room-size: auto 132%; --room-x: 34%; --room-y: 62%; } /* a wide band: closer in, or the chair comes back */
   .still { --fx: calc(var(--mL) + (var(--C) - 7 * var(--g)) / 8 + var(--g)); --sp: calc(var(--Sw) / 354.9); }
 }
 
-/* The open book: a bound book on the table. Its boards are cobalt bookcloth (the element's border: they stand a little
-   proud of the paper all round, and the spine side is wider, with its hinge); inside, cream paper whose edges show at
-   the foot and the fore-edge (inset shadows, which stay put while the pages scroll), with a soft gutter where the
-   pages curve into the binding. Its head (title, Draw, close) and its foot (Previous, the page, Next) sit in the
-   paper's own top and bottom margins while the pages scroll between them. The marks are samples of the pot's glaze
-   pasted in; the artwork leads, its caption follows quietly. */
+/* The book reader (src/components/Book.tsx): a layer over the whole screen, outside the page's grid, with a calm solid
+   surround and the bound book centred in it. Its size comes from the free area between the reader's margins
+   (src/lib/book-reader.ts): a spread W = min(free width, 1.5 × free height, 70rem), H = W / 1.5, or one bound page of
+   0.72:1 where two would be cramped. The title, Draw and close sit in the top margin; the pages' numbers, Previous and
+   Next in the bottom one, as tall as the top, so the book rests at the screen's centre. On a short landscape screen
+   both move to the side margins, which are as wide as each other. */
 .book {
-  /* The boards stand a few px proud of the text block (the squares); the spine is wider, with its hinge. The sheets'
-     edges show as fine lines inside the board along the fore-edge and the tail. --pl/--pr: the paper's side margins. */
-  --board: 8px; --fore: 10px; --spine: 22px; --pl: clamp(1rem, 2.6vw, 1.375rem); --pr: clamp(0.875rem, 2.4vw, 1.25rem);
-  position: fixed; z-index: 3; min-width: 0; box-sizing: border-box; display: flex; flex-direction: column; gap: 0.75rem; container: book / inline-size;
-  padding: 0 var(--pr) 0 var(--pl); overflow-y: auto; overscroll-behavior: contain;
-  border: var(--board) solid transparent; border-right-width: var(--fore); border-left-width: var(--spine); border-radius: 0.5rem 0.4rem 0.4rem 0.5rem;
-  background:
-    /* one continuous sheet of paper, shading where it curves into the binding */
-    linear-gradient(to right, rgb(74 52 20 / 0.16), rgb(74 52 20 / 0.05) 0.7rem, transparent 1.75rem) padding-box,
-    linear-gradient(var(--page), var(--page)) padding-box,
-    /* the text block's edges, inside the boards: the fore-edge and the tail, a few sheets each */
-    linear-gradient(to left, transparent 0 5px, var(--page-edge) 5px 6px, #f4ecd9 6px 7px, var(--page-edge) 7px 8px, #f2e8d3 8px 10px, transparent 10px) right / 100% 100% no-repeat border-box,
-    linear-gradient(to top, transparent 0 4px, var(--page-edge) 4px 5px, #f4ecd9 5px 6px, #f2e8d3 6px 8px, transparent 8px) right bottom / calc(100% - var(--spine)) 100% no-repeat border-box,
-    /* the spine: rounded (lit at its crown), then the hinge's groove, then the front board */
-    linear-gradient(90deg, #142155 0 1px, #22377d 1px 4px, #3a52a6 7px, #23387f 11px, #0f1a47 12.5px 14px, rgb(255 255 255 / 0.14) 14px 15px, transparent 15px) left / var(--spine) 100% no-repeat border-box,
-    /* bookcloth: a fine woven grain over the cobalt */
-    repeating-linear-gradient(0deg, rgb(255 255 255 / 0.04) 0 1px, transparent 1px 3px) border-box,
-    repeating-linear-gradient(90deg, rgb(0 0 0 / 0.06) 0 1px, transparent 1px 3px) border-box,
-    radial-gradient(120% 90% at 30% 0%, #2c4598, var(--cloth) 55%, var(--cloth-deep)) border-box;
-  box-shadow: 0 0 0 1px #121e4c, 0 1px 0 1px rgb(255 255 255 / 0.12), 0 2px 3px rgb(22 24 31 / 0.3), 0 22px 36px -18px rgb(22 24 31 / 0.5); /* the boards' edge, then the book on the table */
-  /* in and out along the same short path, from wherever it is: a reversed toggle turns back mid-way */
-  transition: opacity 180ms var(--out), translate 240ms var(--out), display 240ms allow-discrete;
+  --surround: #e7e2d8; --bar: 3.5rem; --edge: clamp(10px, 2.2vmin, 20px);
+  position: fixed; inset: 0; z-index: 10; box-sizing: border-box; overflow: auto; overscroll-behavior: contain;
+  display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) minmax(var(--bar), auto) auto minmax(var(--bar), auto) minmax(0, 1fr); grid-template-areas: '.' 'head' 'room' 'foot' '.';
+  padding: max(var(--edge), env(safe-area-inset-top)) max(var(--edge), env(safe-area-inset-right)) max(var(--edge), env(safe-area-inset-bottom)) max(var(--edge), env(safe-area-inset-left));
+  background: var(--surround); color: var(--ink);
+  transition: opacity 200ms var(--out), display 200ms allow-discrete; /* a fade only: the book doesn't fly about */
 }
 /* data-closed, not hidden: Tailwind's layered [hidden] rule can't be overridden, and the page without scripts needs to */
-.book[data-closed] { display: none; opacity: 0; translate: 0 1.5rem; pointer-events: none; }
-@starting-style { .book:not([data-closed]) { opacity: 0; translate: 0 1.5rem; } }
+.book[data-closed] { display: none; opacity: 0; }
+@starting-style { .book:not([data-closed]) { opacity: 0; } }
 .book:focus { outline: none; }
-/* The head and the foot are the paper's own margins, opaque only so the pages scroll under them, with the same shade
-   at the spine: no edge shows between them and the page. */
-.book-head, .book-nav { background: linear-gradient(to right, rgb(74 52 20 / 0.16), rgb(74 52 20 / 0.05) 0.7rem, transparent 1.75rem), var(--page); margin-left: calc(-1 * var(--pl)); margin-right: calc(-1 * var(--pr)); }
-.book-head { position: sticky; top: 0; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem; margin-top: 0; margin-bottom: 0; padding: clamp(0.75rem, 2vw, 1rem) calc(3.25rem + var(--pr)) 0.25rem var(--pl); }
-.book-title { flex: 1 1 5rem; margin: 0; font: 400 1.5rem/1.1 var(--display); text-wrap: balance; }
+.reader-head, .reader-foot { box-sizing: border-box; width: min(100%, max(var(--W, 100%), 22rem)); justify-self: center; align-self: center; min-width: 0; }
+/* As wide as the book, but never narrower than 22rem: a small book (large text) doesn't squeeze its margins into more
+   lines, which would make them taller and the book smaller again. Their own height is measured for --bar. */
+.reader-head { grid-area: head; display: flex; align-items: center; justify-content: space-between; gap: 0.5rem 1rem; }
+.reader-label { display: flex; flex-wrap: wrap; align-items: center; gap: 0.375rem 1rem; min-width: 0; }
+.book-title { margin: 0; font: 400 clamp(1.25rem, 1.1rem + 0.5vw, 1.5rem)/1.15 var(--display); text-wrap: balance; }
 .book-title:focus { outline: none; }
-.book-close { position: absolute; top: clamp(0.75rem, 2vw, 1rem); right: -0.25rem; color: var(--muted); } /* always at the top right, however the head wraps */
-/* The spread: two pages meeting at a shallow gutter, each curving softly down into it (a shade at the fold, a faint
-   lift of light across the page), or, in a narrow book, one page bound at its left. */
-.spread { position: relative; flex: 1 0 auto; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); margin-left: calc(-1 * var(--pl)); }
-.page { list-style: none; margin: 0; padding: clamp(0.75rem, 1.4vw, 1.125rem); min-width: 0; min-height: 0; display: grid; grid-template-rows: repeat(2, minmax(min-content, 22rem)); align-content: start; gap: clamp(0.875rem, 1.6vw, 1.25rem); } /* rows grow with their marks (an open confirm too); a tall sheet leaves paper below, the fold running on to the foot */
-.page-left { padding-left: var(--pl); background: linear-gradient(to left, rgb(74 52 20 / 0.18), rgb(74 52 20 / 0.06) 0.6rem, transparent 2.5rem), linear-gradient(to right, transparent 55%, rgb(255 255 255 / 0.3) 85%, transparent); }
-.page-right { background: linear-gradient(to right, rgb(74 52 20 / 0.18), rgb(74 52 20 / 0.06) 0.6rem, transparent 2.5rem), linear-gradient(to left, transparent 55%, rgb(255 255 255 / 0.3) 85%, transparent); }
-/* One page: bound at its left, the paper curving into the spine. */
-.spread[data-single] { grid-template-columns: minmax(0, 1fr); }
-.spread[data-single] .page-left { background: none; } /* one page: the book's own shade at the spine is its fold */
-.piece { min-width: 0; min-height: 12rem; display: flex; flex-direction: column; gap: 0.25rem; }
-.glaze { background: var(--glaze); border-radius: var(--cut-glaze); box-shadow: inset 0 0 0 1px rgb(22 24 31 / 0.12), inset 0 1px 0 rgb(255 255 255 / 0.2); }
-.tile { position: relative; flex: 1 1 auto; min-height: 5rem; }
-.tile canvas { position: absolute; inset: 0; margin: auto; max-width: 100%; max-height: 100%; }
-.tile-note { position: absolute; inset: 0; margin: 0; padding: 0.25rem 0.5rem; display: flex; flex-wrap: wrap; align-items: center; align-content: center; justify-content: center; gap: 0 0.75rem; text-align: center; color: var(--cream); font-size: 0.8125rem; line-height: 1.35; }
-.tile-note p { margin: 0; }
-.tile-note .button { background: var(--paper); color: var(--ink); }
-.tile-note :focus-visible, .tile-note .button:focus-visible { outline-color: var(--cream); }
-.piece[data-hidden] .tile { opacity: 0.35; }
-.piece[data-fresh] .tile { animation: pressed 420ms cubic-bezier(0.22, 1, 0.36, 1); }
-.piece[data-new] .tile { box-shadow: inset 0 0 0 1px rgb(22 24 31 / 0.12), 0 0 0 3px var(--paper), 0 0 0 5px var(--wash-edge); }
-@keyframes pressed { from { transform: scale(0.94); filter: brightness(1.5); } }
-/* The caption: the title over a quiet line that holds who made it and the one thing to do with it. Nothing is cut. */
-.piece-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; column-gap: 0.5rem; font-size: 0.8125rem; line-height: 1.35; color: var(--muted); }
-.piece-name { display: contents; }
-.piece-name > * { overflow-wrap: anywhere; }
-.piece-name strong { flex: 0 0 100%; font-size: 0.9375rem; font-weight: 650; color: var(--ink); }
-.piece-name span { flex: 1 1 5rem; } /* not a control, so no tap height: the action beside it carries that */
-.piece-foot .button, .piece-foot .link { max-width: 100%; white-space: normal; }
-.place-action { display: inline-flex; align-items: center; gap: 0.3rem; padding: 0 0.25rem; text-decoration: none; font-size: 0.8125rem; }
+.book-close { flex: none; margin-right: -0.5rem; color: var(--ink); }
+/* The narrowest phones: the title a size down, so it and Draw share one line and the top margin stays as tall as the
+   bottom one, which keeps the book at the centre. */
+@media (max-width: 359.98px) { .book-title { font-size: 1.125rem; } .reader-head { column-gap: 0.5rem; } .reader-label { column-gap: 0.5rem; } }
+.reader-room { grid-area: room; min-width: 0; min-height: 0; display: grid; place-items: center; }
+.reader-foot { grid-area: foot; display: flex; flex-direction: column; justify-content: center; gap: 0.125rem; }
+/* A foot too narrow for Previous, the place and Next on one line (large text on a phone; Book.tsx measures it and sets
+   data-stack): the place goes above the turns. */
+.book[data-stack] .book-nav { flex-wrap: wrap; }
+.book[data-stack] .book-place { order: -1; flex-basis: 100%; }
+
+/* The bound book: indigo bookcloth boards standing a few px proud of the page block all round, the spine showing at
+   the head and the tail of the fold, and fine stacks of cream page edges at each fore-edge. The two pages meet in one
+   fold from head to foot, each shading softly into it and lifting a little at its outer edge; the reading surface
+   itself stays quiet. One bound page has its spine and hinge at the left. */
+.volume {
+  --cover: 6px; --spine: 0px;
+  position: relative; box-sizing: border-box; width: var(--W, min(100%, 70rem)); height: var(--H, 100%); max-width: 100%; max-height: 100%;
+  padding: var(--cover) var(--cover) var(--cover) calc(var(--cover) + var(--spine)); border-radius: 6px 5px 5px 6px;
+  background: repeating-linear-gradient(0deg, rgb(255 255 255 / 0.035) 0 1px, transparent 1px 3px), repeating-linear-gradient(90deg, rgb(0 0 0 / 0.07) 0 1px, transparent 1px 3px), linear-gradient(170deg, #2b4390, var(--cloth) 45%, var(--cloth-deep));
+  box-shadow: 0 0 0 1px #111a48, 0 1px 2px rgb(22 24 31 / 0.3), 0 30px 60px -32px rgb(22 24 31 / 0.55);
+}
+.volume::before { content: ''; position: absolute; top: 0; bottom: 0; left: 50%; width: 18px; translate: -50% 0; background: linear-gradient(90deg, #0e1744, #2c4596 40% 60%, #0e1744); }
+.volume[data-single] { --spine: 12px; }
+.volume[data-single]::before { left: 0; width: calc(var(--spine) + 5px); translate: none; border-radius: 6px 0 0 6px;
+  background: linear-gradient(90deg, #111b4d, #34509f 30%, #1d2e6f 62%, #0b143e 70% 76%, rgb(255 255 255 / 0.16) 76% 80%, transparent 80%); } /* the rounded spine, then the hinge's groove */
+.spread { position: relative; z-index: 1; box-sizing: border-box; height: 100%; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); border-radius: 3px;
+  box-shadow: -1px 0 0 #e8ddc5, -2px 0 0 #f8f2e4, -3px 0 0 #d9cbae, 1px 0 0 #e8ddc5, 2px 0 0 #f8f2e4, 3px 0 0 #d9cbae, 0 1px 0 #e2d6bb, 0 -1px 0 #efe6d2; }
+.volume[data-single] .spread { grid-template-columns: minmax(0, 1fr); box-shadow: 1px 0 0 #e8ddc5, 2px 0 0 #f8f2e4, 3px 0 0 #d9cbae, 0 1px 0 #e2d6bb, 0 -1px 0 #efe6d2; }
+/* A page: generous margins, its sticker, its caption, its number at the outer foot. It scrolls inside itself only when
+   it must (large text, an admin's controls). */
+.page { position: relative; min-width: 0; min-height: 0; box-sizing: border-box; display: flex; flex-direction: column; overflow-y: auto; overscroll-behavior: contain;
+  padding: max(0.875rem, 7%) max(0.875rem, 7%) calc(max(0.875rem, 7%) + 1.125rem); background-color: var(--page); }
+.page-left { border-radius: 3px 0 0 3px; padding-right: max(1rem, 8%);
+  background-image: linear-gradient(to left, rgb(74 52 20 / 0.2), rgb(74 52 20 / 0.07) 0.9rem, transparent 3.25rem), linear-gradient(to right, rgb(74 52 20 / 0.08), rgb(255 255 255 / 0.25) 0.6rem, transparent 1.6rem); }
+.page-right { border-radius: 0 3px 3px 0; padding-left: max(1rem, 8%); box-shadow: inset 1px 0 0 rgb(74 52 20 / 0.24);
+  background-image: linear-gradient(to right, rgb(74 52 20 / 0.2), rgb(74 52 20 / 0.07) 0.9rem, transparent 3.25rem), linear-gradient(to left, rgb(74 52 20 / 0.08), rgb(255 255 255 / 0.25) 0.6rem, transparent 1.6rem); }
+.page-single { border-radius: 0 3px 3px 0; padding-left: max(1rem, 8%);
+  background-image: linear-gradient(to right, rgb(74 52 20 / 0.18), rgb(74 52 20 / 0.05) 0.8rem, transparent 2.5rem), linear-gradient(to left, rgb(74 52 20 / 0.07), rgb(255 255 255 / 0.25) 0.6rem, transparent 1.6rem); }
+.page-end { margin: auto; max-width: 24ch; display: flex; flex-direction: column; align-items: center; gap: 0.75rem; text-align: center; font: 400 1.0625rem/1.4 var(--serif); color: var(--muted); }
+.page-end p { margin: 0; }
+.page-end .form-error { font: inherit; }
+.folio { position: absolute; bottom: max(0.75rem, 4.5%); font: 400 0.8125rem/1 var(--serif); color: var(--muted); font-variant-numeric: tabular-nums; pointer-events: none; }
+.page-left .folio { left: max(0.875rem, 7%); }
+.page-right .folio, .page-single .folio { right: max(0.875rem, 7%); }
+
+/* A mark: printed on the page from its own ink (src/lib/graffiti-paint.ts: makePrint), with paper all round, then a
+   small typeset caption: its title, who drew it, and the one thing to do with it. Nothing is cut. */
+/* The plate is as tall as its print at the page's width, or as the page leaves once the caption has its room; the two
+   sit together at the page's optical middle. */
+.piece { --caption: 7.25rem; flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; justify-content: safe center; gap: 0.875rem; container-type: size; }
+.piece:has(.moderate) { --caption: 10.25rem; }
+.plate { position: relative; flex: none; height: max(6rem, min(calc(100cqw / var(--ar, 1.3333)), calc(100cqh - var(--caption)))); }
+.print { position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: contain; }
+.plate-note { position: absolute; inset: 0; margin: 0; display: flex; flex-wrap: wrap; align-items: center; align-content: center; justify-content: center; gap: 0.25rem 0.75rem; text-align: center; color: var(--muted); font-size: 0.8125rem; line-height: 1.35; }
+.plate-note p { margin: 0; }
+.piece[data-hidden] .plate { opacity: 0.35; }
+.piece[data-fresh] .plate { animation: pressed 420ms var(--out); }
+@keyframes pressed { from { transform: scale(0.96); filter: brightness(1.25); } }
+.caption { flex: none; display: flex; flex-direction: column; gap: 0.125rem; min-width: 0; }
+.piece-title { margin: 0; font: 400 1.125rem/1.3 var(--serif); color: var(--ink); overflow-wrap: anywhere; text-wrap: balance; }
+.piece-by { margin: 0; font: 400 0.8125rem/1.35 var(--sans); color: var(--muted); overflow-wrap: anywhere; }
+.piece-act { display: flex; flex-wrap: wrap; align-items: center; gap: 0 1rem; min-height: var(--tap); }
+.piece-act .link { max-width: 100%; white-space: normal; text-align: left; }
+.piece-note { margin: 0; font-size: 0.8125rem; line-height: 1.4; color: var(--muted); }
+.place-action { display: inline-flex; align-items: center; gap: 0.3rem; padding: 0; text-decoration: none; font-size: 0.875rem; }
 .place-action:hover { text-decoration: underline; text-underline-offset: 0.2em; }
 .place-action[aria-busy='true'] { color: var(--muted); }
-.placed { display: inline-flex; align-items: center; gap: 0.375rem; min-height: var(--tap); color: var(--ink); font-size: 0.8125rem; font-weight: 600; text-decoration-color: var(--cobalt); text-underline-offset: 0.2em; }
+.placed { display: inline-flex; align-items: center; gap: 0.375rem; min-height: var(--tap); padding: 0; color: var(--ink); font-size: 0.875rem; font-weight: 600; text-decoration-color: var(--cobalt); text-underline-offset: 0.2em; }
 .placed::before { content: ''; width: 0.5rem; height: 0.5rem; border-radius: 50%; background: var(--cobalt); flex: none; }
+.link.see { padding: 0; font-size: 0.875rem; }
 /* An admin's controls for one mark, folded into one labelled disclosure so they never crowd the page. */
-.moderate { margin-top: -0.375rem; font-size: 0.8125rem; }
+.moderate { font-size: 0.8125rem; }
 .moderate summary { display: inline-flex; align-items: center; gap: 0.375rem; min-height: var(--tap); cursor: pointer; color: var(--muted); font-weight: 600; list-style: none; }
 .moderate summary::-webkit-details-marker { display: none; }
 .moderate summary::before { content: ''; width: 0.4rem; height: 0.4rem; border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; transform: rotate(-45deg); transition: transform 120ms ease-out; }
@@ -277,26 +312,47 @@ button:disabled { cursor: default; }
 .moderate-actions .link { padding: 0; font-size: 0.8125rem; }
 .button.small { padding: 0 0.875rem; font-size: 0.8125rem; }
 .button[aria-disabled='true'] { opacity: 0.6; cursor: default; }
-.book-nav { position: sticky; bottom: 0; z-index: 2; display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; padding: 0.375rem var(--pr) max(0.625rem, env(safe-area-inset-bottom)) var(--pl); } /* the paper's foot margin, held while the pages scroll, so turning never moves it */
-.book-nav .button.quiet { border-color: transparent; }
-.book-nav .button.quiet:hover:not(:disabled) { background: rgb(74 52 20 / 0.07); }
-.book-place { margin: 0; font: 400 0.9375rem/1.2 var(--serif); color: var(--muted); font-variant-numeric: tabular-nums; }
-.book-note { margin: 0; text-align: center; }
-/* Too narrow for one line (a small phone, large text): the page number takes the line above its buttons. */
-@container book (max-width: 21rem) { .book-nav { flex-wrap: wrap; } .book-place { order: -1; flex-basis: 100%; text-align: center; } }
+/* Previous, where the book is, Next: quiet, under the book's own edges. */
+.book-nav { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }
+.book-nav .button.quiet { border-color: transparent; padding: 0 0.75rem; }
+.book-nav .button.quiet:first-child { margin-left: calc(-1 * min(0.75rem, var(--edge))); } /* never past the screen's edge */
+.book-nav .button.quiet:last-child { margin-right: calc(-1 * min(0.75rem, var(--edge))); }
+.book-nav .button.quiet:hover:not(:disabled) { background: rgb(74 52 20 / 0.08); }
+.book-place { margin: 0; white-space: nowrap; font: 400 0.9375rem/1.2 var(--serif); color: var(--muted); font-variant-numeric: tabular-nums; text-align: center; }
+.book-note { margin: 0; text-align: center; font-size: 0.875rem; }
+/* A short landscape screen: the margins at the sides. Title and Draw at the left; close, then the pages, at the right. */
+@media (orientation: landscape) and (max-height: 559.98px) {
+  .book { --side: clamp(7.5rem, 14vw, 12rem); grid-template-columns: var(--side) minmax(0, 1fr) var(--side); grid-template-rows: auto minmax(0, 1fr); grid-template-areas: 'head room close' 'head room foot'; column-gap: 0.75rem; }
+  .reader-room { align-self: stretch; }
+  .reader-head { display: contents; }
+  .reader-label { grid-area: head; flex-direction: column; align-items: flex-start; align-self: start; }
+  .book-title { font-size: 1.125rem; }
+  .book-close { grid-area: close; justify-self: end; align-self: start; }
+  .reader-foot { grid-area: foot; width: auto; justify-self: stretch; align-self: end; justify-content: flex-end; }
+  .book-nav { flex-direction: column; align-items: stretch; gap: 0.25rem; }
+  .book-nav .button.quiet, .book-nav .button.quiet:first-child, .book-nav .button.quiet:last-child { justify-content: flex-start; margin: 0 0 0 -0.75rem; }
+  .book-place { order: -1; text-align: left; white-space: normal; }
+}
 
-/* Drawing: the spread becomes one sheet of glaze, the pen's things right beside it (under it in a narrow book), the
-   words, then publishing. */
-.spread[data-drawing] { display: block; }
-.pad { box-sizing: border-box; height: 100%; display: grid; grid-template-columns: minmax(0, 1fr) 14rem; grid-template-areas: 'sheet tools' 'help publish'; column-gap: 1.125rem; row-gap: 0.75rem; padding: 0.25rem 0 0.5rem var(--pl); align-content: start; }
-.pad-sheet { grid-area: sheet; position: relative; align-self: start; }
-.pad-sheet canvas { display: block; width: 100%; aspect-ratio: 4 / 3; touch-action: none; cursor: crosshair; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+/* Drawing: the pages become the sheet of glaze and the pen's things. A spread draws on the left page with the pen's
+   things on the right; one page takes the whole free height and puts them under the sheet, scrolling if it must. */
+.spread[data-drawing] { display: block; overflow-y: auto; overscroll-behavior: contain;
+  background: linear-gradient(to right, rgb(74 52 20 / 0.08), transparent 1.25rem calc(50% - 3.25rem), rgb(74 52 20 / 0.07) calc(50% - 0.9rem), rgb(74 52 20 / 0.2) 50%, rgb(74 52 20 / 0.07) calc(50% + 0.9rem), transparent calc(50% + 3.25rem) calc(100% - 1.25rem), rgb(74 52 20 / 0.08)), var(--page); }
+.volume[data-single] .spread[data-drawing] { background: linear-gradient(to right, rgb(74 52 20 / 0.18), rgb(74 52 20 / 0.05) 0.8rem, transparent 2.5rem), var(--page); }
+.pad { box-sizing: border-box; min-height: 100%; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-areas: 'sheet' 'tools' 'help' 'publish'; gap: 0.75rem; align-content: start; padding: max(0.875rem, 5%) max(0.875rem, 5%) max(0.875rem, 5%) max(1rem, 7%); }
+.volume:not([data-single]) .pad { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: auto auto minmax(0, 1fr); grid-template-areas: 'sheet tools' 'sheet help' 'sheet publish'; column-gap: max(2rem, 8%); align-content: center; padding: max(1rem, 3.5%); }
+.pad-sheet { grid-area: sheet; position: relative; align-self: center; }
+.pad-sheet canvas { display: block; width: 100%; aspect-ratio: 4 / 3; border-radius: var(--cut-glaze); touch-action: none; cursor: crosshair; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 .pad-empty { position: absolute; inset: 0; display: grid; place-items: center; margin: 0; pointer-events: none; color: var(--cream); font: 400 2rem/1 var(--display); }
 .pad-tools { grid-area: tools; display: flex; flex-direction: column; gap: 0.5rem; }
 .pad-pens { display: flex; flex-wrap: wrap; gap: 0.5rem 1rem; }
 .tool-now { margin: 0; font-size: 0.8125rem; font-weight: 600; color: var(--ink); }
 .pad-help { grid-area: help; align-self: start; }
 .pad-publish { grid-area: publish; display: flex; flex-direction: column; gap: 0.75rem; }
+.volume[data-single] .pad-tools { flex-flow: row wrap; align-items: center; justify-content: space-between; gap: 0.25rem 0.75rem; }
+.volume[data-single] .pad-tools .actions { flex-wrap: nowrap; }
+.volume[data-single] .tool-now { order: 3; flex-basis: 100%; }
+.glaze { background: var(--glaze); box-shadow: inset 0 0 0 1px rgb(22 24 31 / 0.12), inset 0 1px 0 rgb(255 255 255 / 0.2); }
 .swatches { border: 0; margin: 0; padding: 0; display: flex; gap: 0.25rem; }
 .swatches legend { font-size: 0.875rem; font-weight: 600; }
 .swatches label { position: relative; width: var(--tap); height: var(--tap); display: grid; place-items: center; cursor: pointer; }
@@ -308,14 +364,14 @@ button:disabled { cursor: default; }
 .swatches input:focus-visible + .dab { outline: 2px solid var(--cobalt); outline-offset: 7px; }
 
 /* The turning leaf and the flying ink: pictures laid over the page, never in the way of it. */
-.leaf-layer { position: absolute; inset: 0; pointer-events: none; perspective: 1800px; }
+.leaf-layer { position: absolute; inset: 0; z-index: 2; pointer-events: none; perspective: max(1800px, 3.2 * var(--W, 0px)); } /* far enough that a lifted page stays near the book's own height */
 .leaf-cover, .leaf { position: absolute; transform-style: preserve-3d; }
 .leaf-piece { position: absolute; top: 0; height: 100%; transform-origin: 0 50%; transform-style: preserve-3d; }
 .leaf-cover { background-color: var(--page); }
 .leaf-face, .leaf-shade { position: absolute; inset: 0; width: 100%; height: 100%; backface-visibility: hidden; -webkit-backface-visibility: hidden; background-color: var(--page); }
 .leaf-back { transform: rotateY(180deg); }
 .leaf-shade { background: var(--ink); backface-visibility: visible; -webkit-backface-visibility: visible; transform: translateZ(0.1px); }
-.flight { position: fixed; inset: 0; z-index: 5; width: 100%; height: 100%; pointer-events: none; }
+.flight { position: fixed; inset: 0; z-index: 15; width: 100%; height: 100%; pointer-events: none; }
 
 /* The panel: one quiet card at a time, opened from a part of the object. */
 .panel {
@@ -402,28 +458,29 @@ div.panel-foot:not(.line-foot) { display: flex; flex-direction: column; gap: 0.5
 .line-foot { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }
 .pager { display: flex; gap: 0.25rem; }
 
-/* Not the wide spread: the book is a sheet over the page and a tea panel a sheet over its foot. The sheet is the
-   task; its close button and Escape bring the teas back. */
+/* Not the wide spread: a tea panel is a sheet over the page's foot. The sheet is the task; its close button and
+   Escape bring the teas back. */
 @media not all and (min-width: 1055px) and (min-height: 560px) {
   .tea:has(.panel) .hotspots { visibility: hidden; }
-  /* The book's sheet: nearly the whole screen, the page's edge showing above it, and the paper's light over the rest. */
-  .book { top: max(1.5rem, calc(env(safe-area-inset-top) + 0.75rem)); bottom: 0; left: 0; right: 0; width: auto; max-width: 40rem; margin: 0 auto; border-radius: 1rem 1rem 0 0; border-bottom-width: 0; }
-  .book[aria-modal='true'] { box-shadow: 0 -12px 40px -20px rgb(22 24 31 / 0.4), 0 0 0 200vmax rgb(251 250 247 / 0.78); }
 }
+/* Signing in from the open book: the card stands over the reader, at its centre, at every size. */
+.tea:has(> .book:not([data-closed])) .panel-account { position: fixed; z-index: 12; inset: 0; margin: auto; width: min(28rem, calc(100vw - 1.5rem)); height: fit-content; max-height: calc(100dvh - 1.5rem); }
 
 /* Side by side (the wide spread, a short landscape window): the masthead across, then one row the height of what's
    left of the screen. The set's frame and its actions sit in it as one block, with max(k, half the slack) above:
    sceneTop = B + max(k, (H - B - F - R_h) / 2). The entry is set level with the frame, not with the whole block. */
 @media (min-width: 1055px) and (min-height: 560px), (orientation: landscape) and (max-height: 559.98px) and (min-width: 633px) {
   .tea { grid-template-rows: auto 1fr; row-gap: 0; min-height: 100svh; }
-  /* entryTop = sceneTop + max(0, (S_h - E) / 2): the entry starts level with the frame and centres in its height. */
-  .entry { grid-row: 2; align-self: start; min-height: var(--S); justify-content: safe center;
+  /* ledeTop = sceneTop + max(0, (S_h - E) / 2): the entry and anything under it start level with the frame and
+     centre in its height, one column on one left edge. */
+  .lede { grid-row: 2; display: flex; flex-direction: column; gap: clamp(1rem, 3.2svh, 2.25rem); align-self: start; min-width: 0; min-height: var(--S); justify-content: safe center;
     margin-top: max(var(--k), (100svh - var(--B, 60px) - var(--F) - var(--S) - var(--a) - var(--A, 48px)) / 2); }
+  .lede > .entry, .lede > .stickers { grid-row: auto; margin: 0; }
   .stage { grid-row: 2; display: flex; flex-direction: column; padding-top: 0; }
   .stage::before, .stage::after { content: ''; flex: 1 1 0; }
   /* The room: from the top of the page to its foot, from just left of the torn edge to the screen's right. */
   .stage { align-self: stretch; }
-  .room { top: calc(-1 * var(--B, 60px)); bottom: calc(-1 * var(--F)); left: calc(-1 * var(--reach)); right: calc(-1 * var(--mR)); }
+  .room { top: calc(-1 * var(--B, 60px)); bottom: calc(-1 * var(--F)); left: calc(-1 * var(--reach)); right: calc(-1 * var(--mR)); --room-size: auto 120%; --room-x: 18%; --room-y: 72%; }
   .tear-upright { display: block; }
   .tear-across, .tear-foot { display: none; }
   /* The frame's top in the room is the page's sceneTop (the entry's own margin, above). */
@@ -437,26 +494,25 @@ div.panel-foot:not(.line-foot) { display: flex; flex-direction: column; gap: 0.5
 @media (min-width: 1055px) and (min-height: 560px) {
   .turntable { --lift: calc(0.15 * var(--S)); --reach-left: 22px; --reach-right: min(var(--mR), 64px); } /* the frame sits a gutter inside the margin: the cup stays about that far from the screen edge */ /* the wall and window above, the margin to the right */
   .tea { grid-template-columns: repeat(12, minmax(0, 1fr)); --S: clamp(260px, min(0.64 * ((var(--C) - 11 * var(--g)) / 12 * 7 + 6 * var(--g)), 62svh), 520px); }
-  .entry { grid-column: 1 / span 5; }
+  .lede { grid-column: 1 / span 5; }
   .stage { grid-column: 6 / span 7; }
-  /* Clear of the torn edge, which keeps to the gutter's room side (src/lib/tear.ts: BESIDE). */
-  .stage .actions > :is(.book, .panel) { position: absolute; top: var(--k); bottom: 0; left: auto; right: calc(100% + 48px); margin: 0; max-width: none;
+  /* A panel takes the reading region in the lede's place. Clear of the torn edge, which keeps to the gutter's room
+     side (src/lib/tear.ts: BESIDE). */
+  .stage > .panel { position: absolute; top: var(--k); bottom: 0; left: auto; right: calc(100% + 48px); margin: 0; max-width: none;
     width: calc((100% - 6 * var(--g)) / 7 * 5 + 4 * var(--g) + var(--g) - 48px); }
   .still { --sp: calc(var(--S) / 554.1); --sx: 150; --sy: 261; --sw: 1381; --sh: 1260; }
-  .stage .actions > .panel { bottom: auto; height: min(34rem, calc(100% - var(--k))); transform-origin: 30% 0; }
-  .stage .actions > .panel:is(.panel-spout, .panel-cup) { height: auto; max-height: calc(100% - var(--k)); } /* nothing moves when these change size */
-  .stage .actions > .panel.panel-account { height: auto; max-height: calc(100% - var(--k)); }
-  .book[data-closed] { translate: -1.5rem 0; }
-  @starting-style { .book:not([data-closed]) { translate: -1.5rem 0; } }
-  .tea:has(.stage :is(.book:not([data-closed]), .panel)) > .entry { visibility: hidden; }
+  .stage > .panel { bottom: auto; height: min(34rem, calc(100% - var(--k))); transform-origin: 30% 0; }
+  .stage > .panel:is(.panel-spout, .panel-cup) { height: auto; max-height: calc(100% - var(--k)); } /* nothing moves when these change size */
+  .stage > .panel.panel-account { height: auto; max-height: calc(100% - var(--k)); }
+  .tea:has(.stage > .panel) > .lede { visibility: hidden; }
 }
 /* Generous desktops: the set takes eight tracks and the entry four, which still hold its 36ch measure; the book and the
    panels take those four in its place. S_h = clamp(260, min(0.64 S_w, 64 H), 560). */
 @media (min-width: 1280px) and (min-height: 760px) {
   .tea { --S: clamp(260px, min(0.64 * ((var(--C) - 11 * var(--g)) / 12 * 8 + 7 * var(--g)), 64svh), 560px); }
-  .entry { grid-column: 1 / span 4; }
+  .lede { grid-column: 1 / span 4; }
   .stage { grid-column: 5 / span 8; }
-  .stage .actions > :is(.book, .panel) { width: calc((100% - 7 * var(--g)) / 8 * 4 + 3 * var(--g) + var(--g) - 48px); }
+  .stage > .panel { width: calc((100% - 7 * var(--g)) / 8 * 4 + 3 * var(--g) + var(--g) - 48px); }
 }
 /* A short landscape window (a phone on its side): six tracks, the entry in two, the set in four, all in the first
    view. S_h = clamp(154, min(0.61 S_w, H - B - k - F - a - A), 260), with B and A measured (TeaParty). */
@@ -464,29 +520,27 @@ div.panel-foot:not(.line-foot) { display: flex; flex-direction: column; gap: 0.5
   .turntable { --lift: 11px; --reach-left: 0px; --reach-right: 12px; } /* Sign in sits just above the frame's right end */
   .tea { grid-template-columns: repeat(6, minmax(0, 1fr)); --F: max(16px, env(safe-area-inset-bottom)); --A: 100px;
     --S: clamp(154px, min(0.61 * ((var(--C) - 5 * var(--g)) / 6 * 4 + 3 * var(--g)), 100svh - var(--B, 60px) - var(--k) - var(--F) - var(--a) - var(--A)), 260px); }
-  .entry { grid-column: 1 / span 2; --text: 0.9375rem; }
+  .lede { grid-column: 1 / span 2; }
+  .entry { --text: 0.9375rem; }
   .headword { font-size: 2.5rem; }
   .stage { grid-column: 3 / span 4; }
   /* The gutter here is as narrow as the grid's (12px) and the entry's text fills its tracks: the edge keeps to the
      frame's own padding (P), which the turning set never enters, at half the swing. */
   .tea { --reach: 64px; } /* the scaled edge's far side: 12.5 − 0.5 × 154 */
   .tear-upright { transform: translateX(12.5px) scaleX(0.5); transform-origin: 0 0; }
+  /* Phone landscape needs the table higher. The centered crop above keeps the window visible in wider strips. */
+  @media (max-aspect-ratio: 2/1) {
+    .room { --room-x: center; --room-y: bottom; }
+    /* The fallback note adds a row below the set. Keep the sill above the lid as the room grows. */
+    .stage[data-status='failed'] .room { --room-size: auto 115%; }
+  }
   .still { --sp: calc(var(--S) / 171.8); --sx: 64; --sy: 115.2; --sw: 615; --sh: 495; }
 }
 
 /* Registration is a longer form than any tea panel: its card grows to show all of it, as far as the screen allows. */
 .panel.panel-account { height: auto; max-height: calc(100dvh - 1.5rem); }
 
-@media (max-width: 747.98px) { .hotspot { padding: 0 0.625rem; } }
-@media (max-width: 359.98px) { .hotspots { gap: 6px; } .hotspot { padding: 0 0.5rem; font-size: 0.875rem; } } /* the three still share one row at 320 */
-
-/* A narrow book (the side panel, the sheet): the pen's things go right under the glaze. */
-@container book (max-width: 37.99rem) {
-  .pad { grid-template-columns: minmax(0, 1fr); grid-template-areas: 'sheet' 'tools' 'help' 'publish'; }
-  .pad-tools { flex-flow: row wrap; align-items: center; justify-content: space-between; gap: 0.25rem 0.75rem; }
-  .pad-tools .actions { flex-wrap: nowrap; }
-  .tool-now { order: 3; flex-basis: 100%; }
-}
+@media (max-width: 359.98px) { .hotspot { font-size: 0.875rem; } }
 
 /* Short screens (small phones, landscape): the four teas share one row so the custom time and Start stay inside the
    sheet. */
@@ -496,7 +550,6 @@ div.panel-foot:not(.line-foot) { display: flex; flex-direction: column; gap: 0.5
   .group-title { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; } /* the hairline and the play marks still tell the two apart */
   .custom { padding-top: 0.5rem; }
 }
-@media (min-width: 1055px) and (max-height: 820px) { .page { padding: 0.875rem; gap: 0.625rem; } }
 
 /* The account card's two modes, side by side: explicit, one tap apart. */
 .modes { display: grid; grid-template-columns: 1fr 1fr; gap: 0.25rem; padding: 0.25rem; margin-right: 2.75rem; border-radius: 0.5rem; background: var(--hover); }
@@ -523,10 +576,10 @@ div.panel-foot:not(.line-foot) { display: flex; flex-direction: column; gap: 0.5
 .unavailable { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.75rem; }
 
 @media (prefers-reduced-motion: reduce) {
-  .panel, .piece[data-fresh] .tile { animation: none; }
+  .panel, .piece[data-fresh] .plate { animation: none; }
   .spin { animation-duration: 2.4s; }
-  .button, .preset, .hotspot, .hotspot-pin, .hotspot-pin::after, .account, .stickers-open, .moderate summary::before, .book { transition: none; }
-  .button:active:not(:disabled), .preset:active, .stickers-open:active { transform: none; }
+  .button, .preset, .hotspot, .hotspot-label, .hotspot-pin, .hotspot-pin::after, .utility-link, .moderate summary::before, .book, .turn-cue { transition: none; }
+  .button:active:not(:disabled), .preset:active { transform: none; }
 }
 @media (prefers-contrast: more) {
   :root { --muted: #3d3c42; --line: #8c8478; }

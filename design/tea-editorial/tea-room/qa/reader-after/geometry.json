@@ -1,0 +1,281 @@
+{
+  "1440x900": {
+    "book": [
+      1120,
+      746
+    ],
+    "centre": [
+      720,
+      450
+    ],
+    "viewport": [
+      1440,
+      900
+    ],
+    "pages": 2,
+    "place": "Pages 1–2 of 20",
+    "titles": [
+      "Tea, no rush",
+      "Чай, sip slow"
+    ],
+    "firstAction": true,
+    "belly": 386
+  },
+  "1100x700": {
+    "book": [
+      835,
+      556
+    ],
+    "centre": [
+      550,
+      350
+    ],
+    "viewport": [
+      1100,
+      700
+    ],
+    "pages": 2,
+    "place": "Pages 1–2 of 20",
+    "titles": [
+      "Tea, no rush",
+      "Чай, sip slow"
+    ],
+    "firstAction": true,
+    "belly": 261
+  },
+  "820x1180": {
+    "book": [
+      784,
+      522
+    ],
+    "centre": [
+      410,
+      590
+    ],
+    "viewport": [
+      820,
+      1180
+    ],
+    "pages": 2,
+    "place": "Pages 1–2 of 20",
+    "titles": [
+      "Tea, no rush",
+      "Чай, sip slow"
+    ],
+    "firstAction": true,
+    "belly": 239
+  },
+  "390x844": {
+    "book": [
+      370,
+      513
+    ],
+    "centre": [
+      195,
+      422
+    ],
+    "viewport": [
+      390,
+      844
+    ],
+    "pages": 1,
+    "place": "Page 1 of 20",
+    "titles": [
+      "Tea, no rush"
+    ],
+    "firstAction": true,
+    "belly": 157
+  },
+  "320x568": {
+    "book": [
+      300,
+      416
+    ],
+    "centre": [
+      160,
+      284
+    ],
+    "viewport": [
+      320,
+      568
+    ],
+    "pages": 1,
+    "place": "Page 1 of 20",
+    "titles": [
+      "Tea, no rush"
+    ],
+    "firstAction": true,
+    "belly": 126
+  },
+  "667x375": {
+    "book": [
+      255,
+      354
+    ],
+    "centre": [
+      334,
+      188
+    ],
+    "viewport": [
+      667,
+      375
+    ],
+    "pages": 1,
+    "place": "Page 1 of 20",
+    "titles": [
+      "Tea, no rush"
+    ],
+    "firstAction": true,
+    "belly": 163
+  },
+  "1440x500": {
+    "book": [
+      717,
+      478
+    ],
+    "centre": [
+      720,
+      250
+    ],
+    "viewport": [
+      1440,
+      500
+    ],
+    "pages": 2,
+    "place": "Pages 1–2 of 20",
+    "titles": [
+      "Tea, no rush",
+      "Чай, sip slow"
+    ],
+    "firstAction": true,
+    "belly": 208
+  },
+  "1440x900 no WebGL": {
+    "book": [
+      1120,
+      746
+    ],
+    "centre": [
+      720,
+      450
+    ],
+    "viewport": [
+      1440,
+      900
+    ],
+    "pages": 2,
+    "place": "Pages 1–2 of 20",
+    "titles": [
+      "Tea, no rush",
+      "Чай, sip slow"
+    ],
+    "firstAction": true,
+    "belly": null
+  },
+  "1440x900 reduced motion": {
+    "book": [
+      1120,
+      746
+    ],
+    "centre": [
+      720,
+      450
+    ],
+    "viewport": [
+      1440,
+      900
+    ],
+    "pages": 2,
+    "place": "Pages 1–2 of 20",
+    "titles": [
+      "Tea, no rush",
+      "Чай, sip slow"
+    ],
+    "firstAction": true,
+    "belly": 386
+  },
+  "1440x900 200% text": {
+    "book": [
+      458,
+      636
+    ],
+    "centre": [
+      720,
+      450
+    ],
+    "viewport": [
+      1440,
+      900
+    ],
+    "pages": 1,
+    "place": "Page 1 of 20",
+    "titles": [
+      "Tea, no rush"
+    ],
+    "firstAction": true,
+    "belly": 386
+  },
+  "390x844 no WebGL": {
+    "book": [
+      370,
+      513
+    ],
+    "centre": [
+      195,
+      422
+    ],
+    "viewport": [
+      390,
+      844
+    ],
+    "pages": 1,
+    "place": "Page 1 of 21",
+    "titles": [
+      "Never hurry a pot of good strong tea"
+    ],
+    "firstAction": true,
+    "belly": null
+  },
+  "390x844 reduced motion": {
+    "book": [
+      370,
+      513
+    ],
+    "centre": [
+      195,
+      422
+    ],
+    "viewport": [
+      390,
+      844
+    ],
+    "pages": 1,
+    "place": "Page 1 of 21",
+    "titles": [
+      "Never hurry a pot of good strong tea"
+    ],
+    "firstAction": true,
+    "belly": 157
+  },
+  "390x844 200% text": {
+    "book": [
+      316,
+      438
+    ],
+    "centre": [
+      195,
+      422
+    ],
+    "viewport": [
+      390,
+      844
+    ],
+    "pages": 1,
+    "place": "Page 1 of 21",
+    "titles": [
+      "Never hurry a pot of good strong tea"
+    ],
+    "firstAction": false,
+    "belly": 157
+  }
+}

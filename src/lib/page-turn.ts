@@ -11,7 +11,13 @@ function sketch(page: HTMLElement): Sketch {
   for (const node of page.querySelectorAll<HTMLElement>('*')) {
     const box = node.getBoundingClientRect(), x = box.left - at.left, y = box.top - at.top, { width, height } = box;
     if (width < 2 || height < 2) continue; // not shown, or only for screen readers
-    if (node instanceof HTMLCanvasElement) { steps.push((ctx) => { if (node.width && node.height) ctx.drawImage(node, x, y, width, height); }); continue; }
+    if (node instanceof HTMLCanvasElement) {
+      // A print is fitted inside its box (object-fit: contain): drawn where it shows, at its own proportions.
+      const fit = getComputedStyle(node).objectFit === 'contain' && node.width && node.height ? Math.min(width / node.width, height / node.height) : 0;
+      const w = fit ? node.width * fit : width, h = fit ? node.height * fit : height;
+      steps.push((ctx) => { if (node.width && node.height) ctx.drawImage(node, x + (width - w) / 2, y + (height - h) / 2, w, h); });
+      continue;
+    }
     const style = getComputedStyle(node), fill = style.backgroundColor, rim = parseFloat(style.borderTopWidth), line = style.borderTopColor, round = parseFloat(style.borderTopLeftRadius) || 0;
     if (!fill.endsWith(', 0)') || rim) steps.push((ctx) => {
       ctx.beginPath(); ctx.roundRect(x + rim / 2, y + rim / 2, width - rim, height - rim, round);

@@ -114,8 +114,8 @@ test('where the page fits, the wheel over the set turns the pot both ways and th
 // not just the scene. Controls keep theirs.
 test('where the page fits, the wheel over the definition or the empty margin turns the pot, and back', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 }); await ready(page);
-  const from = await rest(page), definition = (await page.locator('.definition').boundingBox())!, entry = (await page.locator('.entry').boundingBox())!;
-  for (const [x, y] of [[definition.x + 20, definition.y + definition.height / 2], [entry.x + 20, entry.y + entry.height + 40]] as const) {
+  const from = await rest(page), definition = (await page.locator('.definition').boundingBox())!, below = (await page.locator('.entry').boundingBox())!;
+  for (const [x, y] of [[definition.x + 20, definition.y + definition.height / 2], [below.x + 20, below.y + below.height + 40]] as const) {
     await page.mouse.move(x, y);
     await page.mouse.wheel(0, 200); expect(await rest(page) - from).toBeCloseTo(200 * TURN_PER_PIXEL, 3); expect(await scrollY(page)).toBe(0);
     await page.mouse.wheel(0, -200); expect(await rest(page)).toBeCloseTo(from, 3);
@@ -182,8 +182,8 @@ test('a jump to the pot, focus finding its place and a panel scrolling inside it
   expect(await rest(page)).toBe(from);
 });
 
-// Just short of the spread (C < 960), the page stacks and scrolls: that scroll turns the pot once, and the open book
-// (a sheet there) scrolls only itself.
+// Just short of the spread (C < 960), the page stacks and scrolls: that scroll turns the pot once, and the open reader
+// scrolls only itself, if it scrolls at all.
 test('on a wide window just short of the spread the page scrolls and turns the pot once, and the open book scrolls only itself', async ({ page }) => {
   await page.setViewportSize({ width: 1054, height: 600 }); await ready(page); const from = await rest(page); // short enough that the sheet scrolls
   expect(await page.evaluate(() => document.documentElement.scrollHeight - innerHeight)).toBeGreaterThan(0);
@@ -192,10 +192,12 @@ test('on a wide window just short of the spread the page scrolls and turns the p
   const turned = await rest(page), scrolled = await scrollY(page);
   expect(scrolled).toBeGreaterThan(0); expect(turned - from).toBeCloseTo(scrolled * TURN_PER_PIXEL, 2);
   await openBook(page); await page.waitForTimeout(400);
+  const kept = await scrollY(page); // the click brought Add stickers into view first: that scroll is the page's own, and doesn't turn the pot
+  expect(await rest(page)).toBe(turned);
   const book = (await page.locator('.book').boundingBox())!, inside = await page.locator('.book').evaluate((n) => n.scrollTop);
   await page.mouse.move(book.x + book.width / 2, book.y + book.height / 2); await page.mouse.wheel(0, 300); await page.waitForTimeout(400);
-  expect(await page.locator('.book').evaluate((n) => n.scrollTop)).toBeGreaterThan(inside);
-  expect(await scrollY(page)).toBe(scrolled); expect(await rest(page)).toBe(turned);
+  if (await page.locator('.book').evaluate((n) => n.scrollHeight > n.clientHeight + 1)) expect(await page.locator('.book').evaluate((n) => n.scrollTop)).toBeGreaterThan(inside);
+  expect(await scrollY(page)).toBe(kept); expect(await rest(page)).toBe(turned); // the page and the pot behind the reader stay put
 });
 
 test('with reduced motion scrolling is only scrolling, and the keys still turn the pot', async ({ browser }) => {
@@ -219,7 +221,7 @@ test('Add stickers → a sticker → Add to the teapot: a guest signs up on the 
   await page.keyboard.press('Enter');
   await expect(account(page)).toHaveCount(0);
   await expect(placed(page, 'original-front')).toBeVisible(); // On the teapot
-  await expect(page.locator('.stage')).toHaveAttribute('data-landed', 'original-front');
+  await expect.poll(() => page.locator('.stage').getAttribute('data-marks').then(Number)).toBe(1); // on the pot, behind the reader
   expect(await sql('SELECT count(*)::int AS n FROM placements WHERE artwork_id = $1', ['original-front'])).toEqual([{ n: 1 }]);
   // Closing and reopening keeps the page and the sticker; a reload and another browser show it on the pot.
   await page.getByRole('button', { name: 'Close graffiti book' }).click(); await openBook(page); await expect(placed(page, 'original-front')).toBeVisible();

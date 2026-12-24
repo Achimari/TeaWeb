@@ -24,7 +24,7 @@ const reachOf = (page: Page) => page.locator('.turntable').evaluate((n) => { con
 const measure = (page: Page) => page.evaluate(() => {
   const box = (s: string) => { const r = document.querySelector(s)!.getBoundingClientRect(); return { left: r.left, top: r.top + scrollY, width: r.width, height: r.height, bottom: r.bottom + scrollY, right: r.right }; };
   const stage = document.querySelector<HTMLElement>('.stage')!, set = (stage.dataset.set ?? '').split(' ').map(Number);
-  return { masthead: box('.masthead'), entry: box('.entry'), text: box('.definition'), canvas: box('.turntable'), actions: box('.actions'), add: box('.stickers-open'), set, gap: Number(stage.dataset.cupGap), band: parseFloat(getComputedStyle(stage).paddingTop), // the room's band over a stacked frame
+  return { masthead: box('.masthead'), entry: box('.entry'), lede: box('.lede'), text: box('.definition'), canvas: box('.turntable'), actions: box('.actions'), set, gap: Number(stage.dataset.cupGap), band: parseFloat(getComputedStyle(stage).paddingTop), // the room's band over a stacked frame
    
     first: document.querySelector('.actions button')!.textContent, sideways: document.documentElement.scrollWidth - innerWidth, tall: document.documentElement.scrollHeight - innerHeight };
 });
@@ -43,7 +43,7 @@ for (const [width, height] of [[320, 568], [390, 844], [430, 932], [667, 375], [
     near(found.entry.left, p.entry.x, 'entry x'); expect(found.entry.width).toBeLessThanOrEqual(p.entry.width + 1);
     near(found.canvas.left, p.scene.x, 'scene x'); near(found.canvas.width, p.scene.width, 'scene width');
     near(found.actions.left, p.scene.x, 'actions x'); near(found.actions.width, p.scene.width, 'actions width');
-    expect(found.first).toContain('Add stickers'); // the primary action leads the group
+    expect(found.first).toContain('Tea timer'); // the strip: the three teas, the timer first
     // Stacked frames grow with a tall screen (0.4px of height per px over 620), up to 0.8 of their width.
     const Sw = p.scene.width, stacked = clamp(176, Math.min(0.8 * Sw, Math.max(0.66 * Sw, 0.66 * Sw + 0.4 * (height - 620)), 0.45 * height), 460), S = {
       wide: p.large ? clamp(260, Math.min(0.64 * Sw, 0.64 * height), 560) : clamp(260, Math.min(0.64 * Sw, 0.62 * height), 520), tablet: stacked, phone: stacked,
@@ -53,7 +53,7 @@ for (const [width, height] of [[320, 568], [390, 844], [430, 932], [667, 375], [
     near(found.actions.top, found.canvas.bottom + 12, 'frame to actions');
     if (p.layout === 'wide' || p.layout === 'short') {
       const F = p.layout === 'wide' ? 24 : 16, sceneTop = B + Math.max(p.k, (height - B - F - (S + 12 + A)) / 2);
-      near(found.canvas.top, sceneTop, 'scene top', 2); near(found.entry.top, sceneTop, 'entry starts level with the frame', 2);
+      near(found.canvas.top, sceneTop, 'scene top', 2); near(found.lede.top, sceneTop, 'the entry starts level with the frame', 2);
       expect(found.tall, 'the first view holds it all').toBeLessThanOrEqual(0);
     } else {
       near(found.entry.top, B + p.k, 'entry top'); near(found.canvas.top, found.entry.bottom + p.k + found.band, 'scene follows the entry, past the room’s band');
@@ -153,6 +153,27 @@ for (const [width, height] of [[1440, 900], [390, 844], [320, 568]] as const)
     if (width < 1055) expect(found.canvas.top).toBeGreaterThanOrEqual(found.entry.bottom); else expect(found.entry.right).toBeLessThanOrEqual(found.canvas.left);
     for (const name of ['Add stickers', /^tea timer/i, /^join the line/i, /^last five/i]) { const b = page.getByRole('button', { name }); await b.scrollIntoViewIfNeeded(); await expect(b).toBeInViewport(); expect((await b.boundingBox())!.height).toBeGreaterThanOrEqual(44); }
   });
+
+test('one room image stays behind the still and the live set without fetching the room model', async ({ page }) => {
+  const rooms: string[] = [];
+  page.on('request', (request) => {
+    const path = new URL(request.url()).pathname;
+    if (path === '/models/room.glb' || path === '/room/tea-room.webp') rooms.push(path);
+  });
+  let release!: () => void;
+  const held = new Promise<void>((resolve) => { release = resolve; });
+  await page.route('**/models/teapot.glb', async (route) => { await held; await route.continue(); });
+  const room = page.locator('.room');
+  try {
+    await page.goto('/', { waitUntil: 'domcontentloaded' });
+    await expect(page.locator('.still')).toBeVisible();
+    await expect.poll(() => room.evaluate((n) => getComputedStyle(n, '::before').backgroundImage)).toMatch(/tea-room\.webp/); // the photograph, under its veil
+  } finally { release(); }
+  await expect(page.locator('.stage')).toHaveAttribute('data-status', 'ready');
+  await expect(page.locator('.still')).toHaveCount(0);
+  await expect.poll(() => room.evaluate((n) => getComputedStyle(n, '::before').backgroundImage)).toMatch(/tea-room\.webp/); // the photograph, under its veil
+  expect(rooms).toEqual(['/room/tea-room.webp']);
+});
 
 // The still stays until the scene has drawn a frame: "ready" follows the first render, and the first handled input is
 // timed on its own.

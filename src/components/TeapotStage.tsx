@@ -14,10 +14,12 @@ const subscribeTo = (query: string) => (onChange: () => void) => {
 };
 const subscribeReduced = subscribeTo(reducedQuery);
 // The set has a bounded frame of its own in the page's grid (globals.css: the scene region's tracks, its height from
-// their width and the screen's), with its actions in a group right under it. Nothing opens over it on wide screens
-// (the book and the tea panels take the reading region to its left), so the camera's frame changes only with the
-// frame's size and the lid; stacked, an open tea panel's sheet claims the bottom of the screen and the set glides
-// above it. Insets are measured on the scene itself, so large text or zoom never lets anything overlap.
+// their width and the screen's), with the strip of its three teas right under it. On wide screens a tea panel takes
+// the reading region to its left, so the camera's frame changes only with the frame's size and the lid; stacked, an
+// open tea panel's sheet claims the bottom of the screen and the set glides above it. The book is a reader over the
+// whole screen (Book.tsx): while it is open (`held`) the page behind is inert and nothing here turns the pot or
+// follows a scroll, and on closing the scroll baseline starts again from where the page is. Insets are measured on
+// the scene itself, so large text or zoom never lets anything overlap.
 const sheetHeight = (height: number) => Math.min(25 * 16, 0.55 * height) + 12; // matches .panel when stacked
 // Below this much page travel a page counts as fitted: rounding and incidental overflow are not a scroll to follow.
 const MIN_TRAVEL = 32;
@@ -52,7 +54,6 @@ const PARTS: { part: Part; label: string }[] = [
   { part: 'cup', label: 'Last five' },
 ];
 export const MODEL = '/models/teapot.glb';
-const ROOM_MODEL = '/models/room.glb'; // teapot-scene.ts: ROOM
 // A throwaway context says whether this browser can draw the scene, before anything is downloaded for it. three.js
 // renders with WebGL 2 only, so WebGL 1 alone counts as no (layout.tsx's early probe asks the same).
 function canRender(): boolean {
@@ -64,21 +65,20 @@ function canRender(): boolean {
 }
 // The same request GLTFLoader makes (same-origin fetch), so the browser hands it the preloaded response.
 function preloadModel() {
-  for (const href of [MODEL, ROOM_MODEL]) {
-    if (document.querySelector(`link[rel="preload"][href="${href}"]`)) continue;
-    document.head.append(Object.assign(document.createElement('link'), { rel: 'preload', as: 'fetch', href, crossOrigin: 'anonymous' }));
-  }
+  if (document.querySelector(`link[rel="preload"][href="${MODEL}"]`)) return;
+  document.head.append(Object.assign(document.createElement('link'), { rel: 'preload', as: 'fetch', href: MODEL, crossOrigin: 'anonymous' }));
 }
 
-// What the book asks of the pot. transfer() flies a just-saved mark from its preview to its place and says whether
-// there was anything to see: false means the pot is off screen (a phone), and the decal simply appears there.
-export type PotHandle = { transfer(id: string, slot: string, preview: HTMLCanvasElement | null): boolean; show(id: string, slot: string): void };
-// active: the tea panel that is open (its part lit, the pot's lid up for the line). children: the start of the
-// actions group under the set, and what opens from it (Add stickers, the book, the tea panels), before the three teas.
-// inert rests the set and its parts only; whatever is passed in looks after its own.
-type Props = { ref: Ref<PotHandle>; onOpen: (part: Part, trigger: HTMLElement) => void; active: Part | null; badges: Partial<Record<Part, string>>; marks: Mark[]; inert: boolean; onFlat: (flat: boolean) => void; children?: ReactNode };
+// What the book asks of the pot. transfer() flies a mark (a transparent canvas of all of it) from where its print was
+// seen to its place and says whether there was anything to see: false means the pot is off screen, and the decal
+// simply appears there. show() brings the pot into view and turns it, the short way, to face a mark.
+export type PotHandle = { transfer(id: string, slot: string, mark: HTMLCanvasElement | null, from?: DOMRect): boolean; show(id: string, slot: string): void };
+// active: the tea panel that is open (its part lit, the pot's lid up for the line). children: what opens beside the
+// set (the tea panels and the account card). inert rests the set and its parts only; whatever is passed in looks
+// after its own. held: a reader is over the page: nothing the visitor does in it turns the pot.
+type Props = { ref: Ref<PotHandle>; onOpen: (part: Part, trigger: HTMLElement) => void; active: Part | null; badges: Partial<Record<Part, string>>; marks: Mark[]; inert: boolean; held: boolean; onFlat: (flat: boolean) => void; book?: ReactNode; children?: ReactNode };
 
-export default function TeapotStage({ ref, onOpen, active, badges, marks, inert, onFlat, children }: Props) {
+export default function TeapotStage({ ref, onOpen, active, badges, marks, inert, held, onFlat, book, children }: Props) {
   const reduced = useSyncExternalStore(subscribeReduced, () => window.matchMedia(reducedQuery).matches, () => false);
   const [status, setStatus] = useState<'loading' | 'ready' | 'failed'>('loading');
   useEffect(() => { onFlat(status === 'failed'); }, [status, onFlat]);
@@ -144,7 +144,6 @@ export default function TeapotStage({ ref, onOpen, active, badges, marks, inert,
         // The camera, for matching the room's Blender previews (design/tea-editorial/tea-room/README.md).
         const cam = scene.current!.camera(), f = cam.frame;
         stage.current?.setAttribute('data-camera', [...cam.position.map((v) => v.toFixed(3)), f.left, f.top, f.width, f.height, ...cam.canvas].map(String).join(' '));
-        stage.current?.setAttribute('data-room', String(cam.room));
       }
       if (!stage.current?.hasAttribute('data-turning')) placePins.current();
     }); }).then((created) => {
@@ -173,17 +172,17 @@ export default function TeapotStage({ ref, onOpen, active, badges, marks, inert,
     turnTo(target.current + Math.atan2(Math.sin(turn), Math.cos(turn)));
   };
   useImperativeHandle(ref, () => ({
-    transfer(id, slot, preview) {
+    transfer(id, slot, mark, origin) {
       settleFlight();
       const found = scene.current; if (!found || status !== 'ready') return false;
       turnToFace(slot); // the mark flies to where its place will be once the pot has turned to it
-      const to = found.slotOnScreen(slot, target.current, FLIGHT_SLICES), middle = to[FLIGHT_SLICES / 2], from = preview?.getBoundingClientRect();
+      const to = found.slotOnScreen(slot, target.current, FLIGHT_SLICES), middle = to[FLIGHT_SLICES / 2], from = origin ?? mark?.getBoundingClientRect();
       const onScreen = (y: number) => y > 0 && y < window.innerHeight;
       const visible = onScreen(middle.top) && onScreen(middle.bottom);
       if (reduced) return visible;
-      if (!visible || !preview || !from?.width || !onScreen(from.top + from.height / 2)) { found.holdArt(id); found.revealArt(id, true); return visible; }
+      if (!visible || !mark || !from?.width || !onScreen(from.top + from.height / 2)) { found.holdArt(id); found.revealArt(id, true); return visible; }
       found.holdArt(id);
-      flight.current = { id, seen: false, stop: flyMark(preview, from, to, (complete) => {
+      flight.current = { id, seen: false, stop: flyMark(mark, from, to, (complete) => {
         scene.current?.revealArt(id, complete);
         stage.current?.setAttribute('data-settled', `${id} ${complete ? 'landed' : 'interrupted'}`); // once per flight, however it ends
         if (complete) stage.current?.setAttribute('data-landed', id);
@@ -262,7 +261,13 @@ export default function TeapotStage({ ref, onOpen, active, badges, marks, inert,
   // Only scrolling the visitor does counts; a jump to the pot, focus finding its place, or a book or sheet scrolling
   // inside itself never turns it. Pinch and ctrl-wheel stay the browser's zoom. Reduced motion leaves scrolling as
   // scrolling; drag and the keys still turn it.
-  const lastInput = useRef(-Infinity), jumping = useRef(false), lastY = useRef(0);
+  const lastInput = useRef(-Infinity), jumping = useRef(false), lastY = useRef(0), holding = useRef(held);
+  // While a reader is open the page under it never scrolls the pot round; once it closes, scrolling counts again from
+  // wherever the page is, as if the visitor had just arrived there.
+  useEffect(() => {
+    holding.current = held;
+    if (!held) { lastY.current = window.scrollY; lastInput.current = -Infinity; jumping.current = false; }
+  }, [held]);
   const turn = useRef(turnTo); useEffect(() => { turn.current = turnTo; });
   const firstInputRef = useRef(firstInput); // the scroll listener stays put; the turn it calls is this render's
   function jumpTo(instant: boolean) { jumping.current = true; stage.current?.scrollIntoView({ behavior: instant ? 'auto' : 'smooth', block: 'start' }); }
@@ -270,7 +275,7 @@ export default function TeapotStage({ ref, onOpen, active, badges, marks, inert,
     const spread = stage.current?.closest('main'); if (!spread) return;
     // Reduced motion: no ambient turning, and a scene that can't render has nothing to turn; either way the wheel is the browser's.
     const onWheel = (event: WheelEvent) => {
-      if (reduced || !scene.current || !event.cancelable || event.ctrlKey || event.buttons || scrolls()) return;
+      if (holding.current || reduced || !scene.current || !event.cancelable || event.ctrlKey || event.buttons || scrolls()) return;
       const over = event.target as Element, onScene = Boolean(over.closest?.('.turntable'));
       if (over.closest?.(OWN_WHEEL) || getSelection()?.isCollapsed === false) return;
       const sideways = Math.abs(event.deltaX) > Math.abs(event.deltaY);
@@ -287,7 +292,7 @@ export default function TeapotStage({ ref, onOpen, active, badges, marks, inert,
     // The visitor's own scrolling input, wherever it lands; what scrolls inside the book or a panel stays there.
     const input = (event: Event) => {
       const target = event.target as Element | null;
-      if (target?.closest?.('.book, .panel')) return;
+      if (holding.current || target?.closest?.('.book, .panel')) return;
       if (event instanceof KeyboardEvent && (!KEYS.has(event.key) || target?.closest?.('input, textarea, select, button, [contenteditable]'))) return;
       if (event.type === 'pointerdown' && target !== document.documentElement) return; // the page's own scrollbar
       lastInput.current = performance.now(); jumping.current = false;
@@ -297,7 +302,7 @@ export default function TeapotStage({ ref, onOpen, active, badges, marks, inert,
     lastY.current = window.scrollY;
     const onScroll = () => {
       const y = window.scrollY, from = lastY.current, now = performance.now(); lastY.current = y;
-      if (reduced || jumping.current || now - lastInput.current > 600 || !scene.current || range() < MIN_TRAVEL) return;
+      if (holding.current || reduced || jumping.current || now - lastInput.current > 600 || !scene.current || range() < MIN_TRAVEL) return;
       lastInput.current = now; // a flick's momentum carries on after the finger lifts: it is still the visitor's scroll
       const box = frame.current!.getBoundingClientRect(); if (box.bottom <= 0 || box.top >= window.innerHeight) return;
       const by = scrollTurn(from, y, document.documentElement.scrollHeight - window.innerHeight); if (!by) return;
@@ -359,12 +364,10 @@ export default function TeapotStage({ ref, onOpen, active, badges, marks, inert,
   }
 
   return <div ref={stage} id="pot" className="stage" data-status={status}>
-    {/* The tea room, torn into view: one canvas for the room and the set (decoration; the turntable over it carries the
-        meaning and takes the pointer), the still that stands in for it, and the torn paper's edge. Nothing here is a
-        target. */}
+    {/* A fixed room image behind the set. The transparent canvas and still share the same room and torn edge. */}
     <div className="room" aria-hidden>
       <canvas ref={canvas} className="scene"/>
-      {/* The same room and set as a still, while the scene loads and wherever it can't run, one per layout
+      {/* The set as a still, while the scene loads and wherever it can't run, one per layout
           (scripts/build-still.mjs), set so its frame lands on the turntable's. */}
       {status !== 'ready' && <picture className="still-frame">
         <source media={WIDE} srcSet="/still/room-wide.webp" width={STILLS.wide.width} height={STILLS.wide.height}/>
@@ -382,26 +385,27 @@ export default function TeapotStage({ ref, onOpen, active, badges, marks, inert,
       {/* The torn edge beside the set, in three pieces that meet: over the frame, beside it and its actions, under them. */}
       <div className="tear-upright" aria-hidden><Tear kind="top"/><Tear kind="middle"/><Tear kind="bottom"/></div>
       {status === 'ready' && PARTS.map(({ part }) => <span key={part} ref={(node) => { pins.current[part] = node; }} className="hotspot-pin" data-active={highlighted === part} aria-hidden/>)}
-      {/* One quiet cue, for the input this device has, until the first turn. Its place is reserved: it moves nothing. The
-          turntable's own label says the same to a screen reader. */}
-      <p className="turn-cue" aria-hidden><span className="cue-fine">Scroll or drag to turn</span><span className="cue-touch">Swipe or drag to turn</span><span className="cue-keys">Drag, or use the arrow keys, to turn</span></p>
     </div>
     {/* In flow under the still, never over it: the cup stays whole at any size or text scale. */}
     {status === 'failed' && <p className="stage-note">This device can’t turn the teapot, so its three parts are buttons here.</p>}
-    {/* The actions group: Add stickers first (and the book and panels it and the teas open), then the three teas, in
-        one place under the set at every size, whatever the scene is doing. */}
+    {/* The strip: one line of type on a warm-white band under the set, at every size, whatever the scene is doing: the
+        three teas and the way into the book, each with its live state beside it (a place kept for the longest, so nothing shifts), and, until
+        the first turn, one quiet line saying how to turn the set with this device's input. The part a label names
+        lights on the clay as the label is pointed at or focused; pointing at a part underlines its label. */}
     <div className="actions">
-      {children}
-      <ul className="hotspots" aria-label="Parts of the teapot" inert={inert}>
+      <ul className="hotspots" aria-label="The tea table" inert={inert}>
         {PARTS.map(({ part, label }) => <li key={part}>
           <button ref={(node) => { labels.current[part] = node; }} type="button" className={`hotspot hotspot-${part}`} data-active={highlighted === part}
             onClick={(event) => onOpen(part, event.currentTarget)}
             onPointerEnter={() => setHover(part)} onPointerLeave={() => { if (focused.current !== part) setHover(null); }}
             onFocus={() => { focused.current = part; setHover(part); }} onBlur={() => { focused.current = null; setHover(null); }}>
-            {label}{badges[part] && <span className="hotspot-badge">{badges[part]}</span>}
+            <span className="hotspot-label">{label}</span>{part !== 'cup' && <>{' '}<span className="hotspot-state">{badges[part] && <span className="hotspot-badge">{badges[part]}</span>}</span></>}
           </button>
         </li>)}
+        {book && <li>{book}</li>}
       </ul>
+      <p className="turn-cue" aria-hidden><span className="cue-fine">Scroll or drag to turn</span><span className="cue-touch">Swipe or drag to turn</span><span className="cue-keys">Drag, or use the arrow keys, to turn</span></p>
     </div>
+    {children}
   </div>;
 }

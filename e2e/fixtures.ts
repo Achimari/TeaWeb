@@ -62,6 +62,7 @@ export const opener = (page: Page) => page.getByRole('button', { name: 'Add stic
 export async function openBook(page: Page) {
   if (await opener(page).getAttribute('aria-expanded') !== 'true') await opener(page).click(); // its state, not its looks: it fades
   await expect(page.locator('.book')).toBeVisible();
+  await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))); // as painted: sized for this screen
 }
 export async function publish(page: Page, title: string) {
   await openBook(page);
@@ -86,7 +87,16 @@ export async function stroke(page: Page, points: [number, number][]) {
 export const strokes = (page: Page, n: number) => expect(page.getByRole('img', { name: `Your drawing, ${n} stroke${n === 1 ? '' : 's'}` })).toBeVisible();
 export const piece = (page: Page, id: string) => page.locator(`.spread [data-id="${id}"]`);
 export const add = (page: Page, id: string) => piece(page, id).getByRole('button', { name: /^add to the teapot/i });
-export const placed = (page: Page, id: string) => piece(page, id).getByRole('button', { name: /^on the teapot/i });
+// "On the teapot": a link to it on the pot, or, just after placing, plain words with "See it there" beside them.
+export const placed = (page: Page, id: string) => piece(page, id).locator('.placed');
+export const seeIt = (page: Page, id: string) => piece(page, id).locator('button[data-see]');
+// The reader's book, its place and its close.
+export const reader = (page: Page) => page.getByRole('dialog', { name: /graffiti book|your mark/i });
+export const place = (page: Page) => page.locator('.book-place');
+export async function closeBook(page: Page) {
+  await page.getByRole('button', { name: 'Close graffiti book' }).click();
+  await expect(page.locator('.book')).toBeHidden();
+}
 // An admin's controls for one mark live in its "Look after this mark" disclosure: opened here, then the mark.
 export async function lookAfter(page: Page, id: string) {
   const mark = page.locator(`.spread [data-id="${id}"]`), details = mark.locator('details.moderate');

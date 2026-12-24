@@ -1,5 +1,5 @@
-// Renders public/still/room-{wide,short,stacked}.webp: the live scene (the tea room, the pot and the cup at the home
-// view) as each layout shows it, with some room to spare round the edges, so the still can stand in for the canvas at
+// Renders public/still/room-{wide,short,stacked}.webp: the pot, cup and shadows on transparency at the home
+// view, with some room to spare round the edges, so the still can stand in for the canvas at
 // sizes near the reference one. Run against a local server (e2e/server.ts or npm start), with cwebp on the PATH:
 //   node scripts/build-still.mjs http://localhost:3210
 // It prints, per layout, the still's size and where the frame sits in it: copy them into STILLS (TeapotStage.tsx) and
@@ -25,6 +25,7 @@ for (const [name, { viewport: [width, height], spare: [t, r, b, l] }] of Object.
   // Everything but the room's canvas goes; the room layer grows by the spare margins (the camera keeps the frame's
   // projection, so the set stays exactly where it is), and nothing clips it.
   await page.addStyleTag({ content: `.tea{overflow:visible!important}.masthead,.entry,.actions,.turn-cue,.hotspot-pin,.tear,.tear-upright,.stage-note,nextjs-portal{visibility:hidden!important}
+    html,body,.tea,.room{background:transparent!important}
     .room{margin:-${t}px -${r}px -${b}px -${l}px!important;overflow:visible!important}` });
   await page.waitForFunction(() => document.querySelector('.stage')?.getAttribute('data-camera')?.split(' ')[7] !== undefined);
   await page.waitForTimeout(1200);
@@ -35,7 +36,10 @@ for (const [name, { viewport: [width, height], spare: [t, r, b, l] }] of Object.
   await page.addStyleTag({ content: `.tea{translate:${l}px 0}` }); await page.waitForTimeout(300);
   const box = await page.locator('.room canvas').evaluate((c) => { const r = c.getBoundingClientRect(); return { x: r.x + scrollX, y: r.y + scrollY, width: r.width, height: r.height }; });
   const cdp = await page.context().newCDPSession(page);
-  const { data } = await cdp.send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: true, clip: { ...box, scale: 1 } });
+  await cdp.send('Emulation.setDefaultBackgroundColorOverride', { color: { r: 0, g: 0, b: 0, a: 0 } });
+  // CDP truncates fractional sizes. Match the rounded dimensions used by the picture and its CSS.
+  const clip = { x: Math.round(box.x), y: Math.round(box.y), width: Math.round(box.width), height: Math.round(box.height), scale: 1 };
+  const { data } = await cdp.send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: true, clip });
   writeFileSync(png, Buffer.from(data, 'base64'));
   execFileSync('cwebp', ['-q', '64', '-m', '6', '-sharp_yuv', png, '-o', webp], { stdio: 'ignore' });
   const [, , , fx, fy, fw, fh, cw, ch] = camera;

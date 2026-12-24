@@ -32,9 +32,10 @@ The book and the object are the interface. You turn pages, draw, and watch the i
 ## Capabilities and Constraints
 
 - **The graffiti book:**
-  - Closed on arrival, so the entry and the teapot are what a visitor sees first. One strong **Add stickers** button opens it. It sits beside the teapot on wide screens and below the set on phones, in the first view, next to the three tea actions. (It replaces "Open graffiti book".)
-  - The flow is Add stickers → choose an artwork → **Add to the teapot** → **On the teapot**.
-  - Opened on wide screens, it takes the reading column where the entry was, and the pot, the cup and the tea actions stay where they were, visible and working. On narrow screens it is a modal sheet over the page. One readable page, or two where the book's own width holds them. Newest marks first, the twenty originals at the back.
+  - Closed on arrival, so the entry and the teapot are what a visitor sees first. **Add stickers**, the last text action in the strip under the set, beside the three teas, opens it at every width. There is one opener in the page.
+  - The flow is Add stickers → choose an artwork → **Add to the teapot** → **On the teapot** with **See it there** beside the mark. See it there closes the reader, shows the pot and turns it the shortest way to the mark; **Back to “title”** under the entry returns to the same mark.
+  - Open, it is a reader over the whole screen at every width, holding a bound book at the screen's centre: a spread of two pages W = min(free width, 1.5 × free height, 1120px), H = W / 1.5, or one bound page where two would be cramped. One sticker to a page, numbered the same at every size ("Pages 1–2 of 20" on a laptop, "Page 1 of 20" on a phone, with the originals). Newest marks first, the twenty originals at the back. The page behind keeps its scroll position and the pot its turn.
+  - An empty book invites the first drawing. If the book can't be read, the page area says so with Try again; it is never a blank spread with only a page count.
   - Closing it loses nothing: the page, the mark being looked at, and any drawing (strokes, undo, title, ink and line) are there when it reopens.
   - Its first page is in the first HTML, closed; without scripts it is simply open.
   - Anyone can browse and draw (mouse, finger or pen; three inks, three lines; Undo, Clear, a title). The draft stays on the device until it is published.
@@ -70,7 +71,7 @@ The book and the object are the interface. You turn pages, draw, and watch the i
 
 ## Evidence on Hand
 
-- `public/models/room.glb` and its source, `design/tea-editorial/tea-room/` (the `.blend`, `room_build.py`, bakes and previews); `scripts/export-room.sh` rebuilds it.
+- `public/room/tea-room.webp` is the generated room image. The earlier Blender room, its bakes and previews are documented in `design/tea-editorial/tea-room/`.
 - `public/models/teapot.glb` and its editable source, `design/tea-editorial/painted-stoneware/blender/` (the `.blend`, the build script and clay and glaze previews); `scripts/export-teapot.sh` rebuilds the GLB.
 - There are no real members, testimonials or usage figures. The line starts empty; do not invent any.
 
@@ -80,7 +81,7 @@ Loud on the artwork, plain in the panels. The page's one statement is the dictio
 
 ## Product Principles
 
-1. The book and the object are the interface. The entry and the sculpture come first, and the book opens when asked for. The entry is loud, but it never covers the sculpture or its parts; nor does the open book on wide screens.
+1. The book and the object are the interface. The entry and the sculpture come first, and the book opens when asked for. The entry is loud, but it never covers the sculpture or its parts; the open book is its own layer over the whole screen, and closing it gives the page back exactly as it was.
 2. Nothing moves unless the visitor moves it: no idle animation. The lid opens because the visitor chose the pot; a flicked turn coasts to a stop; a page turns and ink crosses to the pot because the visitor asked.
 3. Ask for as little as possible, as late as possible: an account only at the moment of joining, publishing or placing, and then straight back to what the visitor was doing.
 4. Be honest: one shared line and one shared timer, a real archive, and a plain error when the server is away.
@@ -92,7 +93,7 @@ Loud on the artwork, plain in the panels. The page's one statement is the dictio
 - Visible focus, 44px hit areas, and a deliberately fat hit volume on the thin spout. The three tea actions sit in one stable row under the set and never move while it turns; hovering or focusing one shows a pin on its part.
 - The entry is real, selectable text in reading order; "Tea." is the page's heading, and its font has a metric-matched fallback.
 - Form errors are tied to their fields; joining, leaving and a ready timer are announced.
-- **Add stickers** is a real button. On wide screens it is a disclosure (its expanded state is announced, the focus stays on it and Tab goes on into the book); on narrow screens the book is a modal dialog that takes the focus, keeps it, and gives it back to what opened it. Escape closes whichever layer is on top: the account card over the book, then the book.
+- **Add stickers** is a real button. At every width the book is a modal dialog named "The graffiti book": it takes the focus, keeps Tab and Shift+Tab inside it, makes the page behind inert and gives the focus back to what opened it. Sign-in and a delete confirmation are layers above it. Escape closes whichever layer is on top: the confirmation, then the account card, then the book. Without scripts the book is simply open in the page's flow.
 - The book turns with labelled buttons and the arrow keys. Freehand drawing needs a pointer; browsing, choosing and placing any mark does not. Every preview is named by its title and author.
 - Reduced motion makes turns instant, removes coasting, panel and book animation, page turns and the ink's flight, turns off scroll- and wheel-to-turn, and shows the lid already open.
 - At high zoom or on very short screens the page scrolls rather than hiding controls.
