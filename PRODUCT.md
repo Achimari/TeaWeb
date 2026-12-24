@@ -8,11 +8,11 @@ web
 
 ## Users
 
-English-speaking visitors to a small, playful tea gathering. They come to leaf through a graffiti book, look at and turn an object, time a cup of tea, and take a place in the day's line under a display name. None of that needs an account; publishing a drawing or putting a mark on the teapot does. Most visits are short, on a phone or a laptop.
+English-speaking visitors to a small, playful tea gathering. They come to leaf through a graffiti book, look at and turn an object, time a cup of tea, and take a place in the day's line. Looking needs no account; taking a place in the line, publishing a drawing or putting a mark on the teapot does. Most visits are short, on a phone or a laptop.
 
 ## Product Purpose
 
-The Tea Party is one page at `/`: one dictionary entry, **Tea.**, set like the user's framed dictionary print, beside an original 3D cobalt teapot and its cup on a plain off-white page. The object can be touched and turned. **Add stickers** opens the graffiti book. The book holds every mark, starting with the twenty originals; the teapot starts bare and wears the marks people put on it. Three parts of the object do three more things:
+The Tea Party is one page at `/`: one dictionary entry, **Tea.**, set like the user's framed dictionary print, on a plain off-white page torn open onto a sunlit tea room, where an original 3D cobalt teapot and its cup stand on the table. The object can be touched and turned. **Add stickers** opens the graffiti book. The book holds every mark, starting with the twenty originals; the teapot starts bare and wears the marks people put on it. Three parts of the object do three more things:
 - the spout shows the one tea timer everyone shares (an admin starts it)
 - the pot lets you join today's shared line (its lid lifts open as you do)
 - the cup shows **Last five**: the most recent people who joined the line while the last finished timer ran
@@ -21,7 +21,7 @@ Success means a visitor remembers the teapot, sees their own drawing land on it,
 
 ## Positioning
 
-The book and the object are the interface. You turn pages, draw, and watch the ink cross onto the glaze; you turn the teapot by scrolling, dragging or with the arrow keys, and choose its parts, rather than navigating an app. Joining the line asks for a name and nothing else.
+The book and the object are the interface. You turn pages, draw, and watch the ink cross onto the glaze; you turn the teapot by scrolling, dragging or with the arrow keys, and choose its parts, rather than navigating an app. Joining the line asks for an account, once, and then one confirming press.
 
 ## Operating Context
 
@@ -45,12 +45,12 @@ The book and the object are the interface. You turn pages, draw, and watch the i
   - Only an admin can take a mark off the pot (it stays in the book and its place is free again), hide it from the book, or put it back in the book. Hiding also takes it off the pot. These are reversible.
   - An admin can also **delete a sticker** permanently, originals included, after a confirmation that names it: it leaves the book, the ink endpoint and the pot for everyone, at once and after a reload. Deletion survives re-delivering the originals and a late publish retry can't bring the drawing back. If the first HTML can't read the book, the page says it can't be reached instead of showing a catalogue it can't vouch for.
 - **Members:** a username, a display name and a password; no email, so a lost password cannot be recovered. The first admin claims a one-time key set by whoever runs the site.
-- **Anonymous identity:** the line uses a random token in an HttpOnly cookie, stored server-side only as a hash. It is separate from any account: signing in or out never changes a place in line.
+- **Places belong to accounts:** a place in the line is held by the member's account, not the browser, so it follows them to every device and two accounts sharing a browser stay independent. Places taken anonymously before December 2026 stay readable on the roster and are never handed to whoever signs in.
 - **Display names:** 2–24 characters, validated in the API and in the database.
 - **The line:**
-  - One place per guest per business day, first come first served. Duplicate submits keep a single place.
-  - Anyone can see who is already in today's line before joining; joining still asks only for a name.
-  - A guest can remove only their own place.
+  - One place per member per business day, first come first served, enforced by the database. Duplicate submits and a second device keep a single place.
+  - Anyone can see who is already in today's line and Last five. A guest sees **Sign in to join**; signing in or creating an account brings them back to the line, where **Join as {name}** takes the place with the account's display name.
+  - Only the place's owner can leave it. Public responses never carry account ids or keys.
   - A daily capacity limit and per-address rate limits bound abuse.
 - **The business day:** the calendar date in Europe/Riga (configurable), daylight-saving time included; timestamps are stored in UTC.
 - **Daily archive:**
@@ -66,11 +66,12 @@ The book and the object are the interface. You turn pages, draw, and watch the i
 - Name: The Tea Party.
 - Composition: the user's framed **Tea.** dictionary print is the current typographic brief (December 2026): a quiet serif headword, "[tee]" upright with "noun." in true bold italic, one fine dark rule, an upright serif definition, on a plain neutral page. One dictionary entry, set in Source Serif 4, faces one sculptural object. `design/tea-editorial/ART-DIRECTION.md` keeps the pottery and the spread's placement; its ruled paper and angular type are retired.
 - The words are fixed: **Tea.** / [tee] ***noun.*** / a hot beverage made by infusing the dried crushed leaves of the tea plant in boiling water. / the ultimate comfort drink.
-- The teapot and cup are original: generated by `scripts/build-teapot.mjs` after `design/tea-editorial/ceramic-model-sheet.png`, not a stock model.
+- The teapot and cup are original: modelled in Blender from a script (`design/tea-editorial/painted-stoneware/blender/teapot_build.py`) after `design/tea-editorial/ceramic-model-sheet.png` and the blue collage, with no stock models, scans or downloaded assets.
 
 ## Evidence on Hand
 
-- `public/models/teapot.glb` and its editable source `scripts/build-teapot.mjs`.
+- `public/models/room.glb` and its source, `design/tea-editorial/tea-room/` (the `.blend`, `room_build.py`, bakes and previews); `scripts/export-room.sh` rebuilds it.
+- `public/models/teapot.glb` and its editable source, `design/tea-editorial/painted-stoneware/blender/` (the `.blend`, the build script and clay and glaze previews); `scripts/export-teapot.sh` rebuilds the GLB.
 - There are no real members, testimonials or usage figures. The line starts empty; do not invent any.
 
 ## Voice
@@ -81,7 +82,7 @@ Loud on the artwork, plain in the panels. The page's one statement is the dictio
 
 1. The book and the object are the interface. The entry and the sculpture come first, and the book opens when asked for. The entry is loud, but it never covers the sculpture or its parts; nor does the open book on wide screens.
 2. Nothing moves unless the visitor moves it: no idle animation. The lid opens because the visitor chose the pot; a flicked turn coasts to a stop; a page turns and ink crosses to the pot because the visitor asked.
-3. Ask for as little as possible, as late as possible: a name for the line, an account only at the moment of publishing or placing.
+3. Ask for as little as possible, as late as possible: an account only at the moment of joining, publishing or placing, and then straight back to what the visitor was doing.
 4. Be honest: one shared line and one shared timer, a real archive, and a plain error when the server is away.
 5. Fit the screen through layout, not clipping: the camera has one steady frame that contains a full turn, so the set does not pulse or crop as it moves. Accessibility wins when they conflict.
 

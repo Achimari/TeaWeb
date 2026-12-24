@@ -5,9 +5,9 @@
 import { sameOrigin } from '@/lib/request-security';
 import { logFailure } from '@/lib/server/diagnose';
 import { timerStartSchema, timerStopSchema } from '@/lib/validation';
-import { allowWrite, configured, currentMember, readJson, refused, currentGuest, json, teaState, tooMany, unavailable } from '@/lib/server/api';
+import { allowWrite, configured, currentMember, readJson, refused, ownerKey, json, teaState, tooMany, unavailable } from '@/lib/server/api';
 import { store } from '@/lib/server/db';
-import { TimerForbiddenError } from '@/lib/server/store';
+import { TimerForbiddenError, memberKey } from '@/lib/server/store';
 
 export const dynamic = 'force-dynamic';
 
@@ -21,7 +21,7 @@ export async function POST(request: Request) {
     const member = await currentMember(request.headers);
     if (!member) return json({ error: 'Only an admin can start the timer.', code: 'signed-out' }, 401);
     const { started } = await store().startTimer(member.id, start.data.label, start.data.durationMs);
-    return json({ started, ...(await teaState(await currentGuest())) });
+    return json({ started, ...(await teaState(memberKey(member.id))) });
   } catch (error) {
     if (error instanceof TimerForbiddenError) return json({ error: error.message, code: 'forbidden' }, 403);
     logFailure('timer start', error); return unavailable();
@@ -36,6 +36,6 @@ export async function DELETE(request: Request) {
   try {
     if (!(await allowWrite('timer'))) return tooMany();
     const { stopped } = await store().stopTimer(stop.data.version);
-    return json({ stopped, ...(await teaState(await currentGuest())) });
+    return json({ stopped, ...(await teaState(await ownerKey(request.headers))) });
   } catch (error) { logFailure('timer stop', error); return unavailable(); }
 }

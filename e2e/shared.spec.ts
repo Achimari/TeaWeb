@@ -1,6 +1,6 @@
-// The shared line and the shared timer, seen from two isolated browsers (two guests with separate cookies).
+// The shared line and the shared timer, seen from two isolated browsers (two members, signed in on separate devices).
 import { expect, type Browser, type Page } from '@playwright/test';
-import { becomeAdmin, test } from './fixtures';
+import { becomeAdmin, register, test } from './fixtures';
 
 const RUN = String(Date.now() % 100000);
 async function device(browser: Browser) {
@@ -19,9 +19,9 @@ const api = (page: Page, method: string, path: string, body?: unknown) => page.e
 test('two devices share one ordered line, and nobody holds two places', async ({ browser }) => {
   const a = await device(browser), b = await device(browser);
   for (const [d, name] of [[a, `Ada ${RUN}`], [b, `Ben ${RUN}`]] as const) {
+    await register(d.page, undefined, name);
     await d.page.getByRole('button', { name: /^join the line/i }).first().click();
-    await d.page.locator('#display-name').fill(name);
-    await d.page.getByRole('dialog').getByRole('button', { name: /^join the line$/i }).click();
+    await d.page.getByRole('dialog').getByRole('button', { name: `Join as ${name}` }).click();
     await expect(d.page.locator('.roster li.mine')).toContainText(name);
   }
   const [sa, sb] = [await state(a.page), await state(b.page)];
@@ -30,8 +30,9 @@ test('two devices share one ordered line, and nobody holds two places', async ({
   expect(names(sa)).toEqual(names(sb));
   expect(names(sa).indexOf(`Ada ${RUN}`)).toBeLessThan(names(sa).indexOf(`Ben ${RUN}`));
   expect(sb.line.me).toBe(sa.line.me! + 1);
-  // A second join from the same guest (another tab, a retry, a new name) keeps the one place.
+  // A second join from the same member (another tab, a retry, a name in the body) keeps the one place and its name.
   const again = await api(a.page, 'POST', '/api/queue', { name: `Ada again ${RUN}` });
+  expect(again.body.line.entries.map((e: { name: string }) => e.name)).not.toContain(`Ada again ${RUN}`);
   expect(again.body.line.total).toBe(sa.line.total);
   expect(again.body.line.me).toBe(sa.line.me);
   expect(JSON.stringify(again.body)).not.toMatch(/[0-9a-f]{64}/); // no guest key or hash in any response

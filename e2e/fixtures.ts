@@ -43,9 +43,9 @@ export const api = (page: Page, method: string, path: string, body?: unknown) =>
   const r = await fetch(path, { method, headers: { 'Content-Type': 'application/json' }, body: body === undefined ? undefined : typeof body === 'string' ? body : JSON.stringify(body) });
   return { status: r.status, body: await r.json() };
 }, { method, path, body });
-export async function register(page: Page, username = newName()) {
+export async function register(page: Page, username = newName(), name = 'Mia') {
   const status = (await page.locator('.stage').getAttribute('data-status'))!;
-  expect((await api(page, 'POST', '/api/account/register', { username, name: 'Mia', password: PASSWORD })).status).toBe(200);
+  expect((await api(page, 'POST', '/api/account/register', { username, name, password: PASSWORD })).status).toBe(200);
   await ready(page, status);
   return username;
 }

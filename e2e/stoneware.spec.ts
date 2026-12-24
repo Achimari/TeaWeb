@@ -14,13 +14,18 @@ function plan(W: number, H: number, inset = { left: 0, right: 0 }) {
   const layout: Layout = H < 560 && W > H && C0 >= 576 ? 'short' : C0 >= 960 && H >= 560 ? 'wide' : C0 >= 680 ? 'tablet' : 'phone';
   const N = { short: 6, wide: 12, tablet: 8, phone: 4 }[layout], t = (C - (N - 1) * g) / N;
   const x = (i: number) => L + (i - 1) * (t + g), span = (j: number) => j * t + (j - 1) * g;
-  const [entry, scene] = { short: [[1, 2], [3, 4]], wide: [[1, 5], [6, 7]], tablet: [[2, 6], [2, 6]], phone: [[1, 4], [1, 4]] }[layout];
-  return { layout, L, C, g, k, entry: { x: x(entry[0]), width: span(entry[1]) }, scene: { x: x(scene[0]), width: span(scene[1]) } };
+  // From 1280×760 the wide spread gives the set eight tracks and the entry four.
+  const large = layout === 'wide' && W >= 1280 && H >= 760;
+  const [entry, scene] = large ? [[1, 4], [5, 8]] : { short: [[1, 2], [3, 4]], wide: [[1, 5], [6, 7]], tablet: [[2, 6], [2, 6]], phone: [[1, 4], [1, 4]] }[layout];
+  return { layout, large, L, C, g, k, entry: { x: x(entry[0]), width: span(entry[1]) }, scene: { x: x(scene[0]), width: span(scene[1]) } };
 }
+// How far past the frame the set may reach where only the room is behind it (globals.css: --lift, --reach-*).
+const reachOf = (page: Page) => page.locator('.turntable').evaluate((n) => { const css = getComputedStyle(n), px = (v: string) => parseFloat(css.getPropertyValue(v)) || 0; return { top: px('--lift'), left: px('--reach-left'), right: px('--reach-right') }; });
 const measure = (page: Page) => page.evaluate(() => {
   const box = (s: string) => { const r = document.querySelector(s)!.getBoundingClientRect(); return { left: r.left, top: r.top + scrollY, width: r.width, height: r.height, bottom: r.bottom + scrollY, right: r.right }; };
   const stage = document.querySelector<HTMLElement>('.stage')!, set = (stage.dataset.set ?? '').split(' ').map(Number);
-  return { masthead: box('.masthead'), entry: box('.entry'), text: box('.definition'), canvas: box('.scene'), actions: box('.actions'), add: box('.stickers-open'), set, gap: Number(stage.dataset.cupGap),
+  return { masthead: box('.masthead'), entry: box('.entry'), text: box('.definition'), canvas: box('.turntable'), actions: box('.actions'), add: box('.stickers-open'), set, gap: Number(stage.dataset.cupGap), band: parseFloat(getComputedStyle(stage).paddingTop), // the room's band over a stacked frame
+   
     first: document.querySelector('.actions button')!.textContent, sideways: document.documentElement.scrollWidth - innerWidth, tall: document.documentElement.scrollHeight - innerHeight };
 });
 async function load(page: Page, width: number, height: number) {
@@ -39,8 +44,9 @@ for (const [width, height] of [[320, 568], [390, 844], [430, 932], [667, 375], [
     near(found.canvas.left, p.scene.x, 'scene x'); near(found.canvas.width, p.scene.width, 'scene width');
     near(found.actions.left, p.scene.x, 'actions x'); near(found.actions.width, p.scene.width, 'actions width');
     expect(found.first).toContain('Add stickers'); // the primary action leads the group
-    const Sw = p.scene.width, S = {
-      wide: clamp(260, Math.min(0.61 * Sw, 0.62 * height), 520), tablet: clamp(176, Math.min(0.66 * Sw, 0.45 * height), 430), phone: clamp(176, Math.min(0.66 * Sw, 0.45 * height), 430),
+    // Stacked frames grow with a tall screen (0.4px of height per px over 620), up to 0.8 of their width.
+    const Sw = p.scene.width, stacked = clamp(176, Math.min(0.8 * Sw, Math.max(0.66 * Sw, 0.66 * Sw + 0.4 * (height - 620)), 0.45 * height), 460), S = {
+      wide: p.large ? clamp(260, Math.min(0.64 * Sw, 0.64 * height), 560) : clamp(260, Math.min(0.64 * Sw, 0.62 * height), 520), tablet: stacked, phone: stacked,
       short: clamp(154, Math.min(0.61 * Sw, height - B - p.k - 16 - 12 - A), 260),
     }[p.layout];
     near(found.canvas.height, S, `${p.layout} frame height`, 2);
@@ -50,15 +56,17 @@ for (const [width, height] of [[320, 568], [390, 844], [430, 932], [667, 375], [
       near(found.canvas.top, sceneTop, 'scene top', 2); near(found.entry.top, sceneTop, 'entry starts level with the frame', 2);
       expect(found.tall, 'the first view holds it all').toBeLessThanOrEqual(0);
     } else {
-      near(found.entry.top, B + p.k, 'entry top'); near(found.canvas.top, found.entry.bottom + p.k, 'scene follows the entry');
+      near(found.entry.top, B + p.k, 'entry top'); near(found.canvas.top, found.entry.bottom + p.k + found.band, 'scene follows the entry, past the room’s band');
+      expect(found.band, 'a band of the room shows over the frame').toBeGreaterThanOrEqual(height <= 640 ? 24 : 52);
     }
-    // The set inside its padded frame, set down just above the actions.
-    const P = clamp(12, 0.032 * Sw, 24), [l, t, r, b] = found.set;
-    expect(l).toBeGreaterThanOrEqual(P - 3); expect(t).toBeGreaterThanOrEqual(P - 3); expect(r).toBeLessThanOrEqual(found.canvas.width - P + 3); expect(b).toBeLessThanOrEqual(found.canvas.height - P + 3);
+    // The set inside its padded frame, or past it only where the room is behind it, set down just above the actions.
+    const P = clamp(12, 0.032 * Sw, 24), [l, t, r, b] = found.set, reach = await reachOf(page);
+    expect(l).toBeGreaterThanOrEqual(P - reach.left - 3); expect(t).toBeGreaterThanOrEqual(P - reach.top - 3); expect(r).toBeLessThanOrEqual(found.canvas.width - P + reach.right + 3); expect(b).toBeLessThanOrEqual(found.canvas.height - P + 3);
     const below = found.actions.top - (found.canvas.top + b);
-    // With the cup set back beside the pot, the lowest point of the full sweep is the handle's foot swinging toward
-    // the viewer, a little below the resting cup's foot: up to about a tenth of the frame stays as floor under the set.
-    expect(below, 'lowest ceramic to the actions').toBeGreaterThanOrEqual(16); expect(below).toBeLessThanOrEqual(56);
+    // With the cup set back behind the pot's shoulder, the lowest point of the full sweep is the handle's foot swinging
+    // toward the viewer, well below the resting set: up to a quarter of the frame stays as tabletop under it (90px of
+    // 554 at 1440×900, 81 of 347 at 1440×560; 56px in the shortest frames). The full turn's own clearance is checked below.
+    expect(below, 'lowest ceramic to the actions').toBeGreaterThanOrEqual(16); expect(below).toBeLessThanOrEqual(Math.max(56, 0.25 * found.canvas.height));
     // The floor between the pot and the cup scales with the frame: 4% of its height, 7px in the smallest 154px frame.
     expect(found.gap, 'a little floor between the pot and the cup').toBeGreaterThanOrEqual(Math.round(0.04 * found.canvas.height));
     expect(found.sideways).toBe(0);
@@ -76,14 +84,16 @@ test('with a nonzero safe-area inset the tracks move in and nothing crosses it',
 });
 
 // One steady camera holds the whole turn, the lid seated and open, at both ends of the frame's shape: the set never
-// leaves its padded frame and the camera never moves with the yaw.
+// leaves its padded frame (past it only where the room is behind it, never onto the masthead or the actions) and the
+// camera never moves with the yaw.
 for (const [width, height] of [[1440, 900], [1440, 500], [320, 568]] as const)
   for (const lid of [false, true])
     test(`at ${width}×${height} a full turn${lid ? ' with the lid open' : ''} stays inside the frame`, async ({ browser }) => {
       const context = await browser.newContext({ viewport: { width, height }, reducedMotion: 'reduce' }), page = await context.newPage(); // turns land at once
       const found = await load(page, width, height);
       if (lid) { await page.getByRole('button', { name: /^join the line/i }).click(); await expect(page.getByRole('dialog', { name: 'Join the line' })).toBeVisible(); }
-      const box = await page.locator('.scene').boundingBox(), P = clamp(12, 0.032 * box!.width, 24);
+      const box = await page.locator('.turntable').boundingBox(), P = clamp(12, 0.032 * box!.width, 24), reach = await reachOf(page);
+      const masthead = (await page.locator('.masthead').boundingBox())!, actions = (await page.locator('.actions').boundingBox())!;
       await page.locator('.turntable').focus();
       let yaw = await page.locator('.stage').getAttribute('data-yaw');
       for (let i = 0; i < 24; i++) {
@@ -91,8 +101,10 @@ for (const [width, height] of [[1440, 900], [1440, 500], [320, 568]] as const)
         await expect(page.locator('.stage')).not.toHaveAttribute('data-yaw', yaw!); yaw = await page.locator('.stage').getAttribute('data-yaw');
         await expect(page.locator('.stage[data-moving]')).toHaveCount(0);
         const [l, t, r, b] = (await page.locator('.stage').getAttribute('data-set'))!.split(' ').map(Number);
-        expect(l, `${i * 15 + 15}°`).toBeGreaterThanOrEqual(P - 3); expect(t).toBeGreaterThanOrEqual(P - 3);
-        expect(r).toBeLessThanOrEqual(box!.width - P + 3); expect(b).toBeLessThanOrEqual(box!.height - P + 3);
+        expect(l, `${i * 15 + 15}°`).toBeGreaterThanOrEqual(P - reach.left - 3); expect(t).toBeGreaterThanOrEqual(P - reach.top - 3);
+        expect(r).toBeLessThanOrEqual(box!.width - P + reach.right + 3); expect(b).toBeLessThanOrEqual(box!.height - P + 3);
+        expect(box!.y + b, 'clear of the actions').toBeLessThan(actions.y); // the room carries the set; the controls never sit on it
+        if (box!.x + l < masthead.x + masthead.width && box!.x + r > masthead.x) expect(box!.y + t, 'clear of the masthead').toBeGreaterThan(masthead.y + masthead.height);
       }
       expect(found.sideways).toBe(0);
       await context.close();
@@ -118,14 +130,15 @@ test('at rest the spout, the lid and the cup are all in view', async ({ page }) 
   await page.mouse.move(5, 5); await expect(page.locator('.hotspot-pin').first()).toHaveCSS('opacity', '0');
 });
 
-// Without WebGL the same frame holds the still, its note under it in flow, and the same actions under that.
+// Without WebGL the still of the room fills the frame (and the room around it), its note under the frame in flow, and
+// the same actions under that.
 test('without WebGL the still fills the same frame and the actions are under it', async ({ browser }) => {
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 } }), page = await context.newPage();
   await page.addInitScript(() => { const real = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, kind: string, ...rest: unknown[]) { return kind.startsWith('webgl') ? null : (real as (...a: unknown[]) => unknown).call(this, kind, ...rest); } as typeof real; });
   await page.goto('/'); await page.waitForSelector('.stage[data-status="failed"]');
   const at = await page.evaluate(() => { const r = (s: string) => document.querySelector(s)!.getBoundingClientRect(); return { still: r('.still'), frame: r('.turntable'), note: r('.stage-note'), actions: r('.actions') }; });
-  expect(at.still.left).toBeGreaterThanOrEqual(at.frame.left); expect(at.still.right).toBeLessThanOrEqual(at.frame.right + 0.5);
-  expect(at.still.bottom).toBeLessThanOrEqual(at.frame.bottom + 0.5);
+  expect(at.still.left).toBeLessThanOrEqual(at.frame.left + 0.5); expect(at.still.right).toBeGreaterThanOrEqual(at.frame.right - 0.5);
+  expect(at.still.top).toBeLessThanOrEqual(at.frame.top + 0.5); expect(at.still.bottom).toBeGreaterThanOrEqual(at.frame.bottom - 0.5);
   near(at.note.top, at.frame.bottom + 12, 'the note under the frame'); near(at.actions.top, at.note.bottom + 12, 'the actions under the note');
   await context.close();
 });
@@ -160,16 +173,17 @@ test('with WebGL 1 only the still and the buttons stay, and the model is never f
   for (const name of [/^tea timer/i, /^join the line/i, /^last five/i, 'Add stickers']) await expect(page.getByRole('button', { name })).toBeVisible();
 });
 
-// Without WebGL the note has a place of its own between the still and the actions: it never crosses the cup.
+// Without WebGL the note has a place of its own between the frame (where the still's set is) and the actions: it
+// never crosses the cup.
 for (const [width, height, text] of [[390, 844, '100%'], [320, 568, '200%'], [667, 375, '100%'], [1440, 900, '100%']] as const)
   test(`at ${width}×${height} with text at ${text} the no-WebGL note sits in its own space`, async ({ browser }) => {
     const context = await browser.newContext({ viewport: { width, height } }), page = await context.newPage();
     await page.addInitScript(() => { const real = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, kind: string, ...rest: unknown[]) { return kind.startsWith('webgl') ? null : (real as (...a: unknown[]) => unknown).call(this, kind, ...rest); } as typeof real; });
     await page.goto('/'); if (text !== '100%') await page.addStyleTag({ content: `html { font-size: ${text} }` });
     await page.waitForSelector('.stage[data-status="failed"]'); await page.locator('.still').evaluate((img: HTMLImageElement) => img.decode());
-    const at = await page.evaluate(() => { const r = (s: string) => document.querySelector(s)!.getBoundingClientRect(); return { still: r('.still'), note: r('.stage-note'), actions: r('.actions') }; });
+    const at = await page.evaluate(() => { const r = (s: string) => document.querySelector(s)!.getBoundingClientRect(); return { frame: r('.turntable'), note: r('.stage-note'), actions: r('.actions') }; });
     expect(at.note.height).toBeGreaterThan(0);
-    expect(at.note.top, 'the note starts below the still').toBeGreaterThanOrEqual(at.still.bottom - 0.5);
+    expect(at.note.top, 'the note starts below the frame').toBeGreaterThanOrEqual(at.frame.bottom - 0.5);
     expect(at.actions.top, 'and ends above the actions').toBeGreaterThanOrEqual(at.note.bottom - 0.5);
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0);
     await page.screenshot({ path: test.info().outputPath('fallback.png') });

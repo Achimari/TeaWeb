@@ -37,17 +37,20 @@ export default function Book({ graffiti, pot, announce, askToSignIn, inert, flat
   const { book, ink, faint, error, more, need, loadMore } = graffiti, { viewer, accounts } = book;
   // Closed, it rests (inert) once scripts run; the first HTML leaves it usable for a page that has none.
   const hydrated = useSyncExternalStore(noop, () => true, () => false);
-  // Pages by the book's own width, not the window's: the side panel and the sheet are both narrower than the screen.
+  // Pages by the book's own width, not the window's: the side panel and the sheet are both narrower than the screen. A
+  // tablet's sheet holds two; a phone's, and the side book beside the room, one bound page.
   const [twoPages, setTwoPages] = useState(false), single = !twoPages;
   useEffect(() => {
     const node = root.current; if (!node) return;
-    const observer = new ResizeObserver(() => setTwoPages(!modal && node.clientWidth >= TWO_PAGES * parseFloat(getComputedStyle(document.documentElement).fontSize)));
+    const observer = new ResizeObserver(() => setTwoPages(node.clientWidth >= TWO_PAGES * parseFloat(getComputedStyle(document.documentElement).fontSize)));
     observer.observe(node); return () => observer.disconnect();
-  }, [modal, root]);
+  }, [root]);
   const perView = single ? PER_PAGE : PER_PAGE * 2;
   const [drawing, setDrawing] = useState(false), [draft, setDraft] = useState<Draft>(EMPTY_DRAFT);
   const [busy, setBusy] = useState<string | null>(null), [problem, setProblem] = useState<{ id: string; message: string } | null>(null);
   const [unseen, setUnseen] = useState<string | null>(null); // just placed while the pot was off screen
+  // Between the pages and the drawing sheet the book starts at its top, so the sheet is never half under the head.
+  useLayoutEffect(() => { root.current?.scrollTo({ top: 0 }); }, [drawing, root]);
   const [published, setPublished] = useState<string | null>(null); // just published: the next step is the teapot
   const spread = useRef<HTMLDivElement>(null);
 

@@ -55,6 +55,8 @@ These steps are not in the repository because they change the droplet itself.
 
    `prisma migrate deploy` (Prisma 7.10.0) applies only pending migrations, never resets data, and records what it applied in `_prisma_migrations`.
 
+   `20261223120000_member_line` (December 2026) makes the line account-only. It adds a nullable `queue_entries.member_id` (foreign key to `users`, cascading), a unique `(member_id, business_date)` and a check that a member's `guest_key` is `sha256('member:' + member_id)`. It changes no existing row: places taken anonymously before it keep `member_id` null and stay on the roster and in Last five, and the previous release still runs against it.
+
 4. **Caddy.** The existing `reverse_proxy` to the app is enough. Two behaviours this app relies on are Caddy's defaults: it passes the `Host` header through (used for the same-origin check on writes), and it sets `X-Forwarded-For` to the real client address, ignoring any value the client sent (used for rate limits). Server-Sent Events at `/api/events` stream through `reverse_proxy` as they are; do not add response buffering in front of it.
 
 5. **Remove the old build-time variables.** The repository variables `TEA_MODE` and `BUSINESS_TIMEZONE` that the old workflow read are no longer used and can be deleted from the GitHub repository settings.
@@ -142,7 +144,7 @@ If a Supabase project did hold the live line:
    SUPABASE_DB_URL="..." DATABASE_URL="..." node scripts/import-from-supabase.mjs --apply
    ```
 
-   The copy runs in one transaction and skips rows that are already there, so re-running is harmless. Guest keys are copied unchanged: they are hashes of the same `tea_guest` cookie, so returning guests on the same domain keep their place.
+   The copy runs in one transaction and skips rows that are already there, so re-running is harmless. Guest keys are copied unchanged: they are hashes of the old `tea_guest` cookie, so those places stay readable as anonymous ones (new places need an account).
 4. Supabase is left exactly as it was. Delete that project yourself only once you are satisfied; nothing here deletes it.
 
 ## After deploying
@@ -151,7 +153,7 @@ Open the site over HTTPS and check, ideally in two browsers (or one normal and o
 
 1. The teapot and cup render; turning works.
 2. `/api/state` returns JSON with a `line` and a `timer`, not a 503.
-3. Join from both browsers with different names: both show the same ordered line and total.
+3. In one browser, as a guest, open the line: it shows the roster and **Sign in to join**. Sign in (or create an account) in each browser with different accounts and press **Join as …**: both show the same ordered line and total. Sign the same account in on a second device: it shows the same place, not a new one.
 4. As the admin, start the timer in one: the other (a guest) shows the same countdown within a moment and "Only an admin can start the timer." in its timer panel. Stop it in the other: the first clears.
 5. Open the cup: Last five, the people who joined while the last finished timer ran (or "No timer has finished yet").
 6. The book opens on its first two pages. Create an account, publish a drawing and add it to the teapot: the other browser shows it within a moment, and both still show it after a reload.

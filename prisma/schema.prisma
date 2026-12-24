@@ -12,15 +12,20 @@ datasource db {
   provider = "postgresql"
 }
 
-/// One place per guest per business day. guestKey is the SHA-256 of the guest's cookie token, never the token.
+/// One place per person per business day. A member's place has memberId, and guestKey is then sha256('member:' + id)
+/// (a CHECK in the migration ties the two). A place from before joining needed an account has no memberId, and its
+/// guestKey is the SHA-256 of that guest's cookie token, never the token.
 model QueueEntry {
   id           BigInt   @id @default(autoincrement())
   guestKey     String   @map("guest_key") @db.Char(64)
+  memberId     String?  @map("member_id") @db.VarChar(36)
+  member       User?    @relation(fields: [memberId], references: [id], onDelete: Cascade)
   displayName  String   @map("display_name") @db.VarChar(24)
   businessDate DateTime @map("business_date") @db.Date
   joinedAt     DateTime @default(now()) @map("joined_at") @db.Timestamptz(3)
 
   @@unique([guestKey, businessDate])
+  @@unique([memberId, businessDate])
   @@index([businessDate, joinedAt, id])
   @@map("queue_entries")
 }
@@ -111,6 +116,7 @@ model User {
   artworks      Artwork[]
   placements    Placement[]
   claims        AdminClaim[]
+  places        QueueEntry[]
 
   @@map("users")
 }

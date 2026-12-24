@@ -67,3 +67,44 @@ test('every slot lies on the bare glaze, clear of the spout’s root, the handle
     assert.ok(worst < 0.025, `${id} leaves the bare glaze by ${worst.toFixed(3)}`);
   }
 });
+
+// The cup stands still while the pot turns under it: whatever of the pot comes round at the cup's height (spout, handle,
+// belly) must stay clear of its wall, at both places the page sets it (the GLB's own, for wide frames, and CUP_TALL).
+test('the cup clears the turning pot at both of its places', async () => {
+  const { CUP_TALL, CUP_WIDE } = await import('../src/lib/framing.ts');
+  await MeshoptDecoder.ready;
+  const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.decoder': MeshoptDecoder });
+  const document = await io.read('public/models/teapot.glb');
+  const nodes = document.getRoot().listNodes(), cup = nodes.find((n) => n.getName() === 'Cup')!, teapot = nodes.find((n) => n.getName() === 'Teapot')!;
+  let rim = 0, wall = 0, reach = 0;
+  const [cx, , cz] = cup.getTranslation();
+  const world = (m: number[], [x, y, z]: number[]) => [m[0] * x + m[4] * y + m[8] * z + m[12], m[1] * x + m[5] * y + m[9] * z + m[13], m[2] * x + m[6] * y + m[10] * z + m[14]];
+  for (const node of nodes.filter((n) => n.getMesh() && n.getName().startsWith('Cup'))) {
+    const position = node.getMesh()!.listPrimitives()[0].getAttribute('POSITION')!, m = node.getWorldMatrix() as number[];
+    for (let i = 0; i < position.getCount(); i++) { const [x, y, z] = world(m, position.getElement(i, [0, 0, 0])); rim = Math.max(rim, y); wall = Math.max(wall, Math.hypot(x - cx, z - cz)); }
+  }
+  const inPot = (n: typeof teapot) => { for (let p: typeof teapot | null = n; p; p = p.getParentNode()) if (p === teapot) return true; return false; };
+  for (const node of nodes.filter((n) => n.getMesh() && !n.getName().startsWith('Hit') && inPot(n))) {
+    const position = node.getMesh()!.listPrimitives()[0].getAttribute('POSITION')!, m = node.getWorldMatrix() as number[];
+    for (let i = 0; i < position.getCount(); i++) { const [x, y, z] = world(m, position.getElement(i, [0, 0, 0])); if (y < rim + 0.02) reach = Math.max(reach, Math.hypot(x, z)); }
+  }
+  for (const [x, , z] of [cup.getTranslation(), CUP_TALL, CUP_WIDE]) assert.ok(Math.hypot(x, z) - wall - reach >= 0.05, `the cup at (${x}, ${z}) is ${(Math.hypot(x, z) - wall - reach).toFixed(3)} from the pot's sweep`);
+});
+
+// The lid tips back over the handle as it opens: nothing of the body may rise above HANDLE_REACH.top over the rim
+// inside HANDLE_REACH.radius of the axis (the old generator refused to build; the Blender export is checked here).
+test('the handle stays out of the lid’s path', async () => {
+  const { HANDLE_REACH } = await import('../src/lib/lid.ts');
+  const { RIM_Y } = await import('../src/lib/body-profile.mjs');
+  await MeshoptDecoder.ready;
+  const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.decoder': MeshoptDecoder });
+  const nodes = (await io.read('public/models/teapot.glb')).getRoot().listNodes(), body = nodes.find((n) => n.getName() === 'BodyGlaze')!;
+  const position = body.getMesh()!.listPrimitives()[0].getAttribute('POSITION')!, m = body.getMatrix(); // meshopt scales the node
+  let worst = -Infinity;
+  for (let i = 0; i < position.getCount(); i++) {
+    const [x, y, z] = position.getElement(i, [0, 0, 0]);
+    const wx = m[0] * x + m[4] * y + m[8] * z + m[12], wy = m[1] * x + m[5] * y + m[9] * z + m[13], wz = m[2] * x + m[6] * y + m[10] * z + m[14];
+    if (Math.hypot(wx, wz) < HANDLE_REACH.radius) worst = Math.max(worst, wy - RIM_Y);
+  }
+  assert.ok(worst <= HANDLE_REACH.top, `the body rises ${worst.toFixed(3)} over the rim inside the lid's path`);
+});

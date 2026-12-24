@@ -4,7 +4,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, LoaderCircle, Play, RotateCw } from 'lucide-react';
 import { PRESETS, durationMs, formatClock } from '@/lib/timer';
-import { FIELD, displayNameSchema } from '@/lib/validation';
 import { rowsThatFit, windowStart } from '@/lib/line';
 import type { LastFive } from '@/lib/tea';
 import type { Tea } from './useTeaState';
@@ -120,8 +119,10 @@ export function TimerPanel({ tea, admin }: { tea: Tea; admin: boolean }) {
 }
 
 // ---- Join the line ----------------------------------------------------------------------------------
-export function LinePanel({ tea, announce }: { tea: Tea; announce: (message: string) => void }) {
-  const [name, setName] = useState('');
+// Anyone can see the line; taking a place needs an account, and the place is held under it, by its own display name.
+// member: who is signed in here (null: a guest). signIn opens the account card and comes back here afterwards.
+type LineProps = { tea: Tea; announce: (message: string) => void; member: { name: string } | null; accounts: boolean; signIn: (from: HTMLElement) => void };
+export function LinePanel({ tea, announce, member, accounts, signIn }: LineProps) {
   const [problem, setProblem] = useState('');
   const [busy, setBusy] = useState(false);
   const [rows, setRows] = useState(5), [from, setFrom] = useState<number | null>(null);
@@ -133,20 +134,17 @@ export function LinePanel({ tea, announce }: { tea: Tea; announce: (message: str
     observer.observe(node); return () => observer.disconnect();
   }, [line?.me]);
 
-  // Once the line has loaded, focus follows into the form or the leave button, if focus is still in the panel.
-  const ready = Boolean(line), inLine = Boolean(line?.me);
+  // Once the line has loaded, focus follows to its one action (sign in, join or leave), if focus is still in the panel.
+  const ready = Boolean(line), inLine = Boolean(line?.me), signedIn = Boolean(member);
   useEffect(() => {
-    const target = document.querySelector<HTMLElement>(inLine ? '.panel-line [data-autofocus]' : '#display-name');
+    const target = document.querySelector<HTMLElement>('.panel-body [data-autofocus]');
     if (ready && target && target.closest('.panel')?.contains(document.activeElement)) target.focus();
-  }, [ready, inLine]);
+  }, [ready, inLine, signedIn]);
 
-  async function submit(event: React.FormEvent) {
-    event.preventDefault();
+  async function joinLine() {
     if (busy || error) return; // a second click while the first is in flight does nothing; nobody joins while offline
-    const parsed = displayNameSchema.safeParse(name);
-    if (!parsed.success) { setProblem(parsed.error.issues[0]?.message ?? 'Enter a display name.'); return; }
     setBusy(true); setProblem('');
-    try { const next = await tea.join(parsed.data); setFrom(null); if (next.line.me) announce(`You’re in. You’re ${ordinal(next.line.me)} in today’s line.`); }
+    try { const next = await tea.join(); setFrom(null); if (next.line.me) announce(`You’re in. You’re ${ordinal(next.line.me)} in today’s line.`); }
     catch (e) { setProblem((e as Error).message); }
     finally { setBusy(false); }
   }
@@ -161,21 +159,19 @@ export function LinePanel({ tea, announce }: { tea: Tea; announce: (message: str
   if (!line) return <div className="panel-body"><h2 className="panel-title">Join the line</h2>{paused || <Loading>Finding the line…</Loading>}</div>;
   if (!line.me) return <div className="panel-body">
     <h2 className="panel-title">Join the line</h2>
-    <p className="panel-lede">{line.total === 0 ? 'Nobody’s here yet. You could be first.' : `${line.total} ${line.total === 1 ? 'person is' : 'people are'} in today’s line.`} Pull up a chair: a name is all it takes, no account.</p>
+    <p className="panel-lede">{line.total === 0 ? 'Nobody’s here yet. You could be first.' : `${line.total} ${line.total === 1 ? 'person is' : 'people are'} in today’s line.`} {member ? `Pull up a chair: you’ll be in line as ${member.name}.` : accounts ? 'Pull up a chair: sign in and your place is kept on every device.' : 'Taking a place needs an account, and accounts are switched off right now.'}</p>
     {paused}
     {line.total > 0 && <div className="roster roster-preview">
       <ol role="list" aria-label="Today’s line">
         {line.entries.map((entry) => <li key={entry.position}><span className="place">{entry.position}</span><span className="name">{entry.name}</span><time dateTime={entry.joinedAt}>{clockTime(entry.joinedAt, state!.timeZone)}</time></li>)}
       </ol>
     </div>}
-    <form className="join panel-foot" onSubmit={submit} noValidate>
-      <div className="field">
-        <label htmlFor="display-name">Display name</label>
-        <input id="display-name" data-autofocus autoComplete="nickname" maxLength={FIELD.name.max} value={name} onChange={(e) => setName(e.target.value)} aria-invalid={!!problem} aria-describedby={problem ? 'name-error' : undefined}/>
-        {problem && <span id="name-error" className="field-error" role="alert">{problem}</span>}
-      </div>
-      <button type="submit" className="button primary" disabled={busy || Boolean(error)} aria-busy={busy}>{busy && <LoaderCircle className="spin" size={18} aria-hidden/>}Join the line</button>
-    </form>
+    <div className="join panel-foot">
+      {problem && <p className="form-error" role="alert">{problem}</p>}
+      {member
+        ? <button type="button" className="button primary" data-autofocus onClick={joinLine} disabled={busy || Boolean(error)} aria-busy={busy}>{busy && <LoaderCircle className="spin" size={18} aria-hidden/>}Join as {member.name}</button>
+        : accounts && <button type="button" className="button primary" data-autofocus onClick={(event) => signIn(event.currentTarget)}>Sign in to join</button>}
+    </div>
   </div>;
 
   const start = windowStart(from, line.me, line.total, rows), visible = line.entries.slice(start, start + rows);

@@ -86,22 +86,26 @@ export function useGraffiti(initial: BookState) {
 
   // Strokes never change once published, so each drawing is fetched once per visit. One that fails is faint until it
   // comes: it is asked for again with the next change of page or book, or when the visitor says so.
-  const asked = useRef(new Set<string>());
+  // A late failure never undoes ink that a later request brought.
+  const asked = useRef(new Set<string>()), arrived = useRef(new Set<string>());
   const need = useCallback((ids: string[]) => {
     const wanted = ids.filter((id) => !id.startsWith('original-') && !asked.current.has(id));
     for (const id of wanted) asked.current.add(id);
     for (let i = 0; i < wanted.length; i += INK_BATCH) {
       const batch = wanted.slice(i, i + INK_BATCH);
       call(`/api/graffiti/ink?ids=${batch.join(',')}`, undefined, UNAVAILABLE).then(({ data }) => data as Record<string, Art>, () => ({}) as Record<string, Art>).then((found) => {
-        for (const id of batch) if (!found[id]) asked.current.delete(id);
+        for (const id of Object.keys(found)) arrived.current.add(id);
+        const missing = batch.filter((id) => !arrived.current.has(id));
+        for (const id of missing) asked.current.delete(id);
         setInk((known) => ({ ...known, ...found }));
-        setFaint((now) => new Set([...now, ...batch].filter((id) => !found[id])));
+        setFaint((now) => new Set([...now, ...missing].filter((id) => !arrived.current.has(id))));
       });
     }
   }, []);
   // The first HTML couldn't read the book: ask straight away rather than show a catalogue nobody vouched for.
   useEffect(() => { if (initial.unavailable) refresh(); }, [initial.unavailable, refresh]);
-  const retryInk = useCallback((ids: string[]) => { setFaint((now) => new Set([...now].filter((id) => !ids.includes(id)))); need(ids); }, [need]);
+  // Try again asks at once, even while an earlier request for the same ink is still on its way (it may yet fail).
+  const retryInk = useCallback((ids: string[]) => { for (const id of ids) asked.current.delete(id); setFaint((now) => new Set([...now].filter((id) => !ids.includes(id)))); need(ids); }, [need]);
   useEffect(() => { need(book.placements.map((p) => p.id)); }, [book, need]);
 
   // What the scene draws: placed marks whose ink has arrived.
@@ -118,7 +122,7 @@ export function useGraffiti(initial: BookState) {
       const { data } = await call('/api/account', undefined, CHECK_LOST), session = data as Session;
       if (!session.viewer?.admin) { // what only an admin may see leaves the page's memory too
         const secret = latest.current.entries.filter((e) => e.hidden).map((e) => e.id);
-        for (const id of secret) asked.current.delete(id);
+        for (const id of secret) { asked.current.delete(id); arrived.current.delete(id); }
         setInk((known) => Object.fromEntries(Object.entries(known).filter(([id]) => !secret.includes(id))));
       }
       put({ ...latest.current, ...session }); setSure(true);

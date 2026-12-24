@@ -77,7 +77,7 @@ for (const [width, height] of [[390, 844], [820, 1180]] as const)
     await cdp.send('Input.synthesizeScrollGesture', { x: width / 2, y: height * 0.6, yDistance: -200, gestureSourceType: 'touch', speed: 800 });
     const turned = Math.abs(await rest(page) - from) * 180 / Math.PI;
     expect(turned).toBeGreaterThanOrEqual(20); expect(turned).toBeLessThanOrEqual(60);
-    const box = (await page.locator('.scene').boundingBox())!;
+    const box = (await page.locator('.turntable').boundingBox())!;
     expect(box.y + box.height / 2).toBeGreaterThan(0); expect(box.y + box.height / 2).toBeLessThan(height); // the pot is in view
     await cdp.send('Input.synthesizeScrollGesture', { x: width / 2, y: height * 0.4, yDistance: 600, gestureSourceType: 'touch', speed: 800 });
     expect(await scrollY(page)).toBe(0); expect(await rest(page)).toBeCloseTo(from, 2);
@@ -86,7 +86,7 @@ for (const [width, height] of [[390, 844], [820, 1180]] as const)
 
 test('on a fitted desktop page reduced motion leaves the wheel alone, and the change applies while the page is open', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 }); await ready(page);
-  const from = await rest(page), box = (await page.locator('.scene').boundingBox())!;
+  const from = await rest(page), box = (await page.locator('.turntable').boundingBox())!;
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.mouse.wheel(0, 200); expect(await rest(page)).toBe(from);
@@ -100,13 +100,13 @@ test('on a fitted desktop page reduced motion leaves the wheel alone, and the ch
 test('where the page fits, the wheel over the set turns the pot both ways and the page stays put', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 }); await ready(page);
   expect(await page.evaluate(() => document.documentElement.scrollHeight - innerHeight)).toBeLessThanOrEqual(0);
-  const from = await rest(page), box = (await page.locator('.scene').boundingBox())!;
+  const from = await rest(page), box = (await page.locator('.turntable').boundingBox())!;
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
   await page.mouse.wheel(0, 200); const down = await rest(page);
   expect(down - from).toBeCloseTo(200 * TURN_PER_PIXEL, 3); expect(await scrollY(page)).toBe(0);
   await page.mouse.wheel(0, -200); expect(await rest(page)).toBeCloseTo(from, 3);
   // Pinch and ctrl-wheel stay the browser's zoom.
-  expect(await page.locator('.scene').evaluate((n) => { const e = new WheelEvent('wheel', { deltaY: 100, ctrlKey: true, bubbles: true, cancelable: true }); n.dispatchEvent(e); return e.defaultPrevented; })).toBe(false);
+  expect(await page.locator('.turntable').evaluate((n) => { const e = new WheelEvent('wheel', { deltaY: 100, ctrlKey: true, bubbles: true, cancelable: true }); n.dispatchEvent(e); return e.defaultPrevented; })).toBe(false);
   expect(await rest(page)).toBeCloseTo(from, 3);
 });
 
@@ -129,7 +129,7 @@ test('a fitted desktop with 3 px of incidental overflow still turns the pot full
   await page.setViewportSize({ width: 1440, height: 900 }); await ready(page);
   await page.addStyleTag({ content: 'html { min-height: calc(100vh + 3px); }' });
   expect(await page.evaluate(() => document.documentElement.scrollHeight - innerHeight)).toBe(3);
-  const from = await rest(page), box = (await page.locator('.scene').boundingBox())!;
+  const from = await rest(page), box = (await page.locator('.turntable').boundingBox())!;
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
   await page.mouse.wheel(0, 200); expect(await rest(page) - from).toBeCloseTo(200 * TURN_PER_PIXEL, 3);
   await page.mouse.wheel(0, -200); expect(await rest(page)).toBeCloseTo(from, 3);
@@ -145,7 +145,7 @@ test('at 667×375 landscape a vertical touch swipe turns the pot 20–60° while
   await cdp.send('Input.synthesizeScrollGesture', { x: 333, y: 250, yDistance: -200, gestureSourceType: 'touch', speed: 800 });
   const turned = Math.abs(await rest(page) - from) * 180 / Math.PI;
   expect(turned).toBeGreaterThanOrEqual(20); expect(turned).toBeLessThanOrEqual(60);
-  const box = (await page.locator('.scene').boundingBox())!;
+  const box = (await page.locator('.turntable').boundingBox())!;
   expect(box.y + box.height / 2).toBeGreaterThan(0); expect(box.y + box.height / 2).toBeLessThan(375);
   await cdp.send('Input.synthesizeScrollGesture', { x: 333, y: 150, yDistance: 600, gestureSourceType: 'touch', speed: 800 });
   expect(await scrollY(page)).toBe(0); expect(await rest(page)).toBeCloseTo(from, 2);
@@ -187,7 +187,7 @@ test('a jump to the pot, focus finding its place and a panel scrolling inside it
 test('on a wide window just short of the spread the page scrolls and turns the pot once, and the open book scrolls only itself', async ({ page }) => {
   await page.setViewportSize({ width: 1054, height: 600 }); await ready(page); const from = await rest(page); // short enough that the sheet scrolls
   expect(await page.evaluate(() => document.documentElement.scrollHeight - innerHeight)).toBeGreaterThan(0);
-  const box = (await page.locator('.scene').boundingBox())!;
+  const box = (await page.locator('.turntable').boundingBox())!;
   await page.mouse.move(box.x + box.width / 2, box.y + 100); await page.mouse.wheel(0, 120);
   const turned = await rest(page), scrolled = await scrollY(page);
   expect(scrolled).toBeGreaterThan(0); expect(turned - from).toBeCloseTo(scrolled * TURN_PER_PIXEL, 2);

@@ -1,0 +1,254 @@
+[
+  {
+    "size": "1440x900@1",
+    "frame": [
+      866,
+      554
+    ],
+    "buffer": [
+      866,
+      554
+    ],
+    "full": [
+      548,
+      295
+    ],
+    "belly": 339,
+    "cup": 197,
+    "cupRatio": 0.583,
+    "cupGap": 81,
+    "stickers": {
+      "y": 727,
+      "height": 48
+    },
+    "actionsBottom": 775,
+    "smallestTarget": 48,
+    "viewport": [
+      1440,
+      900
+    ],
+    "scrollRange": 0,
+    "marks": {
+      "tea:capable": 1417,
+      "tea:imported": 1460,
+      "tea:environment": 1508,
+      "tea:model": 1525,
+      "tea:first-render": 6666,
+      "tea:ready": 6666
+    },
+    "badge": {
+      "actionsBottom": 775,
+      "stickersY": 727
+    }
+  },
+  {
+    "size": "1100x700@1",
+    "frame": [
+      576,
+      369
+    ],
+    "buffer": [
+      576,
+      369
+    ],
+    "full": [
+      362,
+      194
+    ],
+    "belly": 224,
+    "cup": 130,
+    "cupRatio": 0.582,
+    "cupGap": 53,
+    "stickers": {
+      "y": 534,
+      "height": 48
+    },
+    "actionsBottom": 582,
+    "smallestTarget": 48,
+    "viewport": [
+      1100,
+      700
+    ],
+    "scrollRange": 0,
+    "marks": {
+      "tea:capable": 93,
+      "tea:imported": 130,
+      "tea:environment": 160,
+      "tea:model": 167,
+      "tea:first-render": 4286,
+      "tea:ready": 4287
+    },
+    "badge": {
+      "actionsBottom": 582,
+      "stickersY": 534
+    }
+  },
+  {
+    "size": "820x1180@1",
+    "frame": [
+      556,
+      445
+    ],
+    "buffer": [
+      556,
+      445
+    ],
+    "full": [
+      362,
+      193
+    ],
+    "belly": 224,
+    "cup": 136,
+    "cupRatio": 0.607,
+    "cupGap": 39,
+    "stickers": {
+      "y": 776,
+      "height": 48
+    },
+    "actionsBottom": 824,
+    "smallestTarget": 48,
+    "viewport": [
+      820,
+      1180
+    ],
+    "scrollRange": 401,
+    "marks": {
+      "tea:capable": 90,
+      "tea:imported": 128,
+      "tea:environment": 158,
+      "tea:model": 165,
+      "tea:first-render": 3824,
+      "tea:ready": 3825
+    },
+    "badge": {
+      "actionsBottom": 824,
+      "stickersY": 776
+    }
+  },
+  {
+    "size": "390x844@3",
+    "frame": [
+      355,
+      284
+    ],
+    "buffer": [
+      710,
+      568
+    ],
+    "full": [
+      230,
+      123
+    ],
+    "belly": 143,
+    "cup": 86,
+    "cupRatio": 0.606,
+    "cupGap": 25,
+    "stickers": {
+      "y": 568,
+      "height": 48
+    },
+    "actionsBottom": 668,
+    "smallestTarget": 44,
+    "viewport": [
+      390,
+      844
+    ],
+    "scrollRange": 287,
+    "marks": {
+      "tea:capable": 189,
+      "tea:imported": 226,
+      "tea:environment": 257,
+      "tea:model": 265,
+      "tea:first-render": 3770,
+      "tea:ready": 3770
+    },
+    "badge": {
+      "actionsBottom": 668,
+      "stickersY": 568
+    }
+  },
+  {
+    "size": "320x568@2",
+    "frame": [
+      288,
+      190
+    ],
+    "buffer": [
+      576,
+      380
+    ],
+    "full": [
+      178,
+      95
+    ],
+    "belly": 110,
+    "cup": 64,
+    "cupRatio": 0.579,
+    "cupGap": 26,
+    "stickers": {
+      "y": 455,
+      "height": 48
+    },
+    "actionsBottom": 555,
+    "smallestTarget": 44,
+    "viewport": [
+      320,
+      568
+    ],
+    "scrollRange": 193,
+    "marks": {
+      "tea:capable": 92,
+      "tea:imported": 130,
+      "tea:environment": 162,
+      "tea:model": 170,
+      "tea:first-render": 3620,
+      "tea:ready": 3620
+    },
+    "badge": {
+      "actionsBottom": 555,
+      "stickersY": 455
+    }
+  },
+  {
+    "size": "667x375@2",
+    "frame": [
+      401,
+      172
+    ],
+    "buffer": [
+      802,
+      344
+    ],
+    "full": [
+      220,
+      119
+    ],
+    "belly": 135,
+    "cup": 81,
+    "cupRatio": 0.601,
+    "cupGap": 34,
+    "stickers": {
+      "y": 259,
+      "height": 48
+    },
+    "actionsBottom": 359,
+    "smallestTarget": 44,
+    "viewport": [
+      667,
+      375
+    ],
+    "scrollRange": 144,
+    "marks": {
+      "tea:capable": 289,
+      "tea:imported": 327,
+      "tea:environment": 358,
+      "tea:model": 365,
+      "tea:first-render": 3856,
+      "tea:ready": 3857
+    },
+    "badge": {
+      "actionsBottom": 359,
+      "stickersY": 259
+    }
+  }
+]

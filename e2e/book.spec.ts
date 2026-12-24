@@ -151,7 +151,7 @@ test('on a phone: the book is a sheet, one page at a time, touch drawing, and a 
   await add(page, id).tap();
   await expect(placed(page, id)).toBeVisible();
   await page.getByRole('button', { name: 'See it there' }).tap();
-  await expect(page.locator('.book')).toBeHidden(); await expect(page.locator('.scene')).toBeInViewport({ ratio: 0.8 });
+  await expect(page.locator('.book')).toBeHidden(); await expect(page.locator('.turntable')).toBeInViewport({ ratio: 0.8 });
   // From the pot straight back to the same mark, and from the book back to the pot.
   await page.getByRole('button', { name: `Back to “${title}”` }).tap();
   await expect(piece(page, id)).toBeInViewport(); await expect(placed(page, id)).toBeFocused();

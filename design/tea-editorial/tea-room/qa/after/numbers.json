@@ -1,0 +1,176 @@
+[
+  {
+    "size": "1440x900",
+    "marks": {
+      "tea:capable": 2080,
+      "tea:imported": 2112,
+      "tea:environment": 2145,
+      "tea:model": 2155,
+      "tea:room": 2177,
+      "tea:first-render": 5674,
+      "tea:ready": 5674
+    },
+    "bytes": {
+      "room-wide.webp": 26616,
+      "teapot.glb": 134746,
+      "room.glb": 228839
+    },
+    "buffer": [
+      1081,
+      900
+    ],
+    "room": "true",
+    "keyToFrame": [
+      208,
+      51,
+      49,
+      46,
+      55
+    ]
+  },
+  {
+    "size": "1100x700",
+    "marks": {
+      "tea:capable": 243,
+      "tea:imported": 271,
+      "tea:environment": 293,
+      "tea:model": 299,
+      "tea:room": 319,
+      "tea:first-render": 3400,
+      "tea:ready": 3400
+    },
+    "bytes": {
+      "room-wide.webp": 26616,
+      "teapot.glb": 134746,
+      "room.glb": 228839
+    },
+    "buffer": [
+      776,
+      700
+    ],
+    "room": "true",
+    "keyToFrame": [
+      41,
+      44,
+      47,
+      45,
+      55
+    ]
+  },
+  {
+    "size": "820x1180",
+    "marks": {
+      "tea:capable": 254,
+      "tea:imported": 284,
+      "tea:environment": 306,
+      "tea:model": 312,
+      "tea:room": 330,
+      "tea:first-render": 3140,
+      "tea:ready": 3140
+    },
+    "bytes": {
+      "room-stacked.webp": 9506,
+      "teapot.glb": 134746,
+      "room.glb": 228839
+    },
+    "buffer": [
+      1640,
+      2524
+    ],
+    "room": "true",
+    "keyToFrame": [
+      122,
+      175,
+      69,
+      186,
+      171
+    ]
+  },
+  {
+    "size": "390x844",
+    "marks": {
+      "tea:capable": 86,
+      "tea:imported": 113,
+      "tea:environment": 135,
+      "tea:model": 140,
+      "tea:room": 159,
+      "tea:first-render": 2778,
+      "tea:ready": 2778
+    },
+    "bytes": {
+      "room-stacked.webp": 9506,
+      "teapot.glb": 134746,
+      "room.glb": 228839
+    },
+    "buffer": [
+      780,
+      1718
+    ],
+    "room": "true",
+    "keyToFrame": [
+      53,
+      47,
+      44,
+      44,
+      50
+    ]
+  },
+  {
+    "size": "320x568",
+    "marks": {
+      "tea:capable": 91,
+      "tea:imported": 118,
+      "tea:environment": 141,
+      "tea:model": 146,
+      "tea:room": 165,
+      "tea:first-render": 2749,
+      "tea:ready": 2750
+    },
+    "bytes": {
+      "room-stacked.webp": 9506,
+      "teapot.glb": 134746,
+      "room.glb": 228839
+    },
+    "buffer": [
+      640,
+      1016
+    ],
+    "room": "true",
+    "keyToFrame": [
+      47,
+      61,
+      46,
+      52,
+      57
+    ]
+  },
+  {
+    "size": "667x375",
+    "marks": {
+      "tea:capable": 220,
+      "tea:imported": 248,
+      "tea:environment": 270,
+      "tea:model": 275,
+      "tea:room": 294,
+      "tea:first-render": 2909,
+      "tea:ready": 2909
+    },
+    "bytes": {
+      "room-short.webp": 8036,
+      "teapot.glb": 134746,
+      "room.glb": 228839
+    },
+    "buffer": [
+      990,
+      750
+    ],
+    "room": "true",
+    "keyToFrame": [
+      41,
+      43,
+      46,
+      56,
+      58
+    ]
+  }
+]

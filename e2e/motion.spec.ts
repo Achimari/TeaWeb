@@ -19,7 +19,7 @@ async function flyHalfWay(page: Page, id: string) {
 const seen = (page: Page) => page.evaluate(() => (window as unknown as { seen: { gone: number; settled: string[] } }).seen);
 
 const INTERRUPTIONS: [string, (page: Page) => Promise<void>][] = [
-  ['a drag on the pot', async (page) => { const box = (await page.locator('.scene').boundingBox())!; await page.mouse.move(box.x + box.width * 0.3, box.y + 350); await page.mouse.down(); await page.mouse.move(box.x + box.width * 0.38, box.y + 350, { steps: 4 }); await page.mouse.up(); }],
+  ['a drag on the pot', async (page) => { const box = (await page.locator('.turntable').boundingBox())!; await page.mouse.move(box.x + box.width * 0.3, box.y + 350); await page.mouse.down(); await page.mouse.move(box.x + box.width * 0.38, box.y + 350, { steps: 4 }); await page.mouse.up(); }],
   ['a resize', (page) => page.setViewportSize({ width: 1300, height: 860 })],
   ['an arrow key on the pot', async (page) => { await page.locator('.turntable').focus(); await page.keyboard.press('ArrowRight'); }],
   ['asking for less motion', (page) => page.emulateMedia({ reducedMotion: 'reduce' })],

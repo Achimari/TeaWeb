@@ -8,7 +8,7 @@ import * as THREE from 'three';
 import { BODY_PROFILE, RIM_Y } from './body-profile.mjs';
 
 export const PALETTE = { cobalt: '#2259b4', ultramarine: '#153381', cyan: '#4baad9', lemon: '#e8d51e', clay: '#d3cbbb', liner: '#e6e7e1' };
-const CUP_RIM = 1.26, LID_R = 0.86; // scripts/build-teapot.mjs
+const CUP_RIM = 1.26, LID_R = 0.86; // design/tea-editorial/painted-stoneware/blender/teapot_build.py
 export type Finish = 'body' | 'spout' | 'lid' | 'knob' | 'cup' | 'liner' | 'cup-liner' | 'lip';
 const MODE: Record<Finish, number> = { body: 0, spout: 1, lid: 2, knob: 3, cup: 4, liner: 5, 'cup-liner': 6, lip: 7 };
 export function finishOf(name: string): Finish | null {

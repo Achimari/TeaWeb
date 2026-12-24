@@ -82,7 +82,7 @@ export default function AccountPanel({ graffiti, reason, mode: initialMode, anno
         <p className="panel-lede">{claimed ? 'You look after the book now.' : `You’re signed in as ${viewer.username}, and you look after the book.`} Under every mark there’s <strong>Look after this mark</strong>: take it off the teapot, hide it from everyone, or put it back.</p>
         <div className="actions"><button type="button" className="button primary" data-autofocus onClick={toBook}>Go to the book</button></div>
       </div>
-      : <p className="panel-lede" hidden={!sure}>You’re signed in as {viewer.username}. You can publish drawings and put marks on the teapot.</p>}
+      : <p className="panel-lede" hidden={!sure}>You’re signed in as {viewer.username}. You can join the line, publish drawings and put marks on the teapot.</p>}
     {viewer.canClaim && <form ref={form} className="join" hidden={!sure} noValidate onSubmit={(event) => {
       event.preventDefault(); const key = String(new FormData(event.currentTarget).get('key') ?? '').trim();
       if (!key) { setProblem({ field: 'key', message: 'Enter the admin key.' }); return; }
@@ -97,7 +97,7 @@ export default function AccountPanel({ graffiti, reason, mode: initialMode, anno
 
   if (!accounts) return <div className="panel-body">
     <h2 className="panel-title">Accounts are off</h2>
-    <p className="panel-lede" role="alert">Signing in is switched off on this site right now, so drawings can’t be published or put on the teapot. You can still browse, draw (your drawing stays on this device), use the timer and join the line.</p>
+    <p className="panel-lede" role="alert">Signing in is switched off on this site right now, so drawings can’t be published or put on the teapot. You can still browse, draw (your drawing stays on this device), see who’s in line and watch the timer.</p>
   </div>;
   return <div className="panel-body">
     {unsure}
@@ -106,7 +106,7 @@ export default function AccountPanel({ graffiti, reason, mode: initialMode, anno
       <button type="button" className="mode" aria-pressed={joining} onClick={() => switchTo('register')}>Create an account</button>
     </div>
     <h2 className="sr-only" hidden={!sure}>{joining ? 'Create an account' : 'Sign in'}</h2>
-    <p className="panel-lede" hidden={!sure}>{reason || (joining ? 'Publish drawings and put marks on the teapot. The line and the timer don’t need an account.' : 'Welcome back. The line and the timer don’t need an account.')}</p>
+    <p className="panel-lede" hidden={!sure}>{reason || (joining ? 'Take a place in the line, publish drawings and put marks on the teapot.' : 'Welcome back.')}</p>
     <form ref={form} key={mode} className="join" hidden={!sure} onSubmit={submit} noValidate>
       {/* autoFocus: each of the two forms starts at its first field, when the card opens and when the visitor switches. */}
       {field('username', 'Username', { 'autoComplete': 'username', 'autoCapitalize': 'none', 'spellCheck': false, 'maxLength': FIELD.username.max, 'autoFocus': true, 'value': username, 'onChange': (e) => setUsername(e.target.value), ...{ 'data-autofocus': true } }, joining ? `${FIELD.username.min}–${FIELD.username.max} letters (a–z), numbers or _` : undefined)}

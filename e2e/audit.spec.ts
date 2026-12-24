@@ -78,6 +78,8 @@ test('only an admin can start the timer; guests and members see it and are told 
 test('Last five: the people who joined while the last timer ran appear once it is Ready, even with the cup open', async ({ browser }) => {
   const host = await visitor(browser), guest = await visitor(browser);
   await becomeAdmin(host.page);
+  await register(guest.page, undefined, 'Juniper'); // joining the line needs an account
+  await sql(`UPDATE users SET name = 'Basil' WHERE role = 'admin'`);
   await guest.page.getByRole('button', { name: /^last five/i }).click();
   const cup = guest.page.getByRole('dialog', { name: 'Last five' });
   await expect(cup.getByText(/no timer has finished yet/i)).toBeVisible();

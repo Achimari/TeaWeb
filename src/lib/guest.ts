@@ -1,5 +1,5 @@
-// Anonymous guest identity: a random token in an HttpOnly cookie. The database stores only its hash,
-// so neither a database read nor a log can be replayed as someone's identity.
+// Anonymous guest identity, from before joining the line needed an account: a random token in an HttpOnly cookie.
+// The database stored only its hash, so neither a database read nor a log can be replayed as someone's identity.
 import { createHash, randomBytes } from 'node:crypto';
 
 export const GUEST_COOKIE = 'tea_guest';

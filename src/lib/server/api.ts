@@ -4,21 +4,27 @@ import { allowRequest } from '@/lib/guest';
 import { type BookState, type Session, type Viewer } from '@/lib/graffiti';
 import { sameOrigin } from '@/lib/request-security';
 import type { TeaState } from '@/lib/tea';
-import { clientAddress, guestKey } from './guest';
+import { clientAddress, legacyGuestKey } from './guest';
 import { accounts, accountsOpen, adminKey, databaseUrl, graffiti, store, timeZone } from './db';
 import { GraffitiError } from './graffiti-store';
+import { memberKey } from './store';
 import { classify, logFailure } from './diagnose';
 
 export const json = (body: unknown, status = 200) => NextResponse.json(body, { status, headers: { 'Cache-Control': 'no-store' } });
 export const unavailable = () => json({ error: 'The line and the timer are unavailable right now. Try again in a little while.' }, 503);
 export const configured = () => Boolean(databaseUrl);
 
-// Everything the page shows, for one guest. Never includes guest keys.
+// Everything the page shows, for one visitor. Never includes guest keys, member ids or anything of a session.
 export async function teaState(key: string | null): Promise<TeaState> {
   const [line, timer] = await Promise.all([store().snapshot(key), store().timer()]);
   return { line, timer, serverNow: new Date().toISOString(), timeZone };
 }
-export const currentGuest = () => guestKey({ create: false });
+// Whose place in line is "mine": a signed-in member's own, from the verified session. Signed out, only a place this
+// browser took anonymously before joining needed an account; a member never inherits one.
+export async function ownerKey(headers: Headers): Promise<string | null> {
+  const member = await currentMember(headers);
+  return member ? memberKey(member.id) : legacyGuestKey();
+}
 
 // Reads are cheap and limited per server process. Writes are limited in the database, shared by every process.
 const reads = new Map<string, number[]>();
@@ -48,7 +54,7 @@ export async function readJson(request: Request, limit = 4_096): Promise<unknown
 // ---- Members and the graffiti book ---------------------------------------------------------------------
 export const refused = () => json({ error: 'This request did not come from the page.', code: 'origin' }, 403);
 export const accountsClosed = () => json({ error: 'Accounts are switched off on this site right now. You can still browse and draw.', code: 'accounts-off' }, 503);
-const signedOut = () => json({ error: 'Sign in first.', code: 'signed-out' }, 401);
+export const signedOut = (error = 'Sign in first.') => json({ error, code: 'signed-out' }, 401);
 
 // The member a request is from, or null. Failing to look one up is an error, never a guest with rights.
 export const currentMember = async (headers: Headers) => (accountsOpen ? accounts().viewer(headers) : null);

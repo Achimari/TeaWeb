@@ -32,6 +32,10 @@ export default function TeaParty({ book }: { book: BookState }) {
   // The shared line and timer: the pot's badge and the spout's clock stay current with everyone's changes.
   const graffiti = useGraffiti(book), pot = useRef<PotHandle>(null), { viewer } = graffiti.book;
   const tea = useTeaState(graffiti.refresh), timer = tea.timer, place = tea.state?.line.me ?? null;
+  // Your place in line belongs to your account: signing in or out (or switching accounts) reads the line again, so the
+  // pot's badge and "you" follow whoever is signed in now.
+  const who = viewer?.username ?? null, seenWho = useRef(who), { refresh: refreshTea } = tea;
+  useEffect(() => { if (seenWho.current !== who) { seenWho.current = who; refreshTea(); } }, [who, refreshTea]);
 
   const openPart = (part: Panel, from: HTMLElement) => { trigger.current = from; setOpen(part); };
   const close = useCallback(() => setOpen(null), []);
@@ -163,7 +167,9 @@ export default function TeaParty({ book }: { book: BookState }) {
       {open && <section ref={panel} className={`panel panel-${open}`} role="dialog" aria-modal={modal} aria-label={TITLES[open]} tabIndex={-1}>
         <button type="button" className="close" onClick={close} aria-label={`Close ${TITLES[open].toLowerCase()}`}><X size={18} aria-hidden/></button>
         {open === 'spout' && <TimerPanel tea={tea} admin={Boolean(viewer?.admin)}/>}
-        {open === 'body' && <LinePanel tea={tea} announce={setAnnouncement}/>}
+        {open === 'body' && <LinePanel tea={tea} announce={setAnnouncement} member={viewer} accounts={graffiti.book.accounts}
+          signIn={(from) => askToSignIn('Sign in or create an account to take a place in today’s line. Your place stays with your account, on every device.', from,
+            () => openPart('body', document.querySelector<HTMLElement>('.hotspot-body') ?? from))}/>}
         {open === 'account' && <AccountPanel graffiti={graffiti} reason={reason} mode={mode} announce={setAnnouncement} close={close} signedIn={signedIn} toBook={toBook}/>}
         {open === 'cup' && <LastFivePanel timeZone={tea.state?.timeZone ?? 'Europe/Riga'} timer={timer}/>}
       </section>}

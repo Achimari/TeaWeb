@@ -2,6 +2,7 @@
 // Every function takes "now" from one injected clock, so the business day and the timer agree with each other.
 // Races are settled by the database: a unique (guest, day) key, an advisory lock around capacity checks and
 // rollover, and conditional single-statement updates for the timer.
+import { createHash } from 'node:crypto';
 import type { PrismaClient } from '../../generated/prisma/client.ts';
 import { businessDate, previousDate } from '../day.ts';
 import type { Archive, LastFive, SharedTimer, Snapshot } from '../tea.ts';
@@ -15,6 +16,8 @@ type Rule = { limit: number; windowMs: number };
 export const CHANNEL = 'tea_changes';
 const asDay = (date: string) => new Date(`${date}T00:00:00.000Z`); // a DATE column reads and writes as UTC midnight
 export const TX = { maxWait: 10_000, timeout: 10_000 };
+// The key a member's place is held under: their account, never a browser. The database checks the same formula.
+export const memberKey = (memberId: string) => createHash('sha256').update(`member:${memberId}`).digest('hex');
 
 export function createTeaStore(db: PrismaClient, { timeZone, capacity, now = () => new Date() }: Options) {
   const today = () => businessDate(now(), timeZone);
@@ -46,16 +49,17 @@ export function createTeaStore(db: PrismaClient, { timeZone, capacity, now = () 
     return { date, total: entries.length, me: entries.find((e) => e.mine)?.position ?? null, entries };
   }
 
-  // One place per guest per day; a repeat keeps the first place and name. Joins take a lock so the
-  // capacity check and the insert cannot interleave; the unique key covers the guest's own retries.
-  async function join(guestKey: string, displayName: string): Promise<Snapshot> {
+  // One place per person per day; a repeat keeps the first place and name. Joins take a lock so the
+  // capacity check and the insert cannot interleave; the unique keys cover a person's own retries and devices.
+  // The site joins only members (joinMember); a bare key is how places were held before, kept for those rows' tests.
+  async function join(guestKey: string, displayName: string, memberId: string | null = null): Promise<Snapshot> {
     await rollover();
     const day = asDay(today()), joinedAt = now();
     await db.$transaction(async (tx) => {
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('tea-queue-join'))`;
       if (await tx.queueEntry.findUnique({ where: { guestKey_businessDate: { guestKey, businessDate: day } }, select: { id: true } })) return;
       if ((await tx.queueEntry.count({ where: { businessDate: day } })) >= capacity) throw new LineFullError();
-      await tx.queueEntry.create({ data: { guestKey, displayName, businessDate: day, joinedAt } });
+      await tx.queueEntry.create({ data: { guestKey, memberId, displayName, businessDate: day, joinedAt } });
       // Last five: a join while a timer runs counts for that run, once per guest. The window is [start, deadline),
       // matching the timer, which is Ready (not running) at its deadline.
       await tx.$executeRaw`
@@ -68,6 +72,8 @@ export function createTeaStore(db: PrismaClient, { timeZone, capacity, now = () 
     }, TX);
     return snapshot(guestKey);
   }
+
+  const joinMember = (memberId: string, displayName: string) => join(memberKey(memberId), displayName, memberId);
 
   // Removes only the caller's own place: the key comes from their own cookie, never from the request.
   async function leave(guestKey: string): Promise<Snapshot> {
@@ -160,6 +166,6 @@ export function createTeaStore(db: PrismaClient, { timeZone, capacity, now = () 
     return (await db.rateLimit.deleteMany({ where: { windowStart: { lt: new Date(now().getTime() - 86_400_000) } } })).count;
   }
 
-  return { rollover, snapshot, join, leave, archive, timer, startTimer, stopTimer, lastFive, allow, sweep };
+  return { rollover, snapshot, join, joinMember, leave, archive, timer, startTimer, stopTimer, lastFive, allow, sweep };
 }
 export type TeaStore = ReturnType<typeof createTeaStore>;

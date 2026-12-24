@@ -56,3 +56,13 @@ export function fitTurntable(turning: ArrayLike<number>, fixed: ArrayLike<number
   for (let i = 0; i < fixed.length; i += 3) low = Math.min(low, dot(basis.up, fixed[i], fixed[i + 1], fixed[i + 2]) + q * dot(basis.view, fixed[i], fixed[i + 1], fixed[i + 2]));
   return { distance, x, y: Math.min(highest, Math.max(lowest, low - q * distance)) };
 }
+
+// Where the cup stands on tall frames (the GLB's own Cup position is the one for wide frames): a little in from the side
+// and only a little forward, so perspective doesn't make it the pot's rival (about 0.6 of the belly across). Pulled
+// further in and forward it would give the pot more of a narrow frame, but it reads as large as the pot.
+// tests/teapot-model.test.ts checks it clears the turning pot.
+export const CUP_TALL = [3.33, 0, -0.78] as const;
+// Where it stands on wide frames: beside the pot and set back a little (the pot's sweep below the cup's rim leaves it
+// 3.33 units from the axis at least), so the set is narrower, the pot can be framed larger and the cup reads as its
+// smaller companion behind it.
+export const CUP_WIDE = [3.33, 0, -0.78] as const;

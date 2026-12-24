@@ -20,7 +20,7 @@ for (const [width, height] of [[1440, 900], [1100, 700], [820, 1180], [390, 844]
     const teas = [/^tea timer/i, /^join the line/i, /^last five/i].map((name) => page.getByRole('button', { name }));
     // The entry, the set, Add stickers, then the teas. All in the first view, except on the smallest phone, where the
     // page scrolls in that same order.
-    expect(await page.evaluate(() => { const at = (s: string) => document.querySelector(s)!; const before = (a: string, b: string) => Boolean(at(a).compareDocumentPosition(at(b)) & Node.DOCUMENT_POSITION_FOLLOWING); return before('.entry', '.scene') && before('.scene', '.stickers-open') && before('.stickers-open', '.hotspots'); })).toBe(true);
+    expect(await page.evaluate(() => { const at = (s: string) => document.querySelector(s)!; const before = (a: string, b: string) => Boolean(at(a).compareDocumentPosition(at(b)) & Node.DOCUMENT_POSITION_FOLLOWING); return before('.entry', '.turntable') && before('.turntable', '.stickers-open') && before('.stickers-open', '.hotspots'); })).toBe(true);
     if (height < 600) await teas[2].scrollIntoViewIfNeeded();
     await expect(opener(page)).toBeInViewport(); await expect(opener(page)).toHaveAttribute('aria-expanded', 'false');
     for (const tea of teas) await expect(tea).toBeInViewport();
@@ -124,7 +124,7 @@ test.describe('on a phone', () => {
     await expect(page.locator(`[data-id="${id}"]`).getByRole('button', { name: /^on the teapot/i })).toBeVisible();
     await expect(page.locator('.flight')).toHaveCount(0); // the pot is behind the sheet: nothing flies
     await page.getByRole('button', { name: 'See it there' }).tap();
-    await expect(book(page)).toBeHidden(); await expect(page.locator('.scene')).toBeInViewport({ ratio: 0.8 });
+    await expect(book(page)).toBeHidden(); await expect(page.locator('.turntable')).toBeInViewport({ ratio: 0.8 });
     await page.getByRole('button', { name: 'Back to “Seed 1”' }).tap();
     await expect(book(page)).toBeVisible();
     await expect(page.locator(`[data-id="${id}"]`).getByRole('button', { name: /^on the teapot/i })).toBeFocused();

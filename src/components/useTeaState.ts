@@ -33,7 +33,7 @@ export function useTeaState(onArt: () => void) {
   const [offset, setOffset] = useState(0); // server clock minus this device's clock
   const inFlight = useRef(false), again = useRef(false);
   // Writes and refreshes must not overtake each other. A write's own change notice can reach the page before the
-  // write's response does (and with it, on a first join, the new guest cookie), so a refresh sent meanwhile would
+  // write's response does, so a refresh sent meanwhile would
   // come back without "you" and overwrite the write's answer. So refreshes wait while a write is in flight, and a
   // refresh that overlapped a write is thrown away and asked again.
   const writing = useRef(0), epoch = useRef(0);
@@ -124,7 +124,7 @@ export function useTeaState(onArt: () => void) {
   return {
     state, error, refresh, notify, setNotify: setNotifyHere,
     timer: { ...timer, version, label: state?.timer.label ?? null, durationMs: state?.timer.durationMs ?? null, deadline: state?.timer.deadline ?? null },
-    join: (name: string) => write('/api/queue', 'POST', { name }),
+    join: () => write('/api/queue', 'POST'),
     leave: () => write('/api/queue', 'DELETE'),
     // Admins only: the server refuses everyone else (401/403), and the panel doesn't offer it to them.
     startTimer: (tea: string, durationMs?: number) => write('/api/timer', 'POST', durationMs === undefined ? { tea } : { tea, durationMs }),

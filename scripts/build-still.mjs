@@ -1,27 +1,45 @@
-// Renders public/still/teapot.webp: the live scene's pot and cup at the wide home view, on a transparent floor,
-// cropped to the drawn pixels. Run against a local server (e2e/server.ts or npm start), then encode:
-//   node scripts/build-still.mjs http://localhost:3210 /tmp/still.png
-//   cwebp -q 80 -alpha_q 90 -m 6 /tmp/still.png -o public/still/teapot.webp
-// Update STILL in TeapotStage.tsx to the size this prints.
+// Renders public/still/room-{wide,short,stacked}.webp: the live scene (the tea room, the pot and the cup at the home
+// view) as each layout shows it, with some room to spare round the edges, so the still can stand in for the canvas at
+// sizes near the reference one. Run against a local server (e2e/server.ts or npm start), with cwebp on the PATH:
+//   node scripts/build-still.mjs http://localhost:3210
+// It prints, per layout, the still's size and where the frame sits in it: copy them into STILLS (TeapotStage.tsx) and
+// the .still rules (globals.css: --sw --sh --sx --sy, and --sp's reference frame height).
 import { chromium } from 'playwright';
-import { writeFileSync } from 'node:fs';
-const [base = 'http://localhost:3210', out = 'still.png'] = process.argv.slice(2);
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, statSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+const [base = 'http://localhost:3210'] = process.argv.slice(2);
+const work = mkdtempSync(join(tmpdir(), 'tea-still-'));
+// The reference size of each layout, and how far past its room layer the still reaches (px: top, right, bottom, left).
+const LAYOUTS = {
+  wide: { viewport: [1440, 900], spare: [100, 300, 260, 0] },
+  short: { viewport: [667, 375], spare: [40, 120, 80, 0] },
+  stacked: { viewport: [390, 844], spare: [0, 60, 200, 60] },
+};
 const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
-const page = await browser.newPage({ viewport: { width: 1500, height: 1000 }, deviceScaleFactor: 1 });
-await page.goto(base); await page.waitForSelector('.stage[data-status="ready"]'); await page.waitForTimeout(1500);
-await page.addStyleTag({ content: `html,body,.tea{background:transparent!important}.book,.entry,.actions,.masthead,.panel,nextjs-portal{visibility:hidden!important}.tea::before{display:none!important}` });
-await page.waitForTimeout(300);
-const png = await page.locator(".turntable").screenshot({ omitBackground: true });
-// Crop to the drawn pixels (alpha > 8), with a little air, in the page's own canvas.
-const box = await page.evaluate(async (b64) => {
-  const img = new Image(); img.src = `data:image/png;base64,${b64}`; await img.decode();
-  const c = document.createElement('canvas'); c.width = img.width; c.height = img.height; const x = c.getContext('2d'); x.drawImage(img, 0, 0);
-  const d = x.getImageData(0, 0, c.width, c.height).data; let l = c.width, t = c.height, r = 0, bo = 0;
-  for (let y = 0; y < c.height; y++) for (let i = 0; i < c.width; i++) if (d[(y * c.width + i) * 4 + 3] > 8) { l = Math.min(l, i); r = Math.max(r, i); t = Math.min(t, y); bo = Math.max(bo, y); }
-  const pad = 12; l = Math.max(0, l - pad); t = Math.max(0, t - pad); r = Math.min(c.width - 1, r + pad); bo = Math.min(c.height - 1, bo + pad);
-  const o = document.createElement('canvas'); o.width = r - l + 1; o.height = bo - t + 1; o.getContext('2d').drawImage(c, l, t, o.width, o.height, 0, 0, o.width, o.height);
-  return { url: o.toDataURL('image/png'), w: o.width, h: o.height };
-}, png.toString('base64'));
-writeFileSync(out, Buffer.from(box.url.split(',')[1], 'base64'));
-console.log(box.w, box.h);
+for (const [name, { viewport: [width, height], spare: [t, r, b, l] }] of Object.entries(LAYOUTS)) {
+  const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: 1 });
+  await page.goto(base); await page.waitForSelector('.stage[data-status="ready"][data-camera]');
+  // Everything but the room's canvas goes; the room layer grows by the spare margins (the camera keeps the frame's
+  // projection, so the set stays exactly where it is), and nothing clips it.
+  await page.addStyleTag({ content: `.tea{overflow:visible!important}.masthead,.entry,.actions,.turn-cue,.hotspot-pin,.tear,.tear-upright,.stage-note,nextjs-portal{visibility:hidden!important}
+    .room{margin:-${t}px -${r}px -${b}px -${l}px!important;overflow:visible!important}` });
+  await page.waitForFunction(() => document.querySelector('.stage')?.getAttribute('data-camera')?.split(' ')[7] !== undefined);
+  await page.waitForTimeout(1200);
+  const camera = (await page.locator('.stage').getAttribute('data-camera')).split(' ').map(Number);
+  const png = join(work, `${name}.png`), webp = `public/still/room-${name}.webp`;
+  // Grab the canvas where it is, past the viewport's edges, without scrolling: scrolling turns the pot and moves the
+  // sticky stage under the crop. Shifted right by the left spare so its whole box lies at x >= 0.
+  await page.addStyleTag({ content: `.tea{translate:${l}px 0}` }); await page.waitForTimeout(300);
+  const box = await page.locator('.room canvas').evaluate((c) => { const r = c.getBoundingClientRect(); return { x: r.x + scrollX, y: r.y + scrollY, width: r.width, height: r.height }; });
+  const cdp = await page.context().newCDPSession(page);
+  const { data } = await cdp.send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: true, clip: { ...box, scale: 1 } });
+  writeFileSync(png, Buffer.from(data, 'base64'));
+  execFileSync('cwebp', ['-q', '64', '-m', '6', '-sharp_yuv', png, '-o', webp], { stdio: 'ignore' });
+  const [, , , fx, fy, fw, fh, cw, ch] = camera;
+  console.log(`${name}: still ${Math.round(cw)}×${Math.round(ch)}, ${statSync(webp).size} bytes; frame at ${fx.toFixed(1)}, ${fy.toFixed(1)}, ${fw.toFixed(1)}×${fh.toFixed(1)}`);
+  await page.close();
+}
 await browser.close();

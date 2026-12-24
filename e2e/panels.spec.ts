@@ -1,7 +1,7 @@
 // Panel usability in a real browser, against the shared PostgreSQL line and timer. Two isolated contexts are two
-// separate guests (separate cookies). Tests leave the shared timer idle when they finish.
+// separate visitors (separate cookies). Tests leave the shared timer idle when they finish.
 import { expect, type Browser, type Page } from '@playwright/test';
-import { becomeAdmin, test } from './fixtures';
+import { becomeAdmin, register, test } from './fixtures';
 
 // Only an admin starts the timer: the page becomes one (a member, then the role in the database).
 const asAdmin = async (page: Page) => { await becomeAdmin(page); await page.evaluate(() => document.fonts.ready); };
@@ -21,10 +21,11 @@ async function guest(browser: Browser, width = 1440, height = 900) {
   await load(page, width, height);
   return { context, page };
 }
+// Joining needs an account: a visitor not yet signed in becomes a member under that display name first.
 async function join(page: Page, name: string) {
+  if (await page.locator('.account').textContent() === 'Sign in') await register(page, undefined, name);
   await page.getByRole('button', { name: /^join the line/i }).first().click();
-  await page.locator('#display-name').fill(name);
-  await page.getByRole('dialog').getByRole('button', { name: /^join the line$/i }).click();
+  await page.getByRole('dialog').getByRole('button', { name: /^join as /i }).click();
   await expect(page.locator('.roster li.mine')).toBeVisible();
   await page.keyboard.press('Escape');
 }
@@ -81,7 +82,7 @@ test('before joining you can see who is already in today’s line', async ({ bro
   await visitor.page.getByRole('button', { name: /^join the line/i }).first().click();
   const panel = visitor.page.getByRole('dialog');
   await expect(panel.getByRole('list', { name: /today’s line/i })).toContainText(named('Hazel'));
-  await expect(panel.locator('#display-name')).toBeVisible();
+  await expect(panel.getByRole('button', { name: 'Sign in to join' })).toBeVisible();
   await leave(host.page);
   await expect(panel).not.toContainText(named('Hazel')); // the whole panel: with nobody else in line, there is no list
   await host.context.close(); await visitor.context.close();
@@ -102,16 +103,15 @@ test('live updates from other people never move your focus', async ({ browser })
   await expect(minutes).toBeFocused();
   await expect(minutes).toHaveValue('7');
 
-  // Typing a name while other people join and leave.
+  // About to join while other people join and leave: the focus stays on Join.
   await me.page.keyboard.press('Escape');
   await leave(me.page);
   await me.page.getByRole('button', { name: /^join the line/i }).first().click();
-  const name = me.page.locator('#display-name');
-  await name.fill('Mi');
+  const joinButton = me.page.getByRole('button', { name: /^join as /i });
+  await expect(joinButton).toBeFocused();
   await join(other.page, named('Otto'));
   await expect(me.page.getByRole('list', { name: /today’s line/i })).toContainText(named('Otto'));
-  await expect(name).toBeFocused();
-  await expect(name).toHaveValue('Mi');
+  await expect(joinButton).toBeFocused();
 
   await leave(other.page);
   await other.context.close(); await me.context.close();

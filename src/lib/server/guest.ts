@@ -1,16 +1,12 @@
-// Server-only: the anonymous guest. A random token lives in an HttpOnly cookie; the database only ever sees
-// its SHA-256 hash, and no response ever contains either. A token is issued only when the guest first joins.
+// Server-only: the anonymous guest from before joining the line needed an account. Its random token lives in an
+// HttpOnly cookie and the database only ever saw its SHA-256 hash. No token is issued any more: one left on a browser
+// only lets that guest see and leave the place it took, until the day's rollover clears it.
 import { cookies, headers } from 'next/headers';
-import { GUEST_COOKIE, hashGuestToken, isGuestToken, newGuestToken } from '@/lib/guest';
+import { GUEST_COOKIE, hashGuestToken, isGuestToken } from '@/lib/guest';
 
-export async function guestKey({ create }: { create: boolean }): Promise<string | null> {
-  const jar = await cookies();
-  const token = jar.get(GUEST_COOKIE)?.value;
-  if (isGuestToken(token)) return hashGuestToken(token);
-  if (!create) return null;
-  const fresh = newGuestToken();
-  jar.set(GUEST_COOKIE, fresh, { httpOnly: true, sameSite: 'lax', secure: process.env.NODE_ENV === 'production', path: '/', maxAge: 60 * 60 * 24 * 400 });
-  return hashGuestToken(fresh);
+export async function legacyGuestKey(): Promise<string | null> {
+  const token = (await cookies()).get(GUEST_COOKIE)?.value;
+  return isGuestToken(token) ? hashGuestToken(token) : null;
 }
 
 // The client's address as the proxy reports it, used only to key rate limits. The proxy in front (Caddy)

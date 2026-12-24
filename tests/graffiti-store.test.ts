@@ -240,7 +240,10 @@ test('the migration adds to a database in use: the line, the archive and the tim
   const all = async () => (await Promise.all(['queue_entries', 'daily_archive', 'shared_timer'].map((t) => client.query(`SELECT * FROM ${t}`)))).map((r) => r.rows);
   const before = await all();
   await old.migrate();
-  assert.deepEqual(await all(), before);
+  // Later migrations only add: an old place gains an empty member_id (it was taken before joining needed an account).
+  const [line, ...rest] = await all();
+  assert.deepEqual(line, before[0].map((row) => ({ ...row, member_id: null })));
+  assert.deepEqual(rest, before.slice(1));
   assert.equal((await client.query('SELECT count(*)::int n FROM artworks')).rows[0].n, 20);
   await client.end(); await old.drop();
 });
