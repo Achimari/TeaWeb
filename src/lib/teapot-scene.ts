@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
-import { CUP_TALL, CUP_WIDE, fitTurntable, type CameraBasis, type Window } from './framing';
+import { CUP_TALL, CUP_WIDE, fitTurntable, shadowFloor, shadowFrustum, shadowRadius, SUN as SUN_AT, type CameraBasis, type Window } from './framing';
 import { HOME_YAW } from './rotation';
 import { LID_HINGE, lidPose, settle, stepLid, type LidState } from './lid';
 import { SLOTS } from './graffiti';
@@ -45,10 +45,10 @@ export type TeapotScene = {
 };
 
 const FOV = 26;
-// Afternoon light through the window behind the set, from the left.
-const SUN = new THREE.Vector3(0.162, -0.588, 0.793).normalize();
-// The tabletop, in page units (room_build.py: TABLE): the set's shadows are drawn onto it, and nowhere else.
-const TABLETOP = { x: [-13, 11], z: [-10.9, 3.1] } as const;
+// Afternoon light through the garden window behind the set, from the left (framing.ts: SUN).
+const SUN = new THREE.Vector3(...SUN_AT);
+// How far the shadow receiver runs past the farthest shadow (framing.ts: shadowFloor): more than the soft edge is wide.
+const FLOOR_MARGIN = 0.4;
 // At most this many device pixels in the canvas's buffer: the room layer is larger than the old frame, so very large
 // windows draw it a little under 2× rather than paying for every pixel (the set is a small part of it).
 const MAX_PIXELS = 4.2e6;
@@ -62,40 +62,76 @@ const partOf = (object: THREE.Object3D): Part => {
   return 'body';
 };
 
-// What the glaze reflects: the tea room itself, roughly. Pale plaster all round, the sunlit oak below (a warm bounce
-// that lifts the shadow side), and the room's one window, two tall panes up and behind the set on the left, where the
-// room's window is (design/tea-editorial/tea-room: WINDOW, in page coordinates). The window shapes the main highlight;
-// there is no studio spot.
-function studio(): THREE.Scene {
+// The room's window as the glaze sees it (public/room/oak-window.webp): a casement of two leaves, each with a transom,
+// in cream-painted bars, the panes full of a sunlit green garden, bright sky breaking through the leaves near the top
+// and the foliage darker below; its edge softening into the plaster as a window does in a satin reflection. Seeded, so every
+// visit reflects the same garden. Drawn in sRGB; the panel's colour lifts it above white (HDR).
+function casement(): THREE.CanvasTexture {
+  const W = 384, H = 208, canvas = document.createElement('canvas'); canvas.width = W; canvas.height = H;
+  const ctx = canvas.getContext('2d')!;
+  let seed = 11; const random = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
+  ctx.filter = 'blur(3px)';
+  ctx.fillStyle = '#8f8a7e'; ctx.fillRect(10, 8, W - 20, H - 16); // the painted frame, lit from outside
+  const panes = [[24, 20, 160, 52], [200, 20, 160, 52], [24, 82, 160, 106], [200, 82, 160, 106]];
+  const garden = ctx.createLinearGradient(0, 20, 0, 188);
+  garden.addColorStop(0, '#f3f4e6'); garden.addColorStop(0.3, '#c7cd9f'); garden.addColorStop(0.65, '#8e9a60'); garden.addColorStop(1, '#687244');
+  for (const [x, y, w, h] of panes) {
+    ctx.save(); ctx.beginPath(); ctx.rect(x, y, w, h); ctx.clip();
+    ctx.fillStyle = garden; ctx.fillRect(x, y, w, h);
+    for (let k = 0; k < 26; k++) { // clumps of leaves, and the sky between them
+      const cx = x + random() * w, cy = y + random() * h, r = 6 + random() * 16, light = random() < 0.25 + 0.4 * (1 - (cy - 20) / 168);
+      ctx.globalAlpha = 0.35 + random() * 0.3; ctx.fillStyle = light ? '#f7f8e8' : '#4f5d33';
+      ctx.beginPath(); ctx.arc(cx, cy, r, 0, 7); ctx.fill();
+    }
+    ctx.restore(); ctx.globalAlpha = 1;
+  }
+  ctx.filter = 'none';
+  const map = new THREE.CanvasTexture(canvas); map.colorSpace = THREE.SRGBColorSpace;
+  return map;
+}
+// What the glaze reflects: the tea room of the photograph, simplified, in linear light. Plaster and ceiling in the
+// room's own soft shade, so the window stands out in the glaze the way a window does (several times brighter than the
+// walls). One source, as in the room: the garden casement up and behind the set on the left, which lies along the
+// shoulder, the lid and the tea, with the linen curtain beside it a dimmer glow down the left flank and the handle.
+// The sunlit oak below is a warm bounce. On the shaded side, a large dim pale wall answers it, as a white reflector does
+// beside a pot by a window: the cobalt turns into shadow but keeps its brush shapes. The room behind the viewer is in
+// shade. Each reflection slides over the clay as the pot turns while the room stays put. There is no studio spot.
+function studio(): { room: THREE.Scene; dispose(): void } {
   const room = new THREE.Scene(), dome = new THREE.SphereGeometry(10, 64, 32), position = dome.getAttribute('position'), colours: number[] = [];
-  const top = new THREE.Color('#efebe4'), horizon = new THREE.Color('#d9d0c2'), floor = new THREE.Color('#a48c6e'), c = new THREE.Color();
+  const ceiling = new THREE.Color(0.3, 0.285, 0.26), wall = new THREE.Color(0.36, 0.33, 0.29), oak = new THREE.Color(0.42, 0.29, 0.16), under = new THREE.Color(0.1, 0.075, 0.05), c = new THREE.Color();
+  const ramp = (a: number, b: number, v: number) => Math.min(1, Math.max(0, (v - a) / (b - a)));
   for (let i = 0; i < position.count; i++) {
-    const y = position.getY(i) / 10;
-    (y > 0 ? c.copy(horizon).lerp(top, Math.pow(y, 0.6)) : c.copy(horizon).lerp(floor, Math.pow(-y, 0.5))).toArray(colours, i * 3);
+    const x = position.getX(i) / 10, y = position.getY(i) / 10, z = position.getZ(i) / 10;
+    (y > 0 ? c.copy(wall).lerp(ceiling, Math.pow(y, 0.8)) : c.copy(oak).lerp(under, Math.pow(-y, 0.5)))
+      .multiplyScalar((1.25 - 0.75 * ramp(-0.6, 0.9, x)) * (1 - 0.3 * ramp(0.1, 1, z))).toArray(colours, i * 3);
   }
   dome.setAttribute('color', new THREE.Float32BufferAttribute(colours, 3));
   room.add(new THREE.Mesh(dome, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide })));
-  // A flat panel facing the set, at a distance along a direction.
-  const panel = (w: number, h: number, colour: THREE.Color, toward: THREE.Vector3, distance: number, offset = 0) => {
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: colour, side: THREE.DoubleSide }));
-    const at = toward.clone().normalize().multiplyScalar(distance); m.position.copy(at); m.lookAt(0, at.y, 0);
-    m.translateX(offset); room.add(m);
+  // A flat panel facing the set, at a distance along a direction; added on top of the room behind it.
+  const panel = (w: number, h: number, map: THREE.Texture, colour: THREE.Color, toward: THREE.Vector3, distance: number) => {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map, color: colour, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+    const at = toward.clone().normalize().multiplyScalar(distance); m.position.copy(at); m.lookAt(0, at.y, 0); room.add(m);
   };
-  const pane = new THREE.Vector3(-0.22, 0.42, -0.88); // from the set to the middle of the room's window, up and behind left
-  panel(1.7, 4.2, new THREE.Color(1.55, 1.52, 1.44), pane, 8, -1.0); // its two casements, a stile's width apart
-  panel(1.7, 4.2, new THREE.Color(1.55, 1.52, 1.44), pane, 8, 1.0);
-  // The bright side of the room: the sunlit plaster and the window's reveal, broad and soft, to the viewer's left.
-  panel(7, 4, new THREE.Color(0.95, 0.92, 0.86), new THREE.Vector3(-0.9, 0.35, 0.3), 9);
-  // The room behind the viewer: plaster in shade, a dim fill so the front of the forms never goes dull.
-  panel(10, 5, new THREE.Color(0.62, 0.6, 0.57), new THREE.Vector3(0.3, 0.25, 1), 9);
-  return room;
+  const glass = casement(), sheer = curtain();
+  panel(9, 4.9, glass, new THREE.Color(3.4, 3.3, 3.05), new THREE.Vector3(-0.32, 0.42, -0.85), 8); // the window, back left, where the sun comes from
+  panel(3.6, 5.4, sheer, new THREE.Color(1.9, 1.82, 1.64), new THREE.Vector3(-0.97, 0.22, -0.08), 8); // its curtain, at the window's left: light along the left flank
+  panel(6, 5, sheer, new THREE.Color(0.42, 0.41, 0.39), new THREE.Vector3(0.8, 0.12, 0.58), 8); // the reflector: soft fill on the shaded side
+  return { room, dispose: () => { glass.dispose(); sheer.dispose(); room.traverse((o) => { if (o instanceof THREE.Mesh) { o.geometry.dispose(); o.material.dispose(); } }); } };
 }
-// The tea: dark amber where it is deep, warmer where it thins against the wall, and a bright meniscus line where it
-// climbs the glaze. Near mirror smooth, so it takes the room's light as liquid does.
+// Daylight through a linen curtain: a tall soft panel, brightest in the middle, fading to nothing at its edges.
+function curtain(): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas'); canvas.width = 64; canvas.height = 128;
+  const ctx = canvas.getContext('2d')!;
+  ctx.filter = 'blur(9px)'; ctx.fillStyle = '#ffffff'; ctx.fillRect(14, 14, 36, 100); ctx.filter = 'none';
+  const map = new THREE.CanvasTexture(canvas); map.colorSpace = THREE.SRGBColorSpace;
+  return map;
+}
+// The tea: dark amber where it is deep, warmer where it thins against the wall, and a fine bright meniscus where it
+// climbs the glaze. Mirror smooth, so it carries the same window the glaze does, as liquid does.
 function teaSurface() {
   const canvas = document.createElement('canvas'); canvas.width = canvas.height = 128;
   const ctx = canvas.getContext('2d')!, g = ctx.createRadialGradient(64, 64, 0, 64, 64, 64);
-  g.addColorStop(0, '#1e0b03'); g.addColorStop(0.72, '#2a1104'); g.addColorStop(0.92, '#4e2207'); g.addColorStop(0.975, '#8a4a16'); g.addColorStop(1, '#b8742e');
+  g.addColorStop(0, '#1a0902'); g.addColorStop(0.7, '#250e03'); g.addColorStop(0.9, '#46200a'); g.addColorStop(0.965, '#7a3f12'); g.addColorStop(0.985, '#b06d2a'); g.addColorStop(1, '#d9a35a');
   ctx.fillStyle = g; ctx.fillRect(0, 0, 128, 128);
   const map = new THREE.CanvasTexture(canvas); map.colorSpace = THREE.SRGBColorSpace;
   return map;
@@ -106,13 +142,30 @@ function planarUv(geometry: THREE.BufferGeometry) {
   for (let i = 0; i < position.count; i++) uv.push((position.getX(i) - min.x) / (max.x - min.x || 1), (position.getZ(i) - min.z) / (max.z - min.z || 1));
   geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
 }
-// A soft dark pool on the floor right under a foot: the contact shadow a shadow map is too coarse to draw.
-function contact(radius: number) {
-  const canvas = document.createElement('canvas'); canvas.width = canvas.height = 64;
-  const ctx = canvas.getContext('2d')!, g = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
-  // Darkest right under the foot ring, falling off fast: the piece sits on the floor rather than hovering over a haze.
-  g.addColorStop(0, 'rgba(20,18,16,0.6)'); g.addColorStop(0.62, 'rgba(20,18,16,0.5)'); g.addColorStop(0.74, 'rgba(20,18,16,0.16)'); g.addColorStop(0.9, 'rgba(20,18,16,0.03)'); g.addColorStop(1, 'rgba(20,18,16,0)');
-  ctx.fillStyle = g; ctx.fillRect(0, 0, 64, 64);
+// The set's shadows on the oak: warm and light, as the room's bounce fills them, and lighter still the further they
+// fall from a foot, as a window's soft shadows are (the pot's foot at the origin, the cup's where it stands): full
+// close to the clay, a little over a third of that by 2.6 units out, so a long shadow falls away over the wood
+// instead of laying a dark pool under the buttons.
+function tableShadow(feet: { pot: THREE.Vector3; cup: THREE.Vector3 }) {
+  const material = new THREE.ShadowMaterial({ color: '#3a230f', opacity: 0.32 });
+  material.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, { uPot: { value: feet.pot }, uCup: { value: feet.cup } });
+    shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vFloor;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvFloor = (modelMatrix * vec4(transformed, 1.0)).xz;');
+    shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vFloor; uniform vec3 uPot, uCup;')
+      .replace('gl_FragColor = vec4( color, opacity * ( 1.0 - getShadowMask() ) );', 'float away = min(length(vFloor - uPot.xz) - 0.9, length(vFloor - uCup.xz) - 0.4);\n\tgl_FragColor = vec4( color, opacity * ( 1.0 - 0.62 * smoothstep( 0.0, 2.6, away ) ) * ( 1.0 - getShadowMask() ) );');
+  };
+  return material;
+}
+// A dark pool on the floor right under a foot of this radius: the contact shadow a shadow map is too coarse to draw.
+// Darkest out to the foot ring's edge, where the clay meets the wood, then gone within a few millimetres, so the piece
+// sits on the table rather than hovering over a haze.
+function contact(foot: number) {
+  const radius = foot * 1.45, edge = foot / radius;
+  const canvas = document.createElement('canvas'); canvas.width = canvas.height = 128;
+  const ctx = canvas.getContext('2d')!, g = ctx.createRadialGradient(64, 64, 0, 64, 64, 64);
+  g.addColorStop(0, 'rgba(26,18,10,0.62)'); g.addColorStop(edge * 0.97, 'rgba(26,18,10,0.66)'); g.addColorStop(edge * 1.04, 'rgba(26,18,10,0.34)');
+  g.addColorStop(edge * 1.13, 'rgba(26,18,10,0.12)'); g.addColorStop(edge * 1.28, 'rgba(26,18,10,0.03)'); g.addColorStop(1, 'rgba(26,18,10,0)');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, 128, 128);
   const map = new THREE.CanvasTexture(canvas);
   const pool = new THREE.Mesh(new THREE.PlaneGeometry(radius * 2, radius * 2).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map, transparent: true, depthWrite: false }));
   pool.position.y = 0.002; pool.renderOrder = -1; pool.name = 'Contact';
@@ -137,20 +190,23 @@ export async function createTeapotScene(canvas: HTMLCanvasElement, onRender: (se
 
   const scene = new THREE.Scene();
   const pmrem = new THREE.PMREMGenerator(renderer), room = studio();
-  // A 128 px bake without the pre-blur looks the same on the matte glaze and halves the startup bake.
-  scene.environment = pmrem.fromScene(room, 0, 0.1, 100, { size: 128 }).texture;
-  room.traverse((object) => { if (object instanceof THREE.Mesh) { object.geometry.dispose(); object.material.dispose(); } });
+  // The window has to stay a window in the smoother glaze and the tea: a 256 px bake, without the pre-blur.
+  scene.environment = pmrem.fromScene(room.room, 0, 0.1, 100, { size: 256 }).texture;
+  room.dispose();
   performance.mark('tea:environment');
-  // The sun casts the set's soft shadows forward across the wood.
-  const key = new THREE.DirectionalLight('#ffe4c4', 1.15);
-  key.position.copy(SUN).multiplyScalar(-20); key.castShadow = true;
-  key.shadow.mapSize.setScalar(coarse ? 1024 : 2048); key.shadow.radius = 14; key.shadow.bias = -0.0005; key.shadow.normalBias = 0.02;
-  Object.assign(key.shadow.camera, { left: -7, right: 7, top: 7, bottom: -7, near: 4, far: 40 });
-  scene.add(key);
-  // The set's shadows fall only on the tabletop, which is in the sun's patch where the set stands: one light, one edge.
-  const [tx0, tx1] = TABLETOP.x, [tz0, tz1] = TABLETOP.z;
-  const shade = new THREE.Mesh(new THREE.PlaneGeometry(tx1 - tx0, tz1 - tz0), new THREE.ShadowMaterial({ color: '#3a230f', opacity: 0.3 }) /* warm and light: the room's bounce fills it */);
-  shade.rotation.x = -Math.PI / 2; shade.position.set((tx0 + tx1) / 2, 0.001, (tz0 + tz1) / 2); shade.receiveShadow = true; shade.name = 'TableShade'; scene.add(shade);
+  // The sun through the window casts the set's shadows forward across the wood. Its camera is fitted to the set (and
+  // refitted as the lid moves), and its filter radius scales with the map, so the edge is as soft on a phone's map as on
+  // a desktop's, and clean: five taps over a few texels blend where fourteen dithered.
+  const key = new THREE.DirectionalLight('#ffe4c4', 1.15), mapSize = coarse ? 512 : 1024;
+  key.castShadow = true;
+  key.shadow.mapSize.setScalar(mapSize); key.shadow.radius = shadowRadius(mapSize); key.shadow.bias = -0.0004; key.shadow.normalBias = 0.012;
+  scene.add(key, key.target);
+  // The set's shadows fall on the oak: an invisible receiver under the set, refitted with the shadow camera to hold
+  // every shadow the set can cast at any yaw (framing.ts: shadowFloor), so none ends on a straight edge. The oak in
+  // the photograph runs on to the bottom of the room, so the receiver never has to stop where the wood does.
+  const feet = { pot: new THREE.Vector3(0, 0, 0), cup: new THREE.Vector3(...CUP_WIDE) };
+  const shade = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), tableShadow(feet));
+  shade.position.y = 0.001; shade.receiveShadow = true; shade.name = 'TableShade'; scene.add(shade);
 
   const gltf = await loading.catch((error) => { renderer.dispose(); pmrem.dispose(); scene.environment?.dispose(); throw error; });
   const model = gltf.scene, teapot = model.getObjectByName('Teapot')!, cup = model.getObjectByName('Cup')!, lid = model.getObjectByName('Lid')!;
@@ -163,18 +219,20 @@ export async function createTeapotScene(canvas: HTMLCanvasElement, onRender: (se
     // Hit volumes are invisible but still raycast, from either side (a ray can enter the spout's open end).
     if (object.name.startsWith('Hit')) { Object.assign(object.material, { colorWrite: false, depthWrite: false, side: THREE.DoubleSide }); return; }
     object.castShadow = true; object.receiveShadow = true;
-    // Each part gets its own material copies, so a hover can light up one part only.
-    object.material = (object.material as THREE.MeshStandardMaterial).clone();
-    // The paint is laid out in the frame of the piece it belongs to (the pot, the lid, the cup), so it turns and lifts with it.
+    // Each part gets its own materials, so a hover can light up one part only. The paint is laid out in the frame of
+    // the piece it belongs to (the pot, the lid, the cup), so it turns and lifts with it.
     const finish = finishOf(object.name), frame = [lid, cup].find((root) => root.getObjectById(object.id)) ?? teapot;
+    if (finish) object.material = glaze.make(object.material as THREE.Material, finish, frame.matrixWorld.clone().invert().multiply(object.matrixWorld));
+    else object.material = (object.material as THREE.MeshStandardMaterial).clone();
     if (object.name.endsWith('Tea')) planarUv(object.geometry);
-    if (object.name.endsWith('Tea')) Object.assign(object.material, { color: new THREE.Color('#ffffff'), map: teaMap, roughness: 0.12, envMapIntensity: 0.22 });
-    if (finish) glaze.apply(object.material as THREE.MeshStandardMaterial, finish, frame.matrixWorld.clone().invert().multiply(object.matrixWorld));
+    // Its own envMap (the room's), so its envMapIntensity counts: three replaces it with scene.environmentIntensity
+    // for a material that only borrows scene.environment.
+    if (object.name.endsWith('Tea')) Object.assign(object.material, { color: new THREE.Color('#ffffff'), map: teaMap, roughness: 0.05, envMap: scene.environment, envMapIntensity: 0.18 });
     if (!object.name.endsWith('Tea')) glow.get(partOf(object))!.push(object.material as THREE.MeshStandardMaterial); // lit tea reads as the wrong drink
   });
   scene.add(model);
-  const potPool = contact(1.05); teapot.parent!.add(potPool);
-  const cupPool = contact(0.52); scene.add(cupPool);
+  const potPool = contact(0.87); teapot.parent!.add(potPool); // the foot rings' outer radii (body-profile.mjs; CUP_OUT)
+  const cupPool = contact(0.38); scene.add(cupPool);
   const visible = targets.filter((t) => !t.name.startsWith('Hit'));
 
   const anchorPoints: Record<Part, THREE.Object3D> = { spout: teapot.getObjectByName('SpoutLip')!, body: teapot.getObjectByName('KnobTop')!, cup: cup.getObjectByName('CupRim')! };
@@ -220,7 +278,7 @@ export async function createTeapotScene(canvas: HTMLCanvasElement, onRender: (se
   // Landscape screens set the cup beside the pot, almost level with it, so perspective never makes it the pot's rival
   // (about 0.58 of the belly across); tall screens bring it a little forward, so the set stays large.
   const CUP_AT = { wide: new THREE.Vector3(...CUP_WIDE), tall: new THREE.Vector3(...CUP_TALL) }; // tests/teapot-model.test.ts checks both clear the pot
-  const placeCup = (at: THREE.Vector3) => { cup.position.copy(at); cupPool.position.set(at.x, 0.002, at.z); cup.updateMatrixWorld(true); };
+  const placeCup = (at: THREE.Vector3) => { cup.position.copy(at); cupPool.position.set(at.x, 0.002, at.z); feet.cup.copy(at); cup.updateMatrixWorld(true); };
   let windowNow: Window | null = null, windowFrom: Window | null = null, windowTo: Window | null = null, insetsTo: Insets | null = null;
   let shift: LidState = { t: 1, v: 0 }; // progress from windowFrom to windowTo when the free area changes (a panel opens or closes)
   let reduced = false, lastSize = { width: 0, height: 0, frameWidth: 0, frameHeight: 0 }, frameBox: Rect = { left: 0, top: 0, width: 1, height: 1 };
@@ -240,6 +298,13 @@ export async function createTeapotScene(canvas: HTMLCanvasElement, onRender: (se
   function frame() {
     const f = fitFor(windowNow!);
     camera.position.copy(right).multiplyScalar(f.x).addScaledVector(up, f.y).addScaledVector(view, f.distance);
+    // The sun's shadow camera holds the set as it is now (the lid where it is), at every yaw, and its shadows.
+    const s = shadowFrustum(turningPoints, fixedPoints, SUN_AT, 0.12);
+    key.target.position.fromArray(s.target); key.position.copy(key.target.position).addScaledVector(SUN, -s.distance);
+    Object.assign(key.shadow.camera, { left: s.left, right: s.right, top: s.top, bottom: s.bottom, near: s.near, far: s.far });
+    key.shadow.camera.updateProjectionMatrix(); key.target.updateMatrixWorld(); key.shadow.needsUpdate = true;
+    const floor = shadowFloor(turningPoints, fixedPoints, SUN_AT, FLOOR_MARGIN);
+    shade.scale.set(floor.x[1] - floor.x[0], 1, floor.z[1] - floor.z[0]); shade.position.set((floor.x[0] + floor.x[1]) / 2, 0.001, (floor.z[0] + floor.z[1]) / 2);
     frameDirty = false;
   }
 

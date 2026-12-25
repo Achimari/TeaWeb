@@ -14,7 +14,7 @@ const subscribeTo = (query: string) => (onChange: () => void) => {
 };
 const subscribeReduced = subscribeTo(reducedQuery);
 // The set has a bounded frame of its own in the page's grid (globals.css: the scene region's tracks, its height from
-// their width and the screen's), with the strip of its three teas right under it. On wide screens a tea panel takes
+// their width and the screen's), with its four buttons right under it. On wide screens a tea panel takes
 // the reading region to its left, so the camera's frame changes only with the frame's size and the lid; stacked, an
 // open tea panel's sheet claims the bottom of the screen and the set glides above it. The book is a reader over the
 // whole screen (Book.tsx): while it is open (`held`) the page behind is inert and nothing here turns the pot or
@@ -30,7 +30,7 @@ const OWN_WHEEL = '.book, .panel, .actions, .masthead, dialog, a, button, input,
 export const WIDE = '(min-width: 1055px) and (min-height: 560px)'; // the 12-track spread: matches globals.css
 export const SHORT = '(orientation: landscape) and (max-height: 559.98px) and (min-width: 633px)'; // a phone on its side
 // public/still/room-*.webp, rendered from the running scene by scripts/build-still.mjs (it prints these).
-const STILLS = { wide: { width: 1381, height: 1260 }, short: { width: 615, height: 495 }, stacked: { width: 510, height: 706 } };
+const STILLS = { wide: { width: 1381, height: 1260 }, short: { width: 615, height: 495 }, stacked: { width: 510, height: 702 } };
 export type Layout = { sheet: boolean };
 // The frame inside the room's canvas, in CSS px.
 function frameIn(canvas: HTMLElement, frame: HTMLElement): Rect {
@@ -231,7 +231,7 @@ export default function TeapotStage({ ref, onOpen, active, badges, marks, inert,
     });
   };
   // The first turn the visitor makes, timed on its own (tea:input), apart from the scene's own startup.
-  // It also retires the turning cue: once the visitor has turned it, they know.
+  // It also retires the turning hint under the definition: once the visitor has turned it, they know.
   const firstInput = () => { if (!performance.getEntriesByName('tea:input').length) { performance.mark('tea:input'); stage.current?.setAttribute('data-turned', ''); } };
   function turnTo(next: number, direct = false) {
     cancelAnimationFrame(coasting.current); coasting.current = 0; // any new input takes over from a coasting turn
@@ -381,17 +381,16 @@ export default function TeapotStage({ ref, onOpen, active, badges, marks, inert,
     </div>
     <div ref={frame} className="turntable" onKeyDown={onKeyDown} inert={inert} data-hover={hover !== null}
       onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={() => { press.current = null; endTurn(); }} onPointerLeave={() => { if (!press.current) setHover(null); }}
-      {...(status !== 'failed' && { 'tabIndex': 0, 'role': 'group', 'aria-roledescription': '3D object', 'aria-label': 'Teapot and cup. Left and right arrow keys turn the teapot; Home faces it forward.' })}>
+      {...(status !== 'failed' && { 'tabIndex': 0, 'role': 'group', 'aria-roledescription': '3D object', 'aria-label': reduced ? 'Teapot and cup. Drag, or use the left and right arrow keys, to turn the teapot; Home faces it forward.' : 'Teapot and cup. Scroll or drag to turn the teapot, or use the left and right arrow keys; Home faces it forward.' })}>
       {/* The torn edge beside the set, in three pieces that meet: over the frame, beside it and its actions, under them. */}
       <div className="tear-upright" aria-hidden><Tear kind="top"/><Tear kind="middle"/><Tear kind="bottom"/></div>
       {status === 'ready' && PARTS.map(({ part }) => <span key={part} ref={(node) => { pins.current[part] = node; }} className="hotspot-pin" data-active={highlighted === part} aria-hidden/>)}
     </div>
     {/* In flow under the still, never over it: the cup stays whole at any size or text scale. */}
     {status === 'failed' && <p className="stage-note">This device can’t turn the teapot, so its three parts are buttons here.</p>}
-    {/* The strip: one line of type on a warm-white band under the set, at every size, whatever the scene is doing: the
-        three teas and the way into the book, each with its live state beside it (a place kept for the longest, so nothing shifts), and, until
-        the first turn, one quiet line saying how to turn the set with this device's input. The part a label names
-        lights on the clay as the label is pointed at or focused; pointing at a part underlines its label. */}
+    {/* The actions: four plain buttons under the set, at every size, whatever the scene is doing: the three teas, each
+        with its live state beside it only while it has one, and the way into the book. The part a button names lights
+        on the clay while the button is pointed at or focused; pointing at a part lights its button. */}
     <div className="actions">
       <ul className="hotspots" aria-label="The tea table" inert={inert}>
         {PARTS.map(({ part, label }) => <li key={part}>
@@ -399,12 +398,11 @@ export default function TeapotStage({ ref, onOpen, active, badges, marks, inert,
             onClick={(event) => onOpen(part, event.currentTarget)}
             onPointerEnter={() => setHover(part)} onPointerLeave={() => { if (focused.current !== part) setHover(null); }}
             onFocus={() => { focused.current = part; setHover(part); }} onBlur={() => { focused.current = null; setHover(null); }}>
-            <span className="hotspot-label">{label}</span>{part !== 'cup' && <>{' '}<span className="hotspot-state">{badges[part] && <span className="hotspot-badge">{badges[part]}</span>}</span></>}
+            <span className="hotspot-label">{label}</span>{badges[part] && <>{' '}<span className="hotspot-state"><span className="hotspot-badge">{badges[part]}</span></span></>}
           </button>
         </li>)}
         {book && <li>{book}</li>}
       </ul>
-      <p className="turn-cue" aria-hidden><span className="cue-fine">Scroll or drag to turn</span><span className="cue-touch">Swipe or drag to turn</span><span className="cue-keys">Drag, or use the arrow keys, to turn</span></p>
     </div>
     {children}
   </div>;

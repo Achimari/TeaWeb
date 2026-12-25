@@ -29,11 +29,11 @@ export default function TeaParty({ book }: { book: BookState }) {
   const [announcement, setAnnouncement] = useState('');
   const trigger = useRef<HTMLElement | null>(null);
   const panel = useRef<HTMLElement>(null);
-  // The shared line and timer: the strip's states and the spout's clock stay current with everyone's changes.
+  // The shared line and timer: the buttons' states and the spout's clock stay current with everyone's changes.
   const graffiti = useGraffiti(book), pot = useRef<PotHandle>(null), { viewer } = graffiti.book;
   const tea = useTeaState(graffiti.refresh), timer = tea.timer, place = tea.state?.line.me ?? null;
   // Your place in line belongs to your account: signing in or out (or switching accounts) reads the line again, so the
-  // strip's place and "you" follow whoever is signed in now.
+  // line button's place and "you" follow whoever is signed in now.
   const who = viewer?.username ?? null, seenWho = useRef(who), { refresh: refreshTea } = tea;
   useEffect(() => { if (seenWho.current !== who) { seenWho.current = who; refreshTea(); } }, [who, refreshTea]);
 
@@ -101,7 +101,7 @@ export default function TeaParty({ book }: { book: BookState }) {
   const [flat, setFlat] = useState(false); // no 3D on this device: the book says what is on the pot instead of pointing at it
   // Marks on the pot whose ink didn't come. The open book says so itself; closed, the note under the entry does.
   const faintOnPot = flat || bookOpen ? [] : graffiti.book.placements.map((p) => p.id).filter((id) => graffiti.faint.has(id));
-  // Focus returns to what opened the panel after it has gone (on phones the strip reappears only then).
+  // Focus returns to what opened the panel after it has gone (on phones the buttons reappear only then).
   useEffect(() => {
     const from = trigger.current; if (open !== null || !from) return;
     (from.isConnected ? from : document.querySelector<HTMLElement>('.account'))?.focus({ preventScroll: !from.closest('.book') });
@@ -126,7 +126,7 @@ export default function TeaParty({ book }: { book: BookState }) {
   // Live changes (someone else's timer, your place moving up) never move it; the panels handle your own actions.
   useEffect(() => { if (open && panel.current) (panel.current.querySelector<HTMLElement>('[data-autofocus]') ?? panel.current).focus(); }, [open]);
 
-  // The layout's two measured heights (LAYOUT-AND-FORM.md): B, the masthead's foot, and A, the strip under the set.
+  // The layout's two measured heights (LAYOUT-AND-FORM.md): B, the masthead's foot, and A, the buttons under the set.
   // globals.css sizes the short-landscape frame from them and sets the entry level with the frame.
   const page = useRef<HTMLElement>(null);
   useEffect(() => {
@@ -153,13 +153,16 @@ export default function TeaParty({ book }: { book: BookState }) {
       </div>
     </header>
     {/* The feature: one dictionary entry, set as real text like the framed print: the headword, the pronunciation with a
-        true bold italic "noun.", one fine rule, the definition. The way into the book is in the strip with the teas;
+        true bold italic "noun.", one fine rule, the definition. The way into the book is the last button under the set;
         under the entry come only the pot's ink note and the way back to a mark you went to see. */}
     <div className="lede">
       <article className="entry" aria-labelledby="headword" inert={resting}>
         <h1 id="headword" className="headword">Tea.</h1>
         <p className="pron">[tee] <b><i>noun.</i></b></p>
         <p className="definition">a hot beverage made by infusing the dried crushed leaves of the tea plant in boiling water.<br/>the ultimate comfort drink.</p>
+        {/* Until the first turn, one quiet line on the paper saying how to turn the set with this device's input. Hidden
+            from assistive tech: the turntable's own name says it. Short screens leave it out for the buttons. */}
+        <p className="turn-cue" aria-hidden><span className="cue-fine">Scroll or drag to turn</span><span className="cue-touch">Swipe or drag to turn</span><span className="cue-keys">Drag, or use the arrow keys, to turn</span></p>
       </article>
       {(faintOnPot.length > 0 || returnTo) && <div className="stickers" inert={resting}>
         {faintOnPot.length > 0 && <p className="pot-note">{faintOnPot.length === 1 ? 'A mark' : `${faintOnPot.length} marks`} on the teapot didn’t load. <button type="button" className="link inline" onClick={() => { graffiti.retryInk(faintOnPot); opener.current?.focus(); }}>Try again</button></p>}
@@ -180,7 +183,7 @@ export default function TeaParty({ book }: { book: BookState }) {
         {open === 'cup' && <LastFivePanel timeZone={tea.state?.timeZone ?? 'Europe/Riga'} timer={timer}/>}
       </section>}
     </TeapotStage>
-    {/* The reader: a layer of its own over the whole screen, outside the set and its strip. */}
+    {/* The reader: a layer of its own over the whole screen, outside the set and its buttons. */}
     <Book graffiti={graffiti} announce={setAnnouncement} askToSignIn={askToSignIn} inert={modal} flat={flat} onShow={showMark} open={bookOpen} onClose={closeBook} root={bookRoot}/>
     <p className="sr-only" role="status" aria-live="polite">{announcement}</p>
     <p className="sr-only" role="status" aria-live="assertive">{timer.status === 'ready' ? 'The pot’s ready.' : ''}</p>

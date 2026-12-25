@@ -32,7 +32,7 @@ The book and the object are the interface. You turn pages, draw, and watch the i
 ## Capabilities and Constraints
 
 - **The graffiti book:**
-  - Closed on arrival, so the entry and the teapot are what a visitor sees first. **Add stickers**, the last text action in the strip under the set, beside the three teas, opens it at every width. There is one opener in the page.
+  - Closed on arrival, so the entry and the teapot are what a visitor sees first. **Add stickers**, the last of the four buttons under the set, the cobalt one after the three teas, opens it at every width. There is one opener in the page.
   - The flow is Add stickers → choose an artwork → **Add to the teapot** → **On the teapot** with **See it there** beside the mark. See it there closes the reader, shows the pot and turns it the shortest way to the mark; **Back to “title”** under the entry returns to the same mark.
   - Open, it is a reader over the whole screen at every width, holding a bound book at the screen's centre: a spread of two pages W = min(free width, 1.5 × free height, 1120px), H = W / 1.5, or one bound page where two would be cramped. One sticker to a page, numbered the same at every size ("Pages 1–2 of 20" on a laptop, "Page 1 of 20" on a phone, with the originals). Newest marks first, the twenty originals at the back. The page behind keeps its scroll position and the pot its turn.
   - An empty book invites the first drawing. If the book can't be read, the page area says so with Try again; it is never a blank spread with only a page count.

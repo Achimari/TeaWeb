@@ -1,10 +1,28 @@
 # The tea room
 
-The page uses one generated image at [public/room/tea-room.webp](../../../public/room/tea-room.webp). The artwork was generated from the [desktop room capture](qa/realism-after/1440x900-1-rest.png) with the table empty, then encoded as a 1374 × 1145 WebP with `cwebp -q 87 -m 6 -sharp_yuv`. The oak grain, garden, window and chair are all in this image. CSS crops it behind the transparent WebGL canvas and the three transparent fallback images. The live shadow plane and foot contact shadows stay aligned with the ceramics.
+The page uses one image, [public/room/oak-window.webp](../../../public/room/oak-window.webp) (1536 × 1024, 132,744 bytes): an empty oak table running from its rear edge to the bottom of the frame, a garden casement behind it on the left with a linen curtain at its side, and a bentwood chair at the right. It is the generated room study supplied with the December 2026 room brief, prepared from the earlier room image, which was in turn generated from the [Blender room capture](qa/realism-after/1440x900-1-rest.png). It ships unchanged; the editable reference is [qa/room-study/tea-room-study.webp](qa/room-study/tea-room-study.webp), and the earlier image (straight-on, parallel board joints and a visible front lip, which disagreed with the camera looking down on the table) is kept as [qa/room-study/tea-room-original.webp](qa/room-study/tea-room-original.webp). It has a new name so the hour-long cache on `/room/*` cannot serve the old photograph under the new crop.
 
-Run `node scripts/build-still.mjs http://localhost:3210` against a running build when the vessels, framing or lighting change. A room image replacement only needs a new background and a crop check.
+**Landmarks** (fractions of the image, used by `e2e/room.spec.ts` and `qa/room-study/compare.mjs`): the panes end at 0.283 of its height, the sill's front at 0.376, and the table's rear edge falls from 0.363 at the left edge to 0.45 at the right.
 
-The photograph recedes behind the ceramics: `.room::before` lays it under a soft veil of the paper's light with `saturate(0.8) contrast(0.92) brightness(1.01)`, and each layout closes in on the table through `--room-size`, `--room-x` and `--room-y` (globals.css), so most of the chair leaves the frame and the window becomes a band of garden light above the sill: `auto 120%` at 18% / 72% side by side, `auto 132%` at 34% / 62% on tablets, `auto 118%` at 40% / 82% on phones. The first frame, the 3D scene and the fallback still all sit over this same crop. The ceramic framing and lighting did not change, so the stills were not rebuilt.
+**Crop** (`globals.css`, `.room::before`): the photograph as it is, with no veil and no filter, on a box `--room-h` of the room tall that stands on the room's foot, `background-size: cover` at `--room-x` 26%, `--room-y` 50%. So it is never stretched or tiled, is at least that much taller than the room, and on a wide short room grows to reach both sides; `--room-y` only matters then (half its extra height above the room, half below). `--room-h`: 120% side by side (desktop and a phone on its side), 106% on tablets (so the table is not a long empty band behind the set and more of the window shows; the chair's edge comes in at the right), 118% on phones and 128% under 360px. Measured at rest (CSS px in the room, `node design/tea-editorial/tea-room/qa/room-study/compare.mjs`):
+
+| Viewport | Room | Garden ends | Rear edge behind the knob | Knob | Feet (pot, cup) |
+| --- | --- | --- | --- | --- | --- |
+| 1440 × 900 | 1081 × 900 | 126 | 250 | 307 | 584, 562 |
+| 1100 × 700 | 776 × 700 | 98 | 195 | 245 | 433, 418 |
+| 820 × 1180 | 820 × 649 | 156 | 234 | 304 | 471, 457 |
+| 390 × 844 | 390 × 502 | 78 | 141 | 191 | 301, 292 |
+| 320 × 568 | 320 × 358 | 30 | 79 | 77 | 167, 160 |
+| 667 × 375 | 495 × 375 | 52 | 104 | 126 | 244, 235 |
+| 1440 × 500 | 995 × 500 | 56 | 136 | 142 | 295, 284 |
+
+The pot's foot is projected at (0, 0, 0) and the cup's at (3.33, 0, −0.78) through the page's own camera (`data-camera`: its position, the frame in the canvas and the canvas; the 26° field and `setViewOffset`). Both feet stand well in front of the rear edge everywhere, and the rear edge passes behind the lid, except at 320 × 568, where the set sits so high in a short room that the knob only just reaches it (the sill's front stays above the knob; only a sliver of garden is left under the tear). The room never moves as the pot turns.
+
+Without WebGL the note adds a row under the still, so on stacked and short layouts the room is about 62px taller and the same rule crops it 12–17% closer in; the set still stands on the oak under the window, but at 320 × 568 the sill's front comes about 8px down over the knob. Keeping the live scale there would need the note's height measured in script and the strip it uncovers filled; not done.
+
+**Light** (`teapot-scene.ts`, `framing.ts`): the sun comes through that window, from behind the set and to its left (`SUN` = (0.3, −0.68, 0.67), about 42° up), so shadows fall forward and a little right and are about as long as the piece is tall. The shadow receiver is fitted to every shadow the set can cast at any yaw with the lid where it is (`shadowFloor()`), so no shadow ends in a straight line on the oak (the old fixed tabletop stopped at z = 3.1, which projected to y 851–903 at 1440 × 900, under the buttons). The glaze's environment has one window: the casement at the back left, its curtain a dimmer glow along the left flank, and a dim pale wall on the shaded side as a white reflector would be.
+
+Run `node scripts/build-still.mjs http://localhost:3210` against a running build when the vessels, framing or lighting change (rebuilt for this pass). A room image replacement needs a new background, a new name, its landmarks above and a crop check (`e2e/room.spec.ts`).
 
 ## Earlier Blender room
 

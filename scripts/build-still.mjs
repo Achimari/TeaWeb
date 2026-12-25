@@ -25,7 +25,7 @@ for (const [name, { viewport: [width, height], spare: [t, r, b, l] }] of Object.
   // Everything but the room's canvas goes; the room layer grows by the spare margins (the camera keeps the frame's
   // projection, so the set stays exactly where it is), and nothing clips it.
   await page.addStyleTag({ content: `.tea{overflow:visible!important}.masthead,.entry,.actions,.turn-cue,.hotspot-pin,.tear,.tear-upright,.stage-note,nextjs-portal{visibility:hidden!important}
-    html,body,.tea,.room{background:transparent!important}
+    html,body,.tea,.room{background:transparent!important}.room::before{display:none!important}
     .room{margin:-${t}px -${r}px -${b}px -${l}px!important;overflow:visible!important}` });
   await page.waitForFunction(() => document.querySelector('.stage')?.getAttribute('data-camera')?.split(' ')[7] !== undefined);
   await page.waitForTimeout(1200);

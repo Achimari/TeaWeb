@@ -158,7 +158,7 @@ test('one room image stays behind the still and the live set without fetching th
   const rooms: string[] = [];
   page.on('request', (request) => {
     const path = new URL(request.url()).pathname;
-    if (path === '/models/room.glb' || path === '/room/tea-room.webp') rooms.push(path);
+    if (path === '/models/room.glb' || /^\/room\//.test(path)) rooms.push(path);
   });
   let release!: () => void;
   const held = new Promise<void>((resolve) => { release = resolve; });
@@ -167,12 +167,12 @@ test('one room image stays behind the still and the live set without fetching th
   try {
     await page.goto('/', { waitUntil: 'domcontentloaded' });
     await expect(page.locator('.still')).toBeVisible();
-    await expect.poll(() => room.evaluate((n) => getComputedStyle(n, '::before').backgroundImage)).toMatch(/tea-room\.webp/); // the photograph, under its veil
+    await expect.poll(() => room.evaluate((n) => getComputedStyle(n, '::before').backgroundImage)).toMatch(/oak-window\.webp/); // the photograph
   } finally { release(); }
   await expect(page.locator('.stage')).toHaveAttribute('data-status', 'ready');
   await expect(page.locator('.still')).toHaveCount(0);
-  await expect.poll(() => room.evaluate((n) => getComputedStyle(n, '::before').backgroundImage)).toMatch(/tea-room\.webp/); // the photograph, under its veil
-  expect(rooms).toEqual(['/room/tea-room.webp']);
+  await expect.poll(() => room.evaluate((n) => getComputedStyle(n, '::before').backgroundImage)).toMatch(/oak-window\.webp/); // the photograph
+  expect(rooms).toEqual(['/room/oak-window.webp']); // one room image, and no room model
 });
 
 // The still stays until the scene has drawn a frame: "ready" follows the first render, and the first handled input is

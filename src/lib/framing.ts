@@ -66,3 +66,65 @@ export const CUP_TALL = [3.33, 0, -0.78] as const;
 // 3.33 units from the axis at least), so the set is narrower, the pot can be framed larger and the cup reads as its
 // smaller companion behind it.
 export const CUP_WIDE = [3.33, 0, -0.78] as const;
+
+// The sun's shadow camera, fitted to the set rather than to a fixed square, so its texels are spent where shadows are.
+// `turning` (the pot, lid wherever it is) turns about the y axis at any yaw; `fixed` (the cup) doesn't; both in world
+// units with the table at y = 0. three.js points a directional light's shadow camera from the light toward its target:
+// z back toward the light, x level. Across the light (x, y) the set's own outline bounds its shadow, which only slides
+// along the light; in depth the box runs from the nearest point of the set to where the farthest shadow meets the table.
+export type ShadowFrustum = { target: Vec3; distance: number; left: number; right: number; top: number; bottom: number; near: number; far: number };
+export function shadowFrustum(turning: ArrayLike<number>, fixed: ArrayLike<number>, sun: Vec3, margin: number, distance = 20): ShadowFrustum {
+  const z: Vec3 = [-sun[0], -sun[1], -sun[2]], level = Math.hypot(z[2], z[0]), x: Vec3 = [z[2] / level, 0, -z[0] / level];
+  const y: Vec3 = [z[1] * x[2] - z[2] * x[1], z[2] * x[0] - z[0] * x[2], z[0] * x[1] - z[1] * x[0]];
+  // The extremes of a point turned through every yaw, along an axis: its height's share plus its circle's reach.
+  const extent = (axis: Vec3, toFloor = false) => {
+    const across = Math.hypot(axis[0], axis[2]);
+    let low = Infinity, high = -Infinity;
+    const take = (value: number, height: number) => { const v = value - (toFloor ? height / sun[1] : 0); low = Math.min(low, v); high = Math.max(high, v); };
+    for (let i = 0; i < turning.length; i += 3) {
+      const r = Math.hypot(turning[i], turning[i + 2]), h = turning[i + 1];
+      take(h * axis[1] + r * across, h); take(h * axis[1] - r * across, h);
+    }
+    for (let i = 0; i < fixed.length; i += 3) take(fixed[i] * axis[0] + fixed[i + 1] * axis[1] + fixed[i + 2] * axis[2], fixed[i + 1]);
+    return { low, high };
+  };
+  const ex = extent(x), ey = extent(y), occluders = extent(sun), shadows = extent(sun, true);
+  // Centred across the light, standing on the table under that centre.
+  const cx = (ex.low + ex.high) / 2, cy = (ey.low + ey.high) / 2, hx = (ex.high - ex.low) / 2 + margin, hy = (ey.high - ey.low) / 2 + margin;
+  // The point whose light-space (x, y) is (cx, cy) on the table plane.
+  const along = (cx * x[1] + cy * y[1]) / sun[1];
+  const target: Vec3 = [cx * x[0] + cy * y[0] - along * sun[0], 0, cx * x[2] + cy * y[2] - along * sun[2]];
+  const t = target[0] * sun[0] + target[1] * sun[1] + target[2] * sun[2];
+  return { target, distance, left: -hx, right: hx, bottom: -hy, top: hy, near: Math.max(0.1, distance + occluders.low - t - margin), far: distance + Math.max(occluders.high, shadows.high) - t + margin };
+}
+// The PCF filter's radius in texels for a shadow map of this size: the same softness on the table at every size (it
+// scales with the texel), and few enough texels that three's five rotated taps blend instead of dithering. The maps
+// are 1024 (desktop) and 512 (coarse pointers): over the fitted camera that is a soft window edge of about 0.04 units.
+export const SHADOW_RADIUS_1024 = 4.5;
+export const shadowRadius = (mapSize: number) => SHADOW_RADIUS_1024 * (mapSize / 1024);
+
+// The sunlight's direction of travel (unit, world units, Y-up): from the garden window behind the set and to its left,
+// down at about 42°, so the set's shadows fall forward toward the viewer and a little to the right, the way the light
+// lies on the room photograph's oak (public/room/oak-window.webp). Steeper than the old 36°, so a shadow is about as
+// long as the piece is tall and ends well before the buttons instead of running under them.
+export const SUN: Vec3 = (() => { const v = [0.3, -0.68, 0.67], l = Math.hypot(...v); return [v[0] / l, v[1] / l, v[2] / l] as const; })();
+
+// The table area that has to receive the set's shadows: every point of the turning set (at every yaw) and of the cup,
+// carried down the light to the table (p − SUN × p.y / SUN.y), plus its own footprint, with a margin. A point at
+// radius r and height h sweeps a circle of radius r whose centre the light moves by h along the sun's floor direction,
+// so the bounds are exact without sampling the turn. The receiver is sized to this, so no shadow ends on a straight
+// edge of it; the shadow camera (shadowFrustum) holds the same shadows.
+export function shadowFloor(turning: ArrayLike<number>, fixed: ArrayLike<number>, sun: Vec3, margin: number): { x: [number, number]; z: [number, number] } {
+  const ax = -sun[0] / sun[1], az = -sun[2] / sun[1]; // the floor shift per unit of height
+  let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+  const take = (x: number, z: number, r: number) => { x0 = Math.min(x0, x - r); x1 = Math.max(x1, x + r); z0 = Math.min(z0, z - r); z1 = Math.max(z1, z + r); };
+  for (let i = 0; i < turning.length; i += 3) {
+    const r = Math.hypot(turning[i], turning[i + 2]), h = Math.max(0, turning[i + 1]);
+    take(0, 0, r); take(h * ax, h * az, r);
+  }
+  for (let i = 0; i < fixed.length; i += 3) {
+    const h = Math.max(0, fixed[i + 1]);
+    take(fixed[i], fixed[i + 2], 0); take(fixed[i] + h * ax, fixed[i + 2] + h * az, 0);
+  }
+  return { x: [x0 - margin, x1 + margin], z: [z0 - margin, z1 + margin] };
+}

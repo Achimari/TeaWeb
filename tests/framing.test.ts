@@ -82,3 +82,78 @@ test('the resting set is set down on the home line, while every yaw still fits a
   assert.ok(Math.abs(rest - home.bottom) < 1e-9 || Math.abs(lowest - window.bottom) < 1e-6, `rests at ${rest}, sweep low ${lowest}`);
   assert.ok(set.y >= centred.y - 1e-9, 'the camera only rises, to set the resting set lower in the frame');
 });
+
+// ---- The sun's shadow camera ------------------------------------------------------------------------------------
+import { shadowFrustum, shadowRadius } from '../src/lib/framing.ts';
+const SUN = SCENE_SUN; // the scene's own sun (framing.ts)
+// The light's own basis, as three.js builds it for a camera at the light looking along the sun: z back toward the light.
+function lightBasis(sun: readonly number[]) {
+  const z = sun.map((c) => -c), x = [z[2], 0, -z[0]], lx = Math.hypot(...x), xn = x.map((c) => c / lx);
+  const y = [z[1] * xn[2] - z[2] * xn[1], z[2] * xn[0] - z[0] * xn[2], z[0] * xn[1] - z[1] * xn[0]];
+  return { x: xn, y, z };
+}
+const dot = (a: readonly number[], b: readonly number[]) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+// A spout and a handle reaching 2.5 from the axis, a lid 2.4 high, and a cup set right and back.
+const POT = [2.5, 1.1, 0.2, -2.4, 1.3, -0.1, 0.3, 2.4, 0.1, 1.48, 0.8, 0, 0, 0.01, 0.86];
+const CUP = [3.33 + 0.78, 1.26, -0.78, 3.33 - 0.78, 0, -0.78, 3.33, 0.6, 0.02, 3.33, 1.0, -1.56];
+
+test('the shadow camera holds the whole turning set, the cup and their shadows on the table, and no more', () => {
+  const f = shadowFrustum(POT, CUP, SUN, 0.1), b = lightBasis(SUN);
+  const inside = (p: number[]) => {
+    const q = p.map((c, i) => c - f.target[i]), x = dot(q, b.x), y = dot(q, b.y);
+    assert.ok(x >= f.left - 1e-6 && x <= f.right + 1e-6 && y >= f.bottom - 1e-6 && y <= f.top + 1e-6, `(${p.map((c) => c.toFixed(2))}) at ${x.toFixed(3)}, ${y.toFixed(3)}`);
+    // Depth along the sun from the light, which stands 20 units back from the target: the point and where its shadow lands.
+    const depth = 20 + dot(q, SUN), floor = p.map((c, i) => c - SUN[i] * (p[1] / SUN[1])), toFloor = 20 + dot(floor.map((c, i) => c - f.target[i]), SUN);
+    assert.ok(depth >= f.near - 1e-6 && toFloor <= f.far + 1e-6, `depth ${depth.toFixed(2)}–${toFloor.toFixed(2)} in ${f.near.toFixed(2)}–${f.far.toFixed(2)}`);
+  };
+  for (let k = 0; k < 72; k++) {
+    const a = (k / 72) * Math.PI * 2, c = Math.cos(a), s = Math.sin(a);
+    for (let i = 0; i < POT.length; i += 3) inside([POT[i] * c + POT[i + 2] * s, POT[i + 1], -POT[i] * s + POT[i + 2] * c]);
+  }
+  for (let i = 0; i < CUP.length; i += 3) inside(CUP.slice(i, i + 3));
+  // Tight: on each side some point of the set comes within the margin (plus the sampling of the turn) of the edge.
+  const sweep = Math.hypot(2.5, 0.2);
+  assert.ok(f.right - f.left < 2 * sweep + 0.78 * 2 + 3.33 + 0.4, `width ${(f.right - f.left).toFixed(2)}`);
+  assert.ok(f.right - f.left < 14 && f.top - f.bottom < 14, 'tighter than the old 14-unit square');
+});
+
+test('the shadow’s softness is the same on every map size', () => {
+  assert.equal(shadowRadius(1024) / 1024, shadowRadius(512) / 512, 'radius × texel is constant');
+  for (const size of [512, 1024]) assert.ok(shadowRadius(size) <= 6, `few enough texels at ${size} that five taps leave no grain`);
+});
+
+// ---- The shadow receiver --------------------------------------------------------------------------------------
+import { shadowFloor, SUN as SCENE_SUN } from '../src/lib/framing.ts';
+// The point where a ray from the sun through p meets the table: p − SUN × (p.y / SUN.y).
+const onFloor = (p: readonly number[], sun: readonly number[]) => [p[0] - sun[0] * (p[1] / sun[1]), p[2] - sun[2] * (p[1] / sun[1])];
+
+test('the shadow receiver holds every shadow of the turning set and the cup, at every yaw, with the lid up or down', () => {
+  // The lid open: knob tipped back and up over the pot's far side, its edge higher than it sits.
+  const open = [...POT, -0.6, 2.9, 0.5, 0.9, 2.6, -0.4];
+  for (const pot of [POT, open]) {
+    const floor = shadowFloor(pot, CUP, SCENE_SUN, 0.3);
+    const inside = (p: readonly number[], what: string) => {
+      const [x, z] = onFloor(p, SCENE_SUN);
+      assert.ok(x >= floor.x[0] + 0.3 - 1e-6 && x <= floor.x[1] - 0.3 + 1e-6 && z >= floor.z[0] + 0.3 - 1e-6 && z <= floor.z[1] - 0.3 + 1e-6, `${what} shadow (${x.toFixed(2)}, ${z.toFixed(2)}) outside x ${floor.x.map((v) => v.toFixed(2))} z ${floor.z.map((v) => v.toFixed(2))}`);
+    };
+    for (let k = 0; k < 120; k++) {
+      const a = (k / 120) * Math.PI * 2, c = Math.cos(a), s = Math.sin(a);
+      for (let i = 0; i < pot.length; i += 3) inside([pot[i] * c + pot[i + 2] * s, pot[i + 1], -pot[i] * s + pot[i + 2] * c], `pot at ${k * 3}°`);
+    }
+    for (let i = 0; i < CUP.length; i += 3) inside(CUP.slice(i, i + 3), 'cup');
+  }
+});
+
+test('the receiver is fitted, not a fixed slab: it ends just past the farthest shadow and behind the set', () => {
+  const floor = shadowFloor(POT, CUP, SCENE_SUN, 0.3);
+  // The farthest forward a shadow reaches: the highest point on its widest circle, carried along the light.
+  const reach = Math.max(...Array.from({ length: POT.length / 3 }, (_, i) => Math.hypot(POT[i * 3], POT[i * 3 + 2]) - POT[i * 3 + 1] * (SCENE_SUN[2] / SCENE_SUN[1])));
+  assert.ok(Math.abs(floor.z[1] - (reach + 0.3)) < 1e-6, `front ${floor.z[1].toFixed(3)} for a reach of ${reach.toFixed(3)}`);
+  assert.ok(floor.z[1] > 3.1, 'past the old tabletop front (z = 3.1), where the shadow used to stop in a straight line');
+  assert.ok(floor.z[0] >= -2.6 - 0.3 - 1e-6, 'nothing behind the set: the light is behind it, so no shadow falls back');
+});
+
+test('the sun is behind the set and to its left, so shadows fall forward and a little right', () => {
+  assert.ok(SCENE_SUN[1] < 0 && SCENE_SUN[2] > 0 && SCENE_SUN[0] > 0, 'travelling down, toward the viewer and to the right');
+  assert.ok(Math.abs(Math.hypot(...SCENE_SUN) - 1) < 1e-9, 'a unit direction');
+});

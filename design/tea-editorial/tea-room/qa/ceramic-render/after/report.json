@@ -1,0 +1,28 @@
+{
+  "desktop:renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M3 Pro, Unspecified Version)",
+  "desktop:buffer": "1081×900 for 1081×900",
+  "retina:renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M3 Pro, Unspecified Version)",
+  "retina:buffer": "2162×1800 for 1081×900",
+  "phone:renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M3 Pro, Unspecified Version)",
+  "phone:buffer": "780×1004 for 390×502",
+  "landscape:renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M3 Pro, Unspecified Version)",
+  "landscape:buffer": "990×750 for 495×375",
+  "desktop:timing": {
+    "tea:first-render": 298,
+    "tea:ready": 299,
+    "tea:environment": 203,
+    "inputToFrame": 16.5
+  },
+  "retina:timing": {
+    "tea:first-render": 298,
+    "tea:ready": 298,
+    "tea:environment": 196,
+    "inputToFrame": 16.5
+  },
+  "phone:timing": {
+    "tea:first-render": 288,
+    "tea:ready": 289,
+    "tea:environment": 193,
+    "inputToFrame": 16.6
+  }
+}

@@ -1,0 +1,338 @@
+{
+  "1440x900": {
+    "camera": "1.513 4.568 8.291 150 162.96875 865.75 554.0625 1081 900",
+    "belly": 386,
+    "set": "77 139 906 476",
+    "room": [
+      1081,
+      900
+    ],
+    "background": "26% 50% / cover",
+    "photo": {
+      "left": -140,
+      "top": -180,
+      "width": 1620,
+      "height": 1080
+    },
+    "potFoot": [
+      518,
+      584
+    ],
+    "cupFoot": [
+      934,
+      562
+    ],
+    "knob": [
+      512,
+      307
+    ],
+    "rearEdge": {
+      "atKnob": 250,
+      "atPot": 250,
+      "atCup": 274
+    },
+    "paneBottom": 126,
+    "blank": false,
+    "receiverFront": [
+      [
+        423,
+        851
+      ],
+      [
+        1046,
+        903
+      ]
+    ],
+    "rooms": [
+      "/room/oak-window.webp"
+    ]
+  },
+  "1100x700": {
+    "camera": "1.502 4.473 8.188 150 155.546875 576.421875 368.890625 776 700",
+    "belly": 261,
+    "set": "48 87 607 314",
+    "room": [
+      776,
+      700
+    ],
+    "background": "26% 50% / cover",
+    "photo": {
+      "left": -126,
+      "top": -140,
+      "width": 1260,
+      "height": 840
+    },
+    "potFoot": [
+      394,
+      433
+    ],
+    "cupFoot": [
+      675,
+      418
+    ],
+    "knob": [
+      390,
+      245
+    ],
+    "rearEdge": {
+      "atKnob": 195,
+      "atPot": 195,
+      "atCup": 211
+    },
+    "paneBottom": 98,
+    "blank": false,
+    "receiverFront": [
+      [
+        330,
+        613
+      ],
+      [
+        753,
+        649
+      ]
+    ],
+    "rooms": [
+      "/room/oak-window.webp"
+    ]
+  },
+  "820x1180": {
+    "camera": "1.991 6.137 10.587 131.84375 112 556.296875 445.03125 820 649",
+    "belly": 239,
+    "set": "40 187 554 394",
+    "room": [
+      820,
+      649
+    ],
+    "background": "26% 50% / cover",
+    "photo": {
+      "left": -55,
+      "top": -39,
+      "width": 1032,
+      "height": 688
+    },
+    "potFoot": [
+      354,
+      471
+    ],
+    "cupFoot": [
+      615,
+      457
+    ],
+    "knob": [
+      350,
+      304
+    ],
+    "rearEdge": {
+      "atKnob": 234,
+      "atPot": 234,
+      "atCup": 250
+    },
+    "paneBottom": 156,
+    "blank": false,
+    "receiverFront": [
+      [
+        299,
+        629
+      ],
+      [
+        647,
+        657
+      ]
+    ],
+    "rooms": [
+      "/room/oak-window.webp"
+    ]
+  },
+  "390x844": {
+    "camera": "1.954 5.943 10.316 17.546875 73.8125 354.90625 283.90625 390 502",
+    "belly": 157,
+    "set": "22 115 359 250",
+    "room": [
+      390,
+      502
+    ],
+    "background": "26% 50% / cover",
+    "photo": {
+      "left": -129,
+      "top": -90,
+      "width": 888,
+      "height": 592
+    },
+    "potFoot": [
+      158,
+      301
+    ],
+    "cupFoot": [
+      330,
+      292
+    ],
+    "knob": [
+      156,
+      191
+    ],
+    "rearEdge": {
+      "atKnob": 141,
+      "atPot": 142,
+      "atCup": 152
+    },
+    "paneBottom": 78,
+    "blank": false,
+    "receiverFront": [
+      [
+        122,
+        405
+      ],
+      [
+        352,
+        424
+      ]
+    ],
+    "rooms": [
+      "/room/oak-window.webp"
+    ]
+  },
+  "320x568": {
+    "camera": "1.720 4.749 8.668 16 24 288 190.078125 320 358",
+    "belly": 126,
+    "set": "21 51 292 161",
+    "room": [
+      320,
+      358
+    ],
+    "background": "26% 50% / cover",
+    "photo": {
+      "left": -96,
+      "top": -100,
+      "width": 687,
+      "height": 458
+    },
+    "potFoot": [
+      132,
+      167
+    ],
+    "cupFoot": [
+      269,
+      160
+    ],
+    "knob": [
+      129,
+      77
+    ],
+    "rearEdge": {
+      "atKnob": 79,
+      "atPot": 79,
+      "atCup": 87
+    },
+    "paneBottom": 30,
+    "blank": false,
+    "receiverFront": [
+      [
+        99,
+        253
+      ],
+      [
+        299,
+        269
+      ]
+    ],
+    "rooms": [
+      "/room/oak-window.webp"
+    ]
+  },
+  "667x375": {
+    "camera": "1.521 4.339 8.017 64 75.171875 400.671875 227.8125 495 375",
+    "belly": 165,
+    "set": "47 48 400 192",
+    "room": [
+      495,
+      375
+    ],
+    "background": "26% 50% / cover",
+    "photo": {
+      "left": -47,
+      "top": -75,
+      "width": 675,
+      "height": 450
+    },
+    "potFoot": [
+      234,
+      244
+    ],
+    "cupFoot": [
+      412,
+      235
+    ],
+    "knob": [
+      231,
+      126
+    ],
+    "rearEdge": {
+      "atKnob": 104,
+      "atPot": 105,
+      "atCup": 115
+    },
+    "paneBottom": 52,
+    "blank": false,
+    "receiverFront": [
+      [
+        192,
+        358
+      ],
+      [
+        462,
+        381
+      ]
+    ],
+    "rooms": [
+      "/room/oak-window.webp"
+    ]
+  },
+  "1440x500": {
+    "camera": "1.232 3.764 7.354 64 114 865.75 260 995 500",
+    "belly": 208,
+    "set": "254 26 700 209",
+    "room": [
+      995,
+      500
+    ],
+    "background": "26% 50% / cover",
+    "photo": {
+      "left": 0,
+      "top": -132,
+      "width": 995,
+      "height": 663
+    },
+    "potFoot": [
+      473,
+      295
+    ],
+    "cupFoot": [
+      695,
+      284
+    ],
+    "knob": [
+      471,
+      142
+    ],
+    "rearEdge": {
+      "atKnob": 136,
+      "atPot": 136,
+      "atCup": 149
+    },
+    "paneBottom": 56,
+    "blank": false,
+    "receiverFront": [
+      [
+        423,
+        439
+      ],
+      [
+        784,
+        469
+      ]
+    ],
+    "rooms": [
+      "/room/oak-window.webp"
+    ]
+  }
+}

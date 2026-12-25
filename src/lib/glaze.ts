@@ -1,8 +1,8 @@
 // The painted stoneware finish, made in the browser so it costs no download. A canvas atlas holds the cut-paper
 // planes (cobalt, ultramarine, cyan, a little lemon) for the pot's wall, the cup's wall and the lid, laid out by
 // angle and height, exactly the way the slots are (src/lib/teapot-art.ts). The shader adds what a kiln does: fine
-// pigment speckle, throwing rings in the normal, glaze pooling above the foot, a bare clay foot ring, a glossier
-// and rougher surface by turns. The belly band the stickers use (0.36 to 1.24 high) is kept blue on blue, so every
+// pigment speckle, throwing rings in the normal, glaze pooling above the foot, a bare clay foot ring, and a finish by
+// region: a satin body, a glassier shoulder, handle and spout, a matte foot. The belly band the stickers use (0.36 to 1.24 high) is kept blue on blue, so every
 // mark on it stays legible; cyan and lemon live on the shoulder, the lower belly, the lid, the spout and the cup.
 import * as THREE from 'three';
 import { BODY_PROFILE, RIM_Y } from './body-profile.mjs';
@@ -123,11 +123,15 @@ float pNoise(vec3 x) {
   return mix(mix(mix(pHash(i), pHash(i + vec3(1, 0, 0)), f.x), mix(pHash(i + vec3(0, 1, 0)), pHash(i + vec3(1, 1, 0)), f.x), f.y),
     mix(mix(pHash(i + vec3(0, 0, 1)), pHash(i + vec3(1, 0, 1)), f.x), mix(pHash(i + vec3(0, 1, 1)), pHash(i + vec3(1, 1, 1)), f.x), f.y), f.z);
 }
-// One dot or none in each cell of a 3D lattice: round flecks that sit on any surface.
-float pFleck(vec3 p, float density, float size) {
+// One dot or none in each cell of a 3D lattice: round flecks that sit on any surface. Antialiased over the pixel's own
+// footprint, and where a fleck would be smaller than about a pixel (the page's actual size, a far turn) it gives way to
+// its average tone, so the glaze doesn't sparkle with pinholes as it turns.
+float pFleck(vec3 p, float density, float radius) {
   vec3 c = floor(p), l = fract(p);
   vec3 o = 0.3 + 0.4 * vec3(pHash(c + 1.3), pHash(c + 2.7), pHash(c + 5.1));
-  return step(1.0 - density, pHash(c)) * (1.0 - smoothstep(size * 0.55, size, length(l - o)));
+  float w = length(fwidth(p)) * 0.5 + 1e-4;
+  float spot = step(1.0 - density, pHash(c)) * (1.0 - smoothstep(radius - w, radius + w, length(l - o)));
+  return mix(spot, density * 3.1416 * radius * radius, smoothstep(0.3, 0.75, 2.0 * w));
 }
 // The angle round the part, without a seam: of the two cuts (behind, in front) use the one this pixel isn't on.
 float pAround(vec2 xz) {
@@ -143,7 +147,9 @@ float pRadius(float y) { float f = clamp(y / ${RIM_Y.toFixed(3)}, 0.0, 1.0) * ${
 `;
 const PAINT = /* glsl */ `
 vec3 gP = vPaint; float gY = gP.y, gR = length(gP.xz), gN = pNoise(gP * vec3(5.0, 9.0, 5.0)), gFine = pNoise(gP * 38.0);
-vec3 gPaint = uCobalt; float gRough = 0.36 + 0.14 * gN, gRings = 0.0, gGlazed = 1.0;
+// Fired glaze over pigment: a satin body, a smoother, glassier shoulder where the glaze ran thick over the turn, glassy
+// pools above the foot, smooth handle and spout, a matte bare foot.
+vec3 gPaint = uCobalt; float gRough = 0.32 + 0.08 * gN, gRings = 0.0, gGlazed = 1.0;
 int gMode = int(uMode + 0.5);
 if (gMode == 0) {
   bool gHandle = gP.x < -0.4 && gR > pRadius(gY) + 0.05 && gY > 0.25;
@@ -153,51 +159,69 @@ if (gMode == 0) {
     vec2 gQ = gP.xy - vec2(-1.84, 1.0); float gTurn = atan(gQ.y, gQ.x), gOut = length(gQ);
     float gLemon = step(1.7, gTurn) * step(gTurn, 2.55 + 0.1 * gFine) * step(0.6, gOut) * step(abs(gP.z), 0.07 + 0.03 * gFine);
     gPaint = mix(gPaint, uLemon, gLemon);
+    gRough = 0.24 + 0.05 * gN;
   } else {
     gRings = 1.0;
     gPaint = pAtlas(pAround(gP.xz), (1.0 - gY / ${RIM_Y.toFixed(3)}) * 0.5, 0.0, 0.5);
-    float gPool = 1.0 - smoothstep(0.13, 0.24 + 0.03 * gN, gY); gPaint = mix(gPaint, uUltra, 0.45 * gPool); gRough -= 0.12 * gPool; // glaze runs down and gathers above the foot
+    gRough = mix(0.34, 0.2, smoothstep(1.12, 1.5, gY)) + 0.07 * (gN - 0.5);
+    float gPool = 1.0 - smoothstep(0.13, 0.24 + 0.03 * gN, gY); gPaint = mix(gPaint, uUltra, 0.45 * gPool); gRough -= 0.14 * gPool; // glaze runs down and gathers above the foot
     if (gY < 0.112 + 0.012 * gFine) { gPaint = uClay; gGlazed = 0.0; }
   }
 } else if (gMode == 1) {
   gPaint = mix(uCobalt, uCyan, smoothstep(1.45, 2.0, gP.x + 0.2 * (gN - 0.5))); // cobalt at the root, cyan up the rise
+  gRough = 0.26 + 0.05 * gN;
   gPaint = mix(gPaint, uUltra, (1.0 - smoothstep(0.0, 0.2, abs(gP.y - 1.05 - 0.6 * (gP.x - 1.4)) - 0.04 * gFine)) * step(1.5, gP.x) * 0.9);
 } else if (gMode == 2) {
   gPaint = pAtlas(pAround(gP.xz), 0.75 + gR / ${LID_R} * 0.25, 0.75, 1.0);
   gPaint = mix(gPaint, uUltra, smoothstep(0.78, 0.85, gR)); // glaze thickens round the lid's edge
+  gRough = 0.36 + 0.06 * gN; // a broad sheen across the dome under the coat's window, never a hot spot
 } else if (gMode == 3) {
   gPaint = uCobalt;
-  if (gY > 0.448 + 0.01 * gFine) { gPaint = mix(uClay, uLiner, 0.4); gGlazed = 0.5; } // wiped clean on top, as dipped knobs are
+  gRough = 0.22;
+  if (gY > 0.448 + 0.01 * gFine) { gPaint = mix(uClay, uLiner, 0.4); gGlazed = 0.5; gRough = 0.62; } // wiped clean on top, as dipped knobs are
 } else if (gMode == 4) {
   gRings = 1.0;
   gPaint = pAtlas(pAround(gP.xz), 0.5 + (1.0 - gY / ${CUP_RIM.toFixed(3)}) * 0.25, 0.5, 0.75);
-  float gPool = 1.0 - smoothstep(0.11, 0.2 + 0.03 * gN, gY); gPaint = mix(gPaint, uUltra, 0.4 * gPool);
+  gRough = mix(0.34, 0.24, smoothstep(0.7, 1.15, gY)) + 0.06 * (gN - 0.5);
+  float gPool = 1.0 - smoothstep(0.11, 0.2 + 0.03 * gN, gY); gPaint = mix(gPaint, uUltra, 0.4 * gPool); gRough -= 0.1 * gPool;
   gPaint = mix(gPaint, mix(uLemon, uLemon * 0.82, gFine), smoothstep(1.228, 1.244, gY + 0.008 * (gFine - 0.5) + 0.004 * (gN - 0.5))); // the one lemon rim, breaking soft
   if (gY < 0.1 + 0.01 * gFine) { gPaint = uClay; gGlazed = 0.0; }
 } else if (gMode == 5) {
-  gPaint = uLiner; gRough = 0.42 + 0.1 * gN;
+  gPaint = uLiner; gRough = 0.36 + 0.1 * gN;
 } else if (gMode == 6) {
-  gRings = 1.0; gPaint = uLiner;
+  gRings = 1.0; gPaint = uLiner; gRough = 0.2 + 0.06 * gN; // glazed inside: the wall above the tea catches the window too
   gPaint = mix(gPaint, uCobalt, smoothstep(1.1, 1.125, gY - 0.03 * (gN - 0.5))); // the cup was dipped: blue runs inside the rim
   gPaint = mix(gPaint, mix(uLemon, uLemon * 0.82, gFine), smoothstep(1.226, 1.242, gY + 0.008 * (gFine - 0.5)));
 } else {
   gPaint = mix(uCobalt, uClay, 0.42); gRough = 0.55; // the spout's lip, where the glaze breaks thin over the edge
 }
 gPaint *= 0.93 + 0.12 * gN;
-// pigment speckle: dark cobalt flecks everywhere, a few pale ones; iron in the bare clay
-float gDark = pFleck(gP * 64.0, gGlazed > 0.0 ? 0.075 : 0.16, 0.3), gPale = pFleck(gP * 41.0 + 7.0, 0.02, 0.28);
-gPaint = mix(gPaint, gGlazed > 0.0 ? uSpeck : vec3(0.08, 0.07, 0.06), 0.82 * gDark);
-gPaint = mix(gPaint, uLiner, 0.55 * gPale * gGlazed);
+// pigment speckle: sparse, soft dark cobalt flecks under the glaze, a few pale ones; iron in the bare clay
+float gDark = pFleck(gP * 46.0, gGlazed > 0.0 ? 0.05 : 0.16, gGlazed > 0.0 ? 0.2 : 0.24), gPale = pFleck(gP * 33.0 + 7.0, 0.018, 0.2);
+gPaint = mix(gPaint, gGlazed > 0.0 ? uSpeck : vec3(0.08, 0.07, 0.06), (gGlazed > 0.0 ? 0.5 : 0.8) * gDark);
+gPaint = mix(gPaint, uLiner, 0.35 * gPale * gGlazed);
 if (gGlazed == 0.0) gRough = 0.86;
 `;
 
+// A fired glaze is a clear glassy skin over the pigment: a thin clearcoat carries the windows crisply over the whole
+// glazed surface, over the satin sheen of the body beneath, and lifts off where the clay is bare (the foot, the knob's
+// wiped top), so the clay and the stickers' matte ink stay distinct from the glaze.
+const COAT: Record<Finish, number> = { body: 0.55, spout: 0.55, lid: 0.28, knob: 0.45, cup: 0.55, liner: 0.35, 'cup-liner': 0.4, lip: 0.2 };
+// The near-flat lid and the knob face the sun's mirror angle: a slightly softer skin keeps its glint below white.
+const COAT_ROUGH: Partial<Record<Finish, number>> = { lid: 0.17, knob: 0.15 };
 // The atlas is shared by every painted mesh; each mesh says which finish it wears and where it sits in its part
 // (`space`: the mesh's matrix in the frame of the pot, the lid or the cup, so the paint turns and lifts with it).
 export function createGlaze(coarse: boolean) {
   const texture = new THREE.CanvasTexture(paintAtlas(coarse ? 1024 : 2048));
   texture.colorSpace = THREE.SRGBColorSpace; texture.flipY = false; texture.wrapS = THREE.RepeatWrapping; texture.anisotropy = 4;
   const colours = { uCobalt: hex(PALETTE.cobalt), uUltra: hex(PALETTE.ultramarine), uCyan: hex(PALETTE.cyan), uLemon: hex(PALETTE.lemon), uClay: hex(PALETTE.clay), uLiner: hex(PALETTE.liner), uSpeck: hex('#0d1a4d') };
-  return {
+  const api = {
+    // A glaze material for a mesh, in place of the one it came with (keeping its name and sides).
+    make(from: THREE.Material, finish: Finish, space: THREE.Matrix4) {
+      const material = new THREE.MeshPhysicalMaterial({ name: from.name, side: from.side, clearcoat: COAT[finish], clearcoatRoughness: COAT_ROUGH[finish] ?? 0.08 });
+      api.apply(material, finish, space);
+      return material;
+    },
     apply(material: THREE.MeshStandardMaterial, finish: Finish, space: THREE.Matrix4) {
       material.color.set('#ffffff'); material.metalness = 0; // dielectric: all the colour is in the paint
       material.onBeforeCompile = (shader) => {
@@ -208,16 +232,20 @@ export function createGlaze(coarse: boolean) {
         shader.fragmentShader = shader.fragmentShader.replace('#include <common>', `#include <common>\n${COMMON}`)
           .replace('#include <color_fragment>', `#include <color_fragment>\n${PAINT}\ndiffuseColor.rgb *= gPaint;`)
           .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = clamp(gRough, 0.05, 1.0);')
-          // throwing rings: a slow ripple up the wall, never quite regular, and a fine unevenness all over
+          .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n#ifdef USE_CLEARCOAT\nmaterial.clearcoat *= gGlazed;\n#endif')
+          // throwing rings: a slow ripple up the wall, never quite regular, and a fine unevenness all over; each fades
+          // out where it would be finer than the pixels drawing it, so neither crawls as the pot turns
           .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
 vec3 upView = normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
 float ringPhase = gY * (88.0 + 10.0 * pNoise(vec3(gY * 3.0, 0.0, 0.0))) + 6.0 * pNoise(gP * vec3(1.6, 4.0, 1.6));
-float ringDepth = gRings * 0.035 * smoothstep(0.25, 0.75, pNoise(vec3(gP.x * 1.2, gY * 7.0, gP.z * 1.2))) * smoothstep(0.16, 0.34, gY);
-normal = normalize(normal + upView * (ringDepth * sin(ringPhase)) + (vec3(pNoise(gP * 31.0), pNoise(gP * 29.0 + 3.0), pNoise(gP * 33.0 + 7.0)) - 0.5) * 0.04);`);
+float ringDepth = gRings * 0.035 * smoothstep(0.25, 0.75, pNoise(vec3(gP.x * 1.2, gY * 7.0, gP.z * 1.2))) * smoothstep(0.16, 0.34, gY) * (1.0 - smoothstep(0.9, 2.2, fwidth(ringPhase)));
+float fineDepth = 0.035 * (1.0 - smoothstep(0.35, 0.9, length(fwidth(gP * 31.0))));
+normal = normalize(normal + upView * (ringDepth * sin(ringPhase)) + (vec3(pNoise(gP * 31.0), pNoise(gP * 29.0 + 3.0), pNoise(gP * 33.0 + 7.0)) - 0.5) * fineDepth);`);
       };
       material.customProgramCacheKey = () => 'tea-glaze';
       material.needsUpdate = true;
     },
     dispose() { texture.dispose(); },
   };
+  return api;
 }

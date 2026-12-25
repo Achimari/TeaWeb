@@ -70,8 +70,8 @@ button:disabled { cursor: default; }
   --mR: max(clamp(16px, 4.5vw, 88px), env(safe-area-inset-right), (100vw - 1440px) / 2);
   --reach: 150px;
   --band: clamp(52px, calc(0.26 * var(--S)), 112px);
-  /* The room's own colours, where the canvas hasn't drawn: the plaster over the floor. */
-  --room-wall: #d8cfc1; --room-floor: #8d7865;
+  /* The room's own colours, until its photograph has loaded: the plaster and sill over the oak. */
+  --room-wall: #cdbfaa; --room-floor: #b18b64;
   /* overflow: clip keeps the room and the torn edge, which reach past the page's box, from adding scroll. */
   position: relative; isolation: isolate; box-sizing: border-box; overflow: clip;
   display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-template-rows: auto auto auto auto 1fr; column-gap: var(--g); row-gap: var(--k); align-content: start;
@@ -116,19 +116,21 @@ button:disabled { cursor: default; }
    bleeds to the screen's edges; side by side, from
    the top of the page to its foot, from the torn edge to the screen's right. Nothing in it takes the pointer. */
 .room { position: absolute; z-index: -1; top: 0; bottom: -36px; left: calc(-1 * var(--mL)); right: calc(-1 * var(--mR)); overflow: hidden; pointer-events: none;
-  background: linear-gradient(var(--room-wall) 30%, var(--room-floor) 85%); }
-/* The photograph recedes: a little less saturation and contrast than the print, and a soft veil of the paper's light
-   over the window and the wall, so the light and the oak set the scene and the ceramics carry the colour. The crop
-   (--room-size, --room-x, --room-y) is chosen per layout below. */
-.room::before { content: ''; position: absolute; inset: 0; filter: saturate(0.8) contrast(0.92) brightness(1.01);
-  background: linear-gradient(rgb(246 241 232 / 0.3), rgb(246 241 232 / 0.12) var(--veil, 32%), rgb(246 241 232 / 0) calc(var(--veil, 32%) + 14%)), url('/room/tea-room.webp') var(--room-x, 40%) var(--room-y, 82%) / var(--room-size, auto 118%) no-repeat; }
-/* Close in on the table: the chair goes and the window becomes a band of garden light above the sill. The first frame,
-   the 3D scene and the fallback still all sit over this same crop. */
+  background: linear-gradient(var(--room-wall) 34%, var(--room-floor) 52%);
+  --room-h: 118%; --room-x: 26%; --room-y: 50%; }
+/* The photograph (public/room/oak-window.webp, 1536 × 1024: the garden window behind and to the left, the oak table
+   running from its rear edge to the bottom of the frame), as it is: its own tonal range, no veil and no filter. It is
+   laid on a box --room-h of the room tall, standing on the room's foot, and covers it at its own aspect: so it is at
+   least that much taller than the room (closer in on the table) and, on a wide short room, wide enough to reach both
+   sides (never a blank strip, never stretched or tiled). --room-x and --room-y place it in that box. The crop is
+   chosen per layout below, from the camera, so both feet stand on the wood and the rear edge passes behind the lid
+   (design/tea-editorial/tea-room/README.md). The first frame, the 3D scene and the fallback still sit over this crop. */
+.room::before { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: var(--room-h);
+  background: url('/room/oak-window.webp') var(--room-x) var(--room-y) / cover no-repeat; }
 .room .scene { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
-/* Keep some garden in the shallow window band on short phones, with the sill just above the pot. */
-@media (orientation: portrait) and (max-height: 640px) {
-  .room { --room-size: auto 110%; --room-y: bottom; }
-}
+/* The narrowest phones frame the set high in a short room: closer in, so the sill's front stays above the lid's knob
+   (only a sliver of garden is left under the tear there). */
+@media (max-width: 359.98px) { .room { --room-h: 128%; } }
 /* The set's frame takes the pointer: drag to turn, click a part. Only the set turns; the room stays put. */
 /* How far past the frame the set may reach, where only the room is behind it (TeapotStage: insetsFor). */
 @property --lift { syntax: '<length>'; inherits: false; initial-value: 0px; }
@@ -144,7 +146,7 @@ button:disabled { cursor: default; }
    --fx/--fy: where the frame is in the room; --sp: CSS px per still px; --sx/--sy: the reference frame's corner in the still. */
 .still-frame { display: contents; }
 .still { position: absolute; left: calc(var(--fx) - var(--sx) * var(--sp)); top: calc(var(--fy) - var(--sy) * var(--sp)); width: calc(var(--sw) * var(--sp)); height: calc(var(--sh) * var(--sp)); max-width: none; pointer-events: none; user-select: none;
-  --fx: var(--mL); --fy: var(--band); --sp: calc(var(--C) / 354.9); --sx: 77.5; --sy: 73.8; --sw: 510; --sh: 706; } /* stacked: bound by the frame's width */
+  --fx: var(--mL); --fy: var(--band); --sp: calc(var(--C) / 354.9); --sx: 77.5; --sy: 73.8; --sw: 510; --sh: 702; } /* stacked: bound by the frame's width */
 /* The page's paper, torn: its edge, a narrow band of the paper's lighter fibres beyond it, and a restrained shadow on
    the room (src/lib/tear.ts). Upright beside the set on side-by-side spreads; across, over the room, when stacked. */
 .tear { position: absolute; display: block; overflow: visible; pointer-events: none; }
@@ -160,31 +162,54 @@ button:disabled { cursor: default; }
 .stage-note { max-width: 40ch; margin: var(--a) 0 0; padding: 0.35rem 0.6rem; border-radius: var(--radius); background: rgb(251 250 247 / 0.92); color: var(--ink); font: 400 0.875rem/1.4 var(--sans); } /* in flow, between the frame and the actions, on the room */
 
 /* Under the entry, only when there is something to say: the pot's ink note and the way back to a mark. The way into
-   the book itself is the strip's last text action, set like the teas. */
+   the book itself is the last of the buttons under the set. */
 .stickers { position: relative; z-index: 1; display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 1.25rem; min-width: 0; } /* over the torn paper, as the entry is */
 .pot-note { flex: 1 0 100%; margin: 0; max-width: 40ch; font: 500 0.875rem/1.35 var(--sans); color: var(--ink); } /* the one thing the closed book has to say: the pot's own ink */
 .link.back { align-self: center; max-width: min(22rem, 100%); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-/* The strip: one continuous warm-white band under the set, on its edges, with one fine rule: the three teas as plain
-   text actions, the live clock or Ready beside the timer and your place beside the line (each in a slot kept for its
-   longest state, so a state coming or going moves nothing), and the turning cue at its end. It wraps on small
-   screens. Pointing at a part on the clay, or at its label, underlines the label. */
-.stage > .actions { display: flex; flex-wrap: wrap; align-items: center; column-gap: clamp(0.75rem, 2vw, 1.75rem); margin-top: var(--a); padding: 0 clamp(0.5rem, 1.2vw, 0.875rem); min-height: var(--tap); background: rgb(251 250 247 / 0.94); border-top: 1px solid var(--ink); }
-.hotspots { flex: 0 0 auto; max-width: 100%; display: flex; flex-wrap: wrap; column-gap: clamp(0.75rem, 2vw, 1.75rem); list-style: none; margin: 0; padding: 0; } /* never squeezed by the cue: the cue wraps first */
-.hotspots li { display: flex; }
-.hotspot { position: relative; display: inline-flex; align-items: center; gap: 0.45em; min-height: var(--tap); padding: 0 0.125rem; border: 0; background: none; color: var(--ink); font: 600 0.9375rem/1.2 var(--sans); white-space: nowrap; }
-.hotspot-label { text-decoration: underline 1.5px transparent; text-underline-offset: 0.34em; transition: text-decoration-color 160ms ease-out; }
-.hotspot[data-active='true'] .hotspot-label, .hotspot[aria-expanded='true'] .hotspot-label, .hotspot:hover .hotspot-label { text-decoration-color: currentColor; }
-.hotspot-state { min-width: 5ch; text-align: left; }
+/* The actions: four plain buttons under the set, the table showing between them. .stage > .actions stays a
+   full-width, transparent layout box on the scene's edges, 12px under the frame; the list in it is a compact centred
+   row with content-sized buttons (wide and tablet), a full-width two-by-two grid (phones) or one row across the scene
+   (a phone on its side). Each button fills its own cell. The three teas are warm white with ink type, Add stickers
+   cobalt with white; a live state (the clock or Ready, your place) sits beside its label in cobalt, only while there
+   is one, and wraps inside its own button rather than be cut where the room is tight. Pointing at a part on the clay,
+   or at its button, or opening its panel, lifts the button's fill; never an underline. */
+.stage > .actions { display: block; margin-top: var(--a); }
+.hotspots { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; list-style: none; margin: 0; padding: 0; }
+.hotspots > li { display: flex; min-width: 0; }
+.hotspot { flex: 1 1 auto; box-sizing: border-box; display: inline-flex; flex-wrap: wrap; align-items: center; justify-content: center; column-gap: 0.4em; min-width: var(--tap); min-height: var(--tap); padding: 0.375rem 1.125rem;
+  border: 1px solid var(--quiet-edge); border-radius: var(--radius); background: var(--canvas); color: var(--ink); font: 600 0.9375rem/1.2 var(--sans); text-align: center;
+  box-shadow: 0 1px 1px rgb(46 30 16 / 0.12); transition: background-color 140ms ease-out, border-color 140ms ease-out, transform 100ms ease-out; }
+.hotspot:hover, .hotspot[data-active='true'] { background: var(--paper); border-color: var(--field-edge); }
+.hotspot:active { transform: scale(0.97); }
+/* Its own ring, clear of the button: a halo of the page's white, then cobalt, so it reads on the wood and on both fills. */
+.hotspot:focus-visible { outline: 2px solid var(--cobalt); outline-offset: 2px; box-shadow: 0 0 0 2px var(--canvas); }
+.hotspot.stickers-open { border-color: var(--cobalt); background: var(--cobalt); color: var(--paper); }
+.hotspot.stickers-open:hover, .hotspot.stickers-open[aria-expanded='true'] { border-color: var(--cobalt-deep); background: var(--cobalt-deep); }
+.hotspot-state { white-space: nowrap; }
 .hotspot-badge { color: var(--cobalt); font-variant-numeric: tabular-nums; letter-spacing: 0.01em; }
+/* A phone: two even columns, row by row (Tea timer, Join the line / Last five, Add stickers), as wide as the scene. */
+@media (max-width: 747.98px) {
+  .hotspots { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .hotspot { padding: 0.375rem 0.625rem; font-size: 0.875rem; }
+}
+/* A phone on its side has no height to spare: all four on one line across the scene, a size smaller. With the clock
+   and a place both showing there isn't room for that, so two by two; larger text wraps the row instead. */
+@media (orientation: landscape) and (max-height: 559.98px) {
+  .hotspots { display: flex; gap: 6px; }
+  .hotspots > li { flex: 1 1 auto; }
+  .hotspot { padding: 0.25rem 0.4375rem; font-size: 0.8125rem; column-gap: 0.35em; }
+  .hotspots:has(.hotspot-spout .hotspot-badge):has(.hotspot-body .hotspot-badge) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
 
-/* The turning cue: one quiet line at the strip's end, for this device's input, gone after the first turn. */
-.turn-cue { margin: 0 0 0 auto; padding: 0.5rem 0.125rem; font: 400 0.8125rem/1.3 var(--sans); color: var(--muted); opacity: 0; transition: opacity 240ms ease-out; pointer-events: none; }
-@media (max-width: 747.98px) { .stage > .actions { padding: 0 0.375rem; } .hotspots { column-gap: 0.5rem; } .hotspot { font-size: 0.875rem; } .turn-cue { flex-basis: 100%; margin: -0.5rem 0 0; padding: 0 0.125rem 0.375rem; } } /* a phone: the three teas and Add stickers in two even columns, the cue on its own short line under them */
-@media (max-width: 747.98px) { .hotspots { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 0.75rem; } }
-/* a short landscape screen has no height to spare: all four on one line, a size smaller, spread evenly, a state taking its room from the space between them */
-@media (orientation: landscape) and (max-height: 559.98px) { .hotspots { display: flex; flex: 1 1 100%; justify-content: space-between; column-gap: 0.5rem; } .hotspot { font-size: 0.8125rem; gap: 0.35em; } .hotspot-state { min-width: 0; } }
-.stage[data-status='ready']:not([data-turned]) .turn-cue { opacity: 1; }
+/* The turning hint: until the first turn, one small muted line on the paper under the definition, for this device's
+   input. It fades out in place, so nothing moves. Short screens give its room to the buttons (a phone shorter than
+   760px, such as an 844px screen under Safari's bars, keeps both rows of them nearer the first view); the
+   turntable's name still says how to turn it. */
+.entry > .turn-cue { margin-top: 1rem; font: 400 0.8125rem/1.35 var(--sans); color: var(--muted); opacity: 0; transition: opacity 240ms ease-out; pointer-events: none; user-select: none; -webkit-user-select: none; }
+.tea:has(> .stage[data-status='ready']:not([data-turned])) .turn-cue { opacity: 1; }
+@media (max-width: 747.98px) { .entry > .turn-cue { margin-top: 0.625rem; } }
+@media (max-height: 640px), (max-width: 747.98px) and (max-height: 759.98px) { .entry > .turn-cue { display: none; } }
 .cue-touch, .cue-keys { display: none; }
 @media (pointer: coarse) { .cue-fine { display: none; } .cue-touch { display: inline; } }
 @media (prefers-reduced-motion: reduce) { .cue-fine, .cue-touch { display: none; } .cue-keys { display: inline; } }
@@ -201,7 +226,7 @@ button:disabled { cursor: default; }
   .tea { grid-template-columns: repeat(8, minmax(0, 1fr)); --Sw: calc((var(--C) - 7 * var(--g)) / 8 * 6 + 5 * var(--g));
     --S: clamp(176px, min(0.8 * var(--Sw), max(0.66 * var(--Sw), 0.66 * var(--Sw) + 0.4 * (100svh - 620px)), 45svh), 460px); }
   .entry, .stage, .stickers { grid-column: 2 / span 6; }
-  .room { left: calc(-1 * (var(--mL) + (var(--C) - 7 * var(--g)) / 8 + var(--g))); right: calc(-1 * (var(--mR) + (var(--C) - 7 * var(--g)) / 8 + var(--g))); --room-size: auto 132%; --room-x: 34%; --room-y: 62%; } /* a wide band: closer in, or the chair comes back */
+  .room { left: calc(-1 * (var(--mL) + (var(--C) - 7 * var(--g)) / 8 + var(--g))); right: calc(-1 * (var(--mR) + (var(--C) - 7 * var(--g)) / 8 + var(--g))); --room-h: 106%; } /* a wide band: less close, so more window and less empty oak behind the set */
   .still { --fx: calc(var(--mL) + (var(--C) - 7 * var(--g)) / 8 + var(--g)); --sp: calc(var(--Sw) / 354.9); }
 }
 
@@ -480,7 +505,7 @@ div.panel-foot:not(.line-foot) { display: flex; flex-direction: column; gap: 0.5
   .stage::before, .stage::after { content: ''; flex: 1 1 0; }
   /* The room: from the top of the page to its foot, from just left of the torn edge to the screen's right. */
   .stage { align-self: stretch; }
-  .room { top: calc(-1 * var(--B, 60px)); bottom: calc(-1 * var(--F)); left: calc(-1 * var(--reach)); right: calc(-1 * var(--mR)); --room-size: auto 120%; --room-x: 18%; --room-y: 72%; }
+  .room { top: calc(-1 * var(--B, 60px)); bottom: calc(-1 * var(--F)); left: calc(-1 * var(--reach)); right: calc(-1 * var(--mR)); --room-h: 120%; }
   .tear-upright { display: block; }
   .tear-across, .tear-foot { display: none; }
   /* The frame's top in the room is the page's sceneTop (the entry's own margin, above). */
@@ -500,7 +525,7 @@ div.panel-foot:not(.line-foot) { display: flex; flex-direction: column; gap: 0.5
      side (src/lib/tear.ts: BESIDE). */
   .stage > .panel { position: absolute; top: var(--k); bottom: 0; left: auto; right: calc(100% + 48px); margin: 0; max-width: none;
     width: calc((100% - 6 * var(--g)) / 7 * 5 + 4 * var(--g) + var(--g) - 48px); }
-  .still { --sp: calc(var(--S) / 554.1); --sx: 150; --sy: 261; --sw: 1381; --sh: 1260; }
+  .still { --sp: calc(var(--S) / 554.1); --sx: 150; --sy: 263; --sw: 1381; --sh: 1260; }
   .stage > .panel { bottom: auto; height: min(34rem, calc(100% - var(--k))); transform-origin: 30% 0; }
   .stage > .panel:is(.panel-spout, .panel-cup) { height: auto; max-height: calc(100% - var(--k)); } /* nothing moves when these change size */
   .stage > .panel.panel-account { height: auto; max-height: calc(100% - var(--k)); }
@@ -528,19 +553,11 @@ div.panel-foot:not(.line-foot) { display: flex; flex-direction: column; gap: 0.5
      frame's own padding (P), which the turning set never enters, at half the swing. */
   .tea { --reach: 64px; } /* the scaled edge's far side: 12.5 − 0.5 × 154 */
   .tear-upright { transform: translateX(12.5px) scaleX(0.5); transform-origin: 0 0; }
-  /* Phone landscape needs the table higher. The centered crop above keeps the window visible in wider strips. */
-  @media (max-aspect-ratio: 2/1) {
-    .room { --room-x: center; --room-y: bottom; }
-    /* The fallback note adds a row below the set. Keep the sill above the lid as the room grows. */
-    .stage[data-status='failed'] .room { --room-size: auto 115%; }
-  }
-  .still { --sp: calc(var(--S) / 171.8); --sx: 64; --sy: 115.2; --sw: 615; --sh: 495; }
+  .still { --sp: calc(var(--S) / 227.8); --sx: 64; --sy: 115.2; --sw: 615; --sh: 495; }
 }
 
 /* Registration is a longer form than any tea panel: its card grows to show all of it, as far as the screen allows. */
 .panel.panel-account { height: auto; max-height: calc(100dvh - 1.5rem); }
-
-@media (max-width: 359.98px) { .hotspot { font-size: 0.875rem; } }
 
 /* Short screens (small phones, landscape): the four teas share one row so the custom time and Start stay inside the
    sheet. */
@@ -578,8 +595,8 @@ div.panel-foot:not(.line-foot) { display: flex; flex-direction: column; gap: 0.5
 @media (prefers-reduced-motion: reduce) {
   .panel, .piece[data-fresh] .plate { animation: none; }
   .spin { animation-duration: 2.4s; }
-  .button, .preset, .hotspot, .hotspot-label, .hotspot-pin, .hotspot-pin::after, .utility-link, .moderate summary::before, .book, .turn-cue { transition: none; }
-  .button:active:not(:disabled), .preset:active { transform: none; }
+  .button, .preset, .hotspot, .hotspot-pin, .hotspot-pin::after, .utility-link, .moderate summary::before, .book, .turn-cue { transition: none; }
+  .button:active:not(:disabled), .preset:active, .hotspot:active { transform: none; }
 }
 @media (prefers-contrast: more) {
   :root { --muted: #3d3c42; --line: #8c8478; }
