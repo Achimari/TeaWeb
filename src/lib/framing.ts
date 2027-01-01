@@ -103,11 +103,11 @@ export function shadowFrustum(turning: ArrayLike<number>, fixed: ArrayLike<numbe
 export const SHADOW_RADIUS_1024 = 4.5;
 export const shadowRadius = (mapSize: number) => SHADOW_RADIUS_1024 * (mapSize / 1024);
 
-// The sunlight's direction of travel (unit, world units, Y-up): from the garden window behind the set and to its left,
-// down at about 42°, so the set's shadows fall forward toward the viewer and a little to the right, the way the light
-// lies on the room photograph's oak (public/room/oak-window.webp). Steeper than the old 36°, so a shadow is about as
-// long as the piece is tall and ends well before the buttons instead of running under them.
-export const SUN: Vec3 = (() => { const v = [0.3, -0.68, 0.67], l = Math.hypot(...v); return [v[0] / l, v[1] / l, v[2] / l] as const; })();
+// The key light's direction of travel (unit, world units, Y-up): from the pale source of the twilight field, behind
+// the set and to its left, down at about 62°, so the set's shadows fall forward toward the viewer and a little to the
+// right, and are well under the piece's height: the spout's shadow no longer runs out under the buttons. The glaze's
+// broad source lies along the same direction (teapot-scene.ts: studio), so the highlights and the shadows agree.
+export const SUN: Vec3 = (() => { const v = [0.3, -1.38, 0.67], l = Math.hypot(...v); return [v[0] / l, v[1] / l, v[2] / l] as const; })();
 
 // The table area that has to receive the set's shadows: every point of the turning set (at every yaw) and of the cup,
 // carried down the light to the table (p − SUN × p.y / SUN.y), plus its own footprint, with a margin. A point at

@@ -70,8 +70,6 @@ button:disabled { cursor: default; }
   --mR: max(clamp(16px, 4.5vw, 88px), env(safe-area-inset-right), (100vw - 1440px) / 2);
   --reach: 150px;
   --band: clamp(52px, calc(0.26 * var(--S)), 112px);
-  /* The room's own colours, until its photograph has loaded: the plaster and sill over the oak. */
-  --room-wall: #cdbfaa; --room-floor: #b18b64;
   /* overflow: clip keeps the room and the torn edge, which reach past the page's box, from adding scroll. */
   position: relative; isolation: isolate; box-sizing: border-box; overflow: clip;
   display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-template-rows: auto auto auto auto 1fr; column-gap: var(--g); row-gap: var(--k); align-content: start;
@@ -111,26 +109,32 @@ button:disabled { cursor: default; }
    collapsing address bar must not resize it. */
 @media (max-width: 1054px) and (max-height: 640px) { .tea { --band: 24px; } } /* a short phone keeps the set in the first half of its view */
 .stage { position: relative; min-width: 0; padding-top: var(--band); align-self: start; } /* stacked, the room ends with the set; the page's scroll travel below it is paper */
-/* The room image stays behind both the transparent still and the live canvas, under the paper's torn edge. Stacked,
+/* The field stays behind both the transparent still and the live canvas, under the paper's torn edge. Stacked,
    it runs from just under the definition to a little under the actions, where a second tear gives the page back, and
    bleeds to the screen's edges; side by side, from
    the top of the page to its foot, from the torn edge to the screen's right. Nothing in it takes the pointer. */
 .room { position: absolute; z-index: -1; top: 0; bottom: -36px; left: calc(-1 * var(--mL)); right: calc(-1 * var(--mR)); overflow: hidden; pointer-events: none;
-  background: linear-gradient(var(--room-wall) 34%, var(--room-floor) 52%);
-  --room-h: 118%; --room-x: 26%; --room-y: 50%; }
-/* The photograph (public/room/oak-window.webp, 1536 × 1024: the garden window behind and to the left, the oak table
-   running from its rear edge to the bottom of the frame), as it is: its own tonal range, no veil and no filter. It is
-   laid on a box --room-h of the room tall, standing on the room's foot, and covers it at its own aspect: so it is at
-   least that much taller than the room (closer in on the table) and, on a wide short room, wide enough to reach both
-   sides (never a blank strip, never stretched or tiled). --room-x and --room-y place it in that box. The crop is
-   chosen per layout below, from the camera, so both feet stand on the wood and the rear edge passes behind the lid
-   (design/tea-editorial/tea-room/README.md). The first frame, the 3D scene and the fallback still sit over this crop. */
-.room::before { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: var(--room-h);
-  background: url('/room/oak-window.webp') var(--room-x) var(--room-y) / cover no-repeat; }
+  background-color: #607a9c;
+  /* The field's geometry. --field-h: the height it is laid on, from the room's top, so the note under a still (which
+     lengthens the room) never moves the arc: stacked, the band, the frame and the actions' usual height under it.
+     The arc: an ellipse centred --arc-x across and --arc-y field heights down, --arc-rx wide and --arc-ry field heights
+     tall; its brightest ridge (84%) is (--arc-y − 0.84 --arc-ry) of the field down at its middle. */
+  --field-h: calc(var(--band) + var(--S) + 144px); --arc-x: 52%; --arc-y: 1.25; --arc-rx: 125%; --arc-ry: 1; }
+/* An abstract twilight horizon: a continuous, softly lit floor whose far edge curves as an arc of pale blue light into
+   deep ink blue, warmer behind the handle (the first gradient) and cooler toward the cup. Static: one layer, painted
+   once, the same behind the loading still, the live canvas and the no-WebGL still (design/tea-editorial/tea-room/README.md). */
+.room::before { content: ''; position: absolute; inset: 0;
+  background:
+    radial-gradient(ellipse 75% calc(0.52 * var(--field-h)) at 25% calc(0.51 * var(--field-h)),
+      #fff1d2aa, #eddfcf4a 30%, transparent 76%),
+    radial-gradient(ellipse var(--arc-rx) calc(var(--arc-ry) * var(--field-h)) at var(--arc-x) calc(var(--arc-y) * var(--field-h)),
+      #40557c 22%, #6b85ab 50%, #b4d2ec 78%, #cbe0ed 84%,
+      #a5c5e1 86%, #6086b7 89%, #334c7b 93%, #16274b 98%,
+      #0b142d 100%); }
 .room .scene { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
-/* The narrowest phones frame the set high in a short room: closer in, so the sill's front stays above the lid's knob
-   (only a sliver of garden is left under the tear there). */
-@media (max-width: 359.98px) { .room { --room-h: 128%; } }
+/* The narrowest phones frame the set high in a short room: the arc rises and broadens, so the handle and the spout
+   still stand against the light rather than the dark sky. */
+@media (max-width: 359.98px) { .room { --arc-y: 1.1; --arc-ry: 1.04; } }
 /* The set's frame takes the pointer: drag to turn, click a part. Only the set turns; the room stays put. */
 /* How far past the frame the set may reach, where only the room is behind it (TeapotStage: insetsFor). */
 @property --lift { syntax: '<length>'; inherits: false; initial-value: 0px; }
@@ -140,7 +144,7 @@ button:disabled { cursor: default; }
 .stage[data-status='ready'] .turntable { cursor: grab; }
 .stage[data-status='ready'] .turntable:active { cursor: grabbing; }
 .stage[data-status='ready'] .turntable[data-hover='true'] { cursor: pointer; }
-.turntable:focus-visible { outline-offset: 4px; }
+.turntable:focus-visible { outline-color: var(--canvas); outline-offset: 4px; box-shadow: 0 0 0 4px var(--cobalt-deep); } /* two tones: seen on the dark sky and the pale floor alike */
 /* The set and its shadows as a transparent still, while the scene loads or where it can't run: rendered at a
    reference size per layout (scripts/build-still.mjs) and scaled by the frame, so its frame lands on the turntable.
    --fx/--fy: where the frame is in the room; --sp: CSS px per still px; --sx/--sy: the reference frame's corner in the still. */
@@ -152,13 +156,13 @@ button:disabled { cursor: default; }
 .tear { position: absolute; display: block; overflow: visible; pointer-events: none; }
 .tear-paper { fill: var(--canvas); }
 .tear-fibres { fill: #fffdf7; }
-.tear-upright { position: absolute; inset: 0; pointer-events: none; display: none; filter: drop-shadow(1.5px 0.5px 1.5px rgb(46 30 16 / 0.32)) drop-shadow(5px 2px 8px rgb(46 30 16 / 0.14)); }
+.tear-upright { position: absolute; inset: 0; pointer-events: none; display: none; filter: drop-shadow(1.5px 0.5px 1.5px rgb(6 12 30 / 0.34)) drop-shadow(5px 2px 8px rgb(6 12 30 / 0.18)); }
 .tear-upright .tear { left: -154px; width: 284px; } /* the segments' viewBox: −154 to 130, at 1:1 (tear.ts: REACH + 4) */
 .tear-top { bottom: 100%; height: 1000px; }
 .tear-middle { top: 0; height: calc(100% + var(--a) + var(--A, 48px)); }
 .tear-bottom { top: calc(100% + var(--a) + var(--A, 48px) - 1px); height: 1000px; } /* a pixel's overlap: where they meet on a half pixel, no seam shows */
 .tear-foot { position: absolute; left: 0; right: 0; bottom: 0; height: 34px; transform: rotate(180deg); } /* its shadow, turned with it, falls up onto the room */
-.tear-across { top: 0; left: 0; width: 100%; height: 34px; filter: drop-shadow(0 1.5px 1.5px rgb(46 30 16 / 0.3)) drop-shadow(0 4px 7px rgb(46 30 16 / 0.12)); }
+.tear-across { top: 0; left: 0; width: 100%; height: 34px; filter: drop-shadow(0 1.5px 1.5px rgb(6 12 30 / 0.32)) drop-shadow(0 4px 7px rgb(6 12 30 / 0.16)); }
 .stage-note { max-width: 40ch; margin: var(--a) 0 0; padding: 0.35rem 0.6rem; border-radius: var(--radius); background: rgb(251 250 247 / 0.92); color: var(--ink); font: 400 0.875rem/1.4 var(--sans); } /* in flow, between the frame and the actions, on the room */
 
 /* Under the entry, only when there is something to say: the pot's ink note and the way back to a mark. The way into
@@ -226,7 +230,7 @@ button:disabled { cursor: default; }
   .tea { grid-template-columns: repeat(8, minmax(0, 1fr)); --Sw: calc((var(--C) - 7 * var(--g)) / 8 * 6 + 5 * var(--g));
     --S: clamp(176px, min(0.8 * var(--Sw), max(0.66 * var(--Sw), 0.66 * var(--Sw) + 0.4 * (100svh - 620px)), 45svh), 460px); }
   .entry, .stage, .stickers { grid-column: 2 / span 6; }
-  .room { left: calc(-1 * (var(--mL) + (var(--C) - 7 * var(--g)) / 8 + var(--g))); right: calc(-1 * (var(--mR) + (var(--C) - 7 * var(--g)) / 8 + var(--g))); --room-h: 106%; } /* a wide band: less close, so more window and less empty oak behind the set */
+  .room { left: calc(-1 * (var(--mL) + (var(--C) - 7 * var(--g)) / 8 + var(--g))); right: calc(-1 * (var(--mR) + (var(--C) - 7 * var(--g)) / 8 + var(--g))); --field-h: calc(var(--band) + var(--S) + 92px); } /* one row of actions */
   .still { --fx: calc(var(--mL) + (var(--C) - 7 * var(--g)) / 8 + var(--g)); --sp: calc(var(--Sw) / 354.9); }
 }
 
@@ -505,7 +509,7 @@ div.panel-foot:not(.line-foot) { display: flex; flex-direction: column; gap: 0.5
   .stage::before, .stage::after { content: ''; flex: 1 1 0; }
   /* The room: from the top of the page to its foot, from just left of the torn edge to the screen's right. */
   .stage { align-self: stretch; }
-  .room { top: calc(-1 * var(--B, 60px)); bottom: calc(-1 * var(--F)); left: calc(-1 * var(--reach)); right: calc(-1 * var(--mR)); --room-h: 120%; }
+  .room { top: calc(-1 * var(--B, 60px)); bottom: calc(-1 * var(--F)); left: calc(-1 * var(--reach)); right: calc(-1 * var(--mR)); --field-h: 100svh; } /* the first view, whatever grows under it */
   .tear-upright { display: block; }
   .tear-across, .tear-foot { display: none; }
   /* The frame's top in the room is the page's sceneTop (the entry's own margin, above). */
@@ -543,6 +547,7 @@ div.panel-foot:not(.line-foot) { display: flex; flex-direction: column; gap: 0.5
    view. S_h = clamp(154, min(0.61 S_w, H - B - k - F - a - A), 260), with B and A measured (TeaParty). */
 @media (orientation: landscape) and (max-height: 559.98px) and (min-width: 633px) {
   .turntable { --lift: 11px; --reach-left: 0px; --reach-right: 12px; } /* Sign in sits just above the frame's right end */
+  .room { --arc-y: 1.2; } /* the set sits high in a short room: the arc rises behind the shoulder and the spout */
   .tea { grid-template-columns: repeat(6, minmax(0, 1fr)); --F: max(16px, env(safe-area-inset-bottom)); --A: 100px;
     --S: clamp(154px, min(0.61 * ((var(--C) - 5 * var(--g)) / 6 * 4 + 3 * var(--g)), 100svh - var(--B, 60px) - var(--k) - var(--F) - var(--a) - var(--A)), 260px); }
   .lede { grid-column: 1 / span 2; }

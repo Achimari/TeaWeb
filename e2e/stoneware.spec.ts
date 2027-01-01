@@ -154,7 +154,7 @@ for (const [width, height] of [[1440, 900], [390, 844], [320, 568]] as const)
     for (const name of ['Add stickers', /^tea timer/i, /^join the line/i, /^last five/i]) { const b = page.getByRole('button', { name }); await b.scrollIntoViewIfNeeded(); await expect(b).toBeInViewport(); expect((await b.boundingBox())!.height).toBeGreaterThanOrEqual(44); }
   });
 
-test('one room image stays behind the still and the live set without fetching the room model', async ({ page }) => {
+test('one static field stays behind the still and the live set, with no room requests', async ({ page }) => {
   const rooms: string[] = [];
   page.on('request', (request) => {
     const path = new URL(request.url()).pathname;
@@ -163,16 +163,20 @@ test('one room image stays behind the still and the live set without fetching th
   let release!: () => void;
   const held = new Promise<void>((resolve) => { release = resolve; });
   await page.route('**/models/teapot.glb', async (route) => { await held; await route.continue(); });
-  const room = page.locator('.room');
+  const room = page.locator('.room'), layer = () => room.evaluate((n) => { const css = getComputedStyle(n, '::before'); return { image: css.backgroundImage, colour: getComputedStyle(n).backgroundColor, animation: css.animationName, transition: css.transitionProperty }; });
+  let still!: Awaited<ReturnType<typeof layer>>;
   try {
     await page.goto('/', { waitUntil: 'domcontentloaded' });
     await expect(page.locator('.still')).toBeVisible();
-    await expect.poll(() => room.evaluate((n) => getComputedStyle(n, '::before').backgroundImage)).toMatch(/oak-window\.webp/); // the photograph
+    still = await layer();
   } finally { release(); }
+  // Two gradients over a solid colour: the arc of light and the warm glow behind the shoulder; no image, nothing animated.
+  expect(still.image).toMatch(/^radial-gradient\(.*\), radial-gradient\(.*\)$/); expect(still.image).not.toMatch(/url\(/);
+  expect(still.colour).toBe('rgb(96, 122, 156)'); expect(still.animation).toBe('none');
   await expect(page.locator('.stage')).toHaveAttribute('data-status', 'ready');
   await expect(page.locator('.still')).toHaveCount(0);
-  await expect.poll(() => room.evaluate((n) => getComputedStyle(n, '::before').backgroundImage)).toMatch(/oak-window\.webp/); // the photograph
-  expect(rooms).toEqual(['/room/oak-window.webp']); // one room image, and no room model
+  expect(await layer()).toEqual(still); // the same field behind the live set
+  expect(rooms).toEqual([]); // no room image and no room model
 });
 
 // The still stays until the scene has drawn a frame: "ready" follows the first render, and the first handled input is

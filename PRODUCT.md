@@ -12,7 +12,7 @@ English-speaking visitors to a small, playful tea gathering. They come to leaf t
 
 ## Product Purpose
 
-The Tea Party is one page at `/`: one dictionary entry, **Tea.**, set like the user's framed dictionary print, on a plain off-white page torn open onto a sunlit tea room, where an original 3D cobalt teapot and its cup stand on the table. The object can be touched and turned. **Add stickers** opens the graffiti book. The book holds every mark, starting with the twenty originals; the teapot starts bare and wears the marks people put on it. Three parts of the object do three more things:
+The Tea Party is one page at `/`: one dictionary entry, **Tea.**, set like the user's framed dictionary print, on a plain off-white page torn open onto an abstract twilight horizon, where an original 3D cobalt teapot and its cup stand on a softly lit floor. The object can be touched and turned. **Add stickers** opens the graffiti book. The book holds every mark, starting with the twenty originals; the teapot starts bare and wears the marks people put on it. Three parts of the object do three more things:
 - the spout shows the one tea timer everyone shares (an admin starts it)
 - the pot lets you join today's shared line (its lid lifts open as you do)
 - the cup shows **Last five**: the most recent people who joined the line while the last finished timer ran
@@ -71,7 +71,7 @@ The book and the object are the interface. You turn pages, draw, and watch the i
 
 ## Evidence on Hand
 
-- `public/room/tea-room.webp` is the generated room image. The earlier Blender room, its bakes and previews are documented in `design/tea-editorial/tea-room/`.
+- The background is CSS only (two gradients, `globals.css`). The earlier oak-window photograph (`public/room/oak-window.webp`, no longer requested) and the Blender room, its bakes and previews are kept for comparison and documented in `design/tea-editorial/tea-room/`.
 - `public/models/teapot.glb` and its editable source, `design/tea-editorial/painted-stoneware/blender/` (the `.blend`, the build script and clay and glaze previews); `scripts/export-teapot.sh` rebuilds the GLB.
 - There are no real members, testimonials or usage figures. The line starts empty; do not invent any.
 

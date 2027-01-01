@@ -157,3 +157,13 @@ test('the sun is behind the set and to its left, so shadows fall forward and a l
   assert.ok(SCENE_SUN[1] < 0 && SCENE_SUN[2] > 0 && SCENE_SUN[0] > 0, 'travelling down, toward the viewer and to the right');
   assert.ok(Math.abs(Math.hypot(...SCENE_SUN) - 1) < 1e-9, 'a unit direction');
 });
+
+// The pale source of the twilight field stands high behind the set at the left: steep enough that a shadow is well
+// under the piece's height (the spout's no longer runs out under the buttons), still from the back left.
+test('the light is steep: shadows fall forward, shorter than the piece is tall', () => {
+  const level = Math.hypot(SCENE_SUN[0], SCENE_SUN[2]), elevation = (Math.atan2(-SCENE_SUN[1], level) * 180) / Math.PI;
+  assert.ok(elevation >= 52 && elevation <= 66, `elevation ${elevation.toFixed(1)}°`);
+  assert.ok(SCENE_SUN[2] > SCENE_SUN[0], 'mostly toward the viewer, a little to the right');
+  const floor = shadowFloor(POT, CUP, SCENE_SUN, 0);
+  assert.ok(floor.z[1] < 3.6, `the farthest shadow ends ${floor.z[1].toFixed(2)} units in front of the pot's axis`);
+});
